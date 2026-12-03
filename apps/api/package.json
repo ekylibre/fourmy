@@ -13,7 +13,8 @@
     "user:create": "node dist/cli/create-user.js",
     "seed:dev": "node dist/cli/seed-dev.js",
     "seeds:attach": "node dist/cli/seeds-attach.js",
-    "worker": "node dist/worker.js"
+    "worker": "node dist/worker.js",
+    "demo:load": "node dist/cli/demo-load.js"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.12",
@@ -44,6 +45,7 @@
     "nodemailer": "10.2.1",
     "pg": "8.23.1",
     "postgres": "3.4.5",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
