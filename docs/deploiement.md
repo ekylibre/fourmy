@@ -7,7 +7,7 @@ Docker. Environnements prévus :
 |---|---|---|
 | Dev / tests pilotes | Dokploy `seconde-nature.cloud`, serveur **KMV 8 – Hostinger**, projet « Fourmy », environnement « dev » | `dev.fourmy.org` |
 | Production | Dokploy de l'infrastructure **Eyona** | à définir |
-| Démo publique | Dokploy d'**Eyona**, projet `demo-fourmy` (`docker/compose.demo.yml`) | `demo.fourmy.org` |
+| Démo publique | Dokploy d'**Eyona**, projet `demo-fourmy` (stack `docker/compose.demo.stack.yml`) | `demo.fourmy.org` |
 
 La configuration ne dépend pas du serveur : tout passe par des variables
 d'environnement. Rejouer le même compose ailleurs suffit.
@@ -195,8 +195,8 @@ Ferme fictive **GAEC JOULIN**, chargée depuis une version de
 [`ekylibre/demo-data`](https://github.com/ekylibre/demo-data) (licence
 CC-BY-SA) et remise à zéro chaque nuit. Elle sert aussi de source à Duke,
 l'assistant de demo.aiffel.org, par le MCP (`/mcp`) et la clé d'API du compte
-`duke@demo.ekylibre.org`. Stack à part : `docker/compose.demo.yml` (`db` en
-version épinglée, `api`, `worker`, `web` ; ni site, ni OSRM, ni SMTP, ni
+`duke@demo.ekylibre.org`. Stack à part : `docker/compose.demo.stack.yml` sur Eyona
+(`docker/compose.demo.yml` pour l'essai local ; `db` en version épinglée, `api`, `worker`, `web` ; ni site, ni OSRM, ni SMTP, ni
 agrirouter). Inscription fermée ; les comptes viennent du jeu de données.
 Volumes : base, cache IGN, et cache des archives de demo-data (une par
 étiquette, `/var/cache/fourmy/demo-data`) pour recharger si GitHub ne répond pas.
@@ -214,11 +214,19 @@ Volumes : base, cache IGN, et cache des archives de demo-data (une par
 
 ### Mise en service
 
-1. Projet Dokploy `demo-fourmy` sur Eyona, service **Compose**, dépôt
-   `ekylibre/fourmy`, branche `main`, chemin `docker/compose.demo.yml`.
+1. Projet Dokploy `demo-fourmy` sur Eyona, comme ekylibre-billing (règle
+   « registry obligatoire » de la plateforme) :
+   - applications `fourmy-demo-api-image` et `fourmy-demo-web-image` : dépôt
+     `ekylibre/fourmy`, branche `main`, build Dockerfile `Dockerfile`, étape
+     `api` ou `web`, registry `ekylibre_farm`, 0 réplica (elles construisent et
+     poussent l'image) ;
+   - compose `fourmy-demo`, mode **Stack**, chemin `docker/compose.demo.stack.yml`,
+     avec `FOURMY_DEMO_API_IMAGE` et `FOURMY_DEMO_WEB_IMAGE` (images poussées) et
+     `DEMO_NODE` (défaut `ek-node02`, le node qui garde la base).
 2. DNS chez Gandi : `demo.fourmy.org` vers l'IP d'Eyona. Domaine sur le
-   service `web`, port 80, HTTPS (Let's Encrypt).
-3. Variables ci-dessus, déployer ; l'API applique les migrations au démarrage.
+   service `fourmy-demo-web`, port 80, HTTPS (Let's Encrypt).
+3. Variables ci-dessus, déployer les deux images puis la stack ; l'API applique
+   les migrations au démarrage (Swarm la relance tant que la base ne répond pas).
 4. Charger la ferme, dans le conteneur `api` :
    `node apps/api/dist/cli/demo-load.js` (dernière version publiée ; `--ref
    2026.12.0` pour une étiquette). Ou depuis l'extérieur :

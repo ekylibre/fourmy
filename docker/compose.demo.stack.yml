@@ -1,0 +1,143 @@
+# Démo publique de Fourmy sur Eyona (demo.fourmy.org, ferme fictive GAEC JOULIN) : stack Swarm pour
+# Dokploy (type Compose, mode « Stack »), à côté de compose.demo.yml (docker compose, essai local).
+# Procédure : docs/deploiement.md, « Démo publique ».
+#
+# Différences avec compose.demo.yml :
+#   - pas de ``build`` : les images api et web sont construites par les applications Dokploy
+#     « fourmy-demo-api-image » et « fourmy-demo-web-image » (cibles api et web du Dockerfile) et
+#     poussées sur registry.ekylibre.farm, que les nodes tirent ;
+#   - pas d'ordre de démarrage (Swarm ignore depends_on) : l'API migre la base au démarrage et Swarm
+#     la relance tant que la base ne répond pas ; le worker de même ;
+#   - tout est sur un même worker (DEMO_NODE, défaut ek-node02) : la base garde son volume local et
+#     l'API partage le cache des tuiles IGN avec le worker ;
+#   - seul ``fourmy-demo-web`` est sur dokploy-network (Traefik) ; l'API et la base restent sur le
+#     réseau de la stack, où nginx joint l'API sous le nom ``api``.
+#
+# Secrets : Infisical (/demo-fourmy, /demo-shared) et onglet Environment de Dokploy.
+# Domaine : demo.fourmy.org → service fourmy-demo-web, port 80, HTTPS.
+
+x-api-env: &api-env
+  DATABASE_URL: postgres://fourmy:${POSTGRES_PASSWORD:?requise}@db:5432/fourmy
+  NODE_ENV: production
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?requise}
+  BETTER_AUTH_URL: ${PUBLIC_URL:-https://demo.fourmy.org}
+  FOURMY_TRUSTED_ORIGINS: ${PUBLIC_URL:-https://demo.fourmy.org}
+  FOURMY_ALLOW_SIGNUP: "false"
+  FOURMY_SECRETS_KEY: ${FOURMY_SECRETS_KEY:?requise}
+  FOURMY_IFT_API_URL: ${FOURMY_IFT_API_URL:-https://ecoagri.api.agriculture.gouv.fr/ift/v5/api}
+  FOURMY_OSRM_URL: ""
+  # Traefik, puis nginx du service web.
+  FOURMY_TRUSTED_PROXY_HOPS: "2"
+  FOURMY_DEMO: "1"
+  FOURMY_DEMO_REPO: ${FOURMY_DEMO_REPO:-ekylibre/demo-data}
+  FOURMY_DEMO_CACHE_DIR: /var/cache/fourmy/demo-data
+  FOURMY_DEMO_ADMIN_TOKEN: ${FOURMY_DEMO_ADMIN_TOKEN:?requise}
+  FOURMY_DEMO_API_KEY: ${FOURMY_DEMO_API_KEY:?requise}
+  FOURMY_LEXICON_PACKAGES_URL: ${FOURMY_LEXICON_PACKAGES_URL:-}
+  FOURMY_LEXICON_API_KEY: ${FOURMY_LEXICON_API_KEY:-}
+  FOURMY_IGN_CACHE_MAX_GB: ${FOURMY_IGN_CACHE_MAX_GB:-2}
+  FOURMY_IGN_PRELOAD_CONCURRENCY: "4"
+
+x-node: &on-demo-node
+  placement:
+    constraints:
+      - node.hostname == ${DEMO_NODE:-ek-node02}
+
+services:
+  db:
+    # Version épinglée : la base se recharge chaque nuit, une montée de version se fait exprès.
+    # Hors du filtre d'ek-backup (postgres:16/17) : pas de sauvegarde, rien à perdre.
+    image: timescale/timescaledb-ha:pg17.11-ts2.31.0
+    environment:
+      POSTGRES_USER: fourmy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?requise}
+      POSTGRES_DB: fourmy
+    volumes:
+      - fourmy_demo_pgdata:/home/postgres/pgdata/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fourmy -d fourmy"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    deploy:
+      replicas: 1
+      <<: *on-demo-node
+      restart_policy:
+        condition: any
+      resources:
+        limits:
+          memory: 2G
+    networks:
+      - fourmy-demo
+
+  api:
+    image: ${FOURMY_DEMO_API_IMAGE:?requise}
+    environment: *api-env
+    volumes:
+      - fourmy_demo_ign_cache:/var/cache/fourmy/ign
+      - fourmy_demo_data_cache:/var/cache/fourmy/demo-data
+    deploy:
+      replicas: 1
+      <<: *on-demo-node
+      update_config:
+        # Jamais deux API en même temps sur la même base (chargement de la démo, migrations).
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 10s
+      resources:
+        limits:
+          memory: 1G
+    networks:
+      - fourmy-demo
+
+  worker:
+    image: ${FOURMY_DEMO_API_IMAGE:?requise}
+    command: ["node", "apps/api/dist/worker.js"]
+    environment: *api-env
+    healthcheck:
+      disable: true
+    volumes:
+      - fourmy_demo_ign_cache:/var/cache/fourmy/ign
+    deploy:
+      replicas: 1
+      <<: *on-demo-node
+      update_config:
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 10s
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - fourmy-demo
+
+  fourmy-demo-web:
+    image: ${FOURMY_DEMO_WEB_IMAGE:?requise}
+    deploy:
+      replicas: 1
+      update_config:
+        order: start-first
+      restart_policy:
+        condition: any
+      resources:
+        limits:
+          memory: 128M
+      placement:
+        constraints:
+          - node.role == worker
+    networks:
+      - fourmy-demo
+      - dokploy-network
+
+volumes:
+  fourmy_demo_pgdata:
+  fourmy_demo_ign_cache:
+  fourmy_demo_data_cache:
+
+networks:
+  fourmy-demo:
+    driver: overlay
+  dokploy-network:
+    external: true
