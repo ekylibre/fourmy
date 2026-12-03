@@ -198,6 +198,8 @@ l'assistant de demo.aiffel.org, par le MCP (`/mcp`) et la clé d'API du compte
 `duke@demo.ekylibre.org`. Stack à part : `docker/compose.demo.yml` (`db` en
 version épinglée, `api`, `worker`, `web` ; ni site, ni OSRM, ni SMTP, ni
 agrirouter). Inscription fermée ; les comptes viennent du jeu de données.
+Volumes : base, cache IGN, et cache des archives de demo-data (une par
+étiquette, `/var/cache/fourmy/demo-data`) pour recharger si GitHub ne répond pas.
 
 ### Variables
 

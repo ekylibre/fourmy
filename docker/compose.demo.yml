@@ -46,6 +46,8 @@ services:
       # Démo : chargement du jeu (CLI demo:load, POST /api/v1/admin/demo/reload), badge « Démo ».
       FOURMY_DEMO: "1"
       FOURMY_DEMO_REPO: ${FOURMY_DEMO_REPO:-ekylibre/demo-data}
+      # Archives de demo-data, une par étiquette : rechargement possible si GitHub ne répond pas.
+      FOURMY_DEMO_CACHE_DIR: /var/cache/fourmy/demo-data
       # Jeton des routes d'administration de la démo (32 caractères au moins, sinon 404),
       # partagé avec l'orchestration nocturne (demo-data, reload-demos.yml).
       FOURMY_DEMO_ADMIN_TOKEN: ${FOURMY_DEMO_ADMIN_TOKEN:?FOURMY_DEMO_ADMIN_TOKEN requis}
@@ -57,6 +59,7 @@ services:
       FOURMY_IGN_PRELOAD_CONCURRENCY: "4"
     volumes:
       - fourmy_demo_ign_cache:/var/cache/fourmy/ign
+      - fourmy_demo_data_cache:/var/cache/fourmy/demo-data
 
   # Tâches de fond utiles à la démo : référentiel phyto Lexicon, IFT, météo, tuiles IGN autour
   # de la ferme (quota réduit). Sans intégrations ni SMTP, le reste ne fait rien.
@@ -92,3 +95,4 @@ services:
 volumes:
   fourmy_demo_pgdata:
   fourmy_demo_ign_cache:
+  fourmy_demo_data_cache:
