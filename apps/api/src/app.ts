@@ -16,6 +16,7 @@ import { BadRequest, NotFound, Conflict } from "./routes/helpers.js";
 import { openApiDocument } from "./external/openapi.js";
 import { narrowRegistration } from "./external/registration.js";
 import { demoRoutes } from "./demo/routes.js";
+import { demoInfo, isDemo } from "./demo/service.js";
 
 /**
  * Application Fourmy API. Garde : authentification, puis appartenance à la
@@ -52,6 +53,11 @@ export function createApp() {
   app.get("/api/v1/openapi.json", (c) => c.json(openApiDocument(), 200, { "access-control-allow-origin": "*", "cache-control": "public, max-age=300" }));
   // Démo unifiée (lot W2.4) : rechargement par l'orchestration, avec son jeton ; 404 hors démo.
   app.route("/api/v1/admin/demo", demoRoutes);
+  // Bandeau et carte « Démo » de l'interface : version chargée, licence ; public, 404 hors démo.
+  app.get("/api/v1/demo", async (c) => {
+    const info = isDemo() ? await demoInfo() : null;
+    return info ? c.json(info, 200, { "cache-control": "public, max-age=300" }) : c.notFound();
+  });
   // Invitations (lot P3) : lues et acceptées par leur jeton, avant toute ferme.
   app.route("/api/v1/invitations", invitationRoutes);
   app.route("/api/v1/me", new Hono<Env>().use(auth).route("/", meRoutes));

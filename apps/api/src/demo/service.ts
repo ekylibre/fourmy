@@ -1,5 +1,7 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import postgres from "postgres";
-import { fetchBundle, readBundle } from "./bundle.js";
+import { demoCacheDir, demoRepo, fetchBundle, readBundle } from "./bundle.js";
 import { loadDemo, type DemoLoadResult } from "./load.js";
 
 /**
@@ -37,6 +39,7 @@ export function reloadDemo(source: DemoSource = {}): Promise<DemoStatus> {
       const bundle = source.path ? await readBundle(source.path, source.path) : await fetchBundle(source.ref ?? "latest");
       const result = await loadDemo(sql, bundle, { now: source.now, apiKey: process.env.FOURMY_DEMO_API_KEY || null });
       status = { ...status, state: "done", ref: bundle.ref, finishedAt: new Date().toISOString(), result };
+      await saveInfo({ version: result.version, ref: result.ref, farmId: result.farmId, loadedAt: status.finishedAt!, today: result.today });
     } catch (e) {
       status = { ...status, state: "failed", finishedAt: new Date().toISOString(), error: e instanceof Error ? e.message : String(e) };
     } finally {
@@ -46,4 +49,20 @@ export function reloadDemo(source: DemoSource = {}): Promise<DemoStatus> {
     return status;
   })();
   return running;
+}
+
+/** Ce que l'interface montre de la démo (bandeau, carte des imports) ; gardé sur disque d'un démarrage à l'autre. */
+export type DemoInfo = { version: string; ref: string; farmId: string; loadedAt: string; today: string; license: string; source: string };
+const LICENSE = "CC-BY-SA-4.0";
+const infoFile = () => join(demoCacheDir(), "last-load.json");
+
+async function saveInfo(info: Omit<DemoInfo, "license" | "source">): Promise<void> {
+  await mkdir(demoCacheDir(), { recursive: true });
+  await writeFile(infoFile(), JSON.stringify(info));
+}
+
+/** Dernier chargement réussi (null si aucun). */
+export async function demoInfo(): Promise<DemoInfo | null> {
+  const saved = await readFile(infoFile(), "utf8").then((t) => JSON.parse(t) as Omit<DemoInfo, "license" | "source">).catch(() => null);
+  return saved ? { ...saved, license: LICENSE, source: `https://github.com/${demoRepo()}` } : null;
 }

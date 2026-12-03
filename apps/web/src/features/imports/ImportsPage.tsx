@@ -3,6 +3,8 @@ import { Alert, Badge, Button, Group, List, Paper, Stack, Table, Text, TextInput
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, farmPath } from "../../app/api";
 import { useFarm } from "../../app/farm";
+import { useDemo } from "../../app/demo";
+import { DemoCard } from "./DemoCard";
 import { EquipmentBundleImport } from "./EquipmentBundleImport";
 import { FileImports } from "./FileImports";
 
@@ -30,6 +32,7 @@ export function ImportsPage() {
   const queryClient = useQueryClient();
   const [source, setSource] = useState("");
   const [runId, setRunId] = useState<string | null>(null);
+  const demo = useDemo().data;
 
   const start = useMutation({
     mutationFn: () => api.post<Run>(farmPath(farm.id, "/imports/ekylibre"), { sourceDatabase: source.trim() }),
@@ -61,6 +64,7 @@ export function ImportsPage() {
   return (
     <Stack maw={900}>
       <Title order={1}>Imports</Title>
+      {demo && demo.farmId === farm.id && <DemoCard demo={demo} />}
       <FileImports farmId={farm.id} />
       <Title order={2} mt="lg">
         Reprise depuis Ekylibre

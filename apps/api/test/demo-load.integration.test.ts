@@ -229,5 +229,10 @@ describe.skipIf(!url)("routes d'administration de la démo", () => {
     expect(status.error ?? null).toBeNull();
     expect(status.state).toBe("done");
     expect(status.result!.counts.interventions).toBe(10);
+    const info = await app.request("/api/v1/demo");
+    expect(info.status).toBe(200);
+    expect(await info.json()).toMatchObject({ version: "2026.12.0-test", ref: "test-tag", license: "CC-BY-SA-4.0" });
+    delete process.env.FOURMY_DEMO;
+    expect((await app.request("/api/v1/demo")).status).toBe(404);
   });
 });

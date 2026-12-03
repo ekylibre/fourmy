@@ -1,4 +1,4 @@
-import { ActionIcon, Anchor, AppShell, Box as MBox, Indicator, Tooltip, Burger, Group, NavLink, Stack, Text } from "@mantine/core";
+import { ActionIcon, Anchor, AppShell, Badge, Box as MBox, Indicator, Tooltip, Burger, Group, NavLink, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import { Wordmark } from "@fourmy/ui-lyvre";
 import type { AccessModule } from "@fourmy/contracts";
 import { moduleOpen, useFarm, type MyFarm } from "../app/farm";
 import { useAt } from "../app/at";
+import { useDemo } from "../app/demo";
 import { useControlAvailability } from "../features/certification/controls";
 import { useProposals } from "../features/proposals/queries";
 import { Timeline } from "./Timeline";
@@ -114,6 +115,7 @@ export function isActivePath(current: string, path: string): boolean {
 /** Coquille : en-tête, navigation (night), frise temporelle, contenu. */
 export function Layout() {
   const farm = useFarm();
+  const demo = useDemo().data;
   const [opened, { toggle, close }] = useDisclosure();
   const { day } = useAt();
   const availability = useControlAvailability(farm.id, Number(day.slice(0, 4))).data;
@@ -147,6 +149,13 @@ export function Layout() {
                 <Wordmark />
               </Link>
             </MBox>
+            {demo && (
+              <Tooltip label={`Démonstration (jeu ${demo.version}, licence CC BY-SA 4.0) : données remises à zéro chaque nuit`} multiline w={280}>
+                <Badge color="orange" variant="light" aria-label="Démonstration">
+                  Démo
+                </Badge>
+              </Tooltip>
+            )}
           </Group>
           <Group gap="sm" wrap="nowrap">
             {farm.role === "owner" && <ProposalsButton farmId={farm.id} />}
