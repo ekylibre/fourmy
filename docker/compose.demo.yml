@@ -1,0 +1,94 @@
+# Démo publique de Fourmy (demo.fourmy.org, ferme fictive GAEC JOULIN) — docs/deploiement.md,
+# « Démo publique ». Instance à part : sa base (remise à zéro chaque nuit depuis
+# ekylibre/demo-data), ses secrets, aucune ferme réelle. Seul `web` est exposé ; il relaie /api
+# et /mcp (assistant Duke de demo.aiffel.org, par la clé d'API du compte duke@).
+# Pas de site public, pas d'OSRM (rejeu sur la trace brute), ni SMTP, ni agrirouter.
+name: fourmy-demo
+
+services:
+  db:
+    # Version épinglée : la base se recharge chaque nuit, une montée de version se fait exprès.
+    # Hors du filtre d'ek-backup (postgres:16/17) : pas de sauvegarde, rien à perdre.
+    image: timescale/timescaledb-ha:pg17.11-ts2.31.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fourmy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
+      POSTGRES_DB: fourmy
+    volumes:
+      - fourmy_demo_pgdata:/home/postgres/pgdata/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fourmy -d fourmy"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &api-env
+      DATABASE_URL: postgres://fourmy:${POSTGRES_PASSWORD}@db:5432/fourmy
+      NODE_ENV: production
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET requis (32 caractères au moins)}
+      BETTER_AUTH_URL: ${PUBLIC_URL:-https://demo.fourmy.org}
+      FOURMY_TRUSTED_ORIGINS: ${PUBLIC_URL:-https://demo.fourmy.org}
+      FOURMY_ALLOW_SIGNUP: "false"
+      FOURMY_SECRETS_KEY: ${FOURMY_SECRETS_KEY:?FOURMY_SECRETS_KEY requis (openssl rand -base64 32)}
+      FOURMY_IFT_API_URL: ${FOURMY_IFT_API_URL:-https://ecoagri.api.agriculture.gouv.fr/ift/v5/api}
+      FOURMY_OSRM_URL: ""
+      FOURMY_TRUSTED_PROXY_HOPS: "2"
+      # Démo : chargement du jeu (CLI demo:load, POST /api/v1/admin/demo/reload), badge « Démo ».
+      FOURMY_DEMO: "1"
+      FOURMY_DEMO_REPO: ${FOURMY_DEMO_REPO:-ekylibre/demo-data}
+      # Jeton des routes d'administration de la démo (32 caractères au moins, sinon 404),
+      # partagé avec l'orchestration nocturne (demo-data, reload-demos.yml).
+      FOURMY_DEMO_ADMIN_TOKEN: ${FOURMY_DEMO_ADMIN_TOKEN:?FOURMY_DEMO_ADMIN_TOKEN requis}
+      # Clé d'API de duke@ (fmy_…), la même que FOURMY_DEMO_API_KEY de demo.aiffel.org.
+      FOURMY_DEMO_API_KEY: ${FOURMY_DEMO_API_KEY:?FOURMY_DEMO_API_KEY requis}
+      FOURMY_LEXICON_PACKAGES_URL: ${FOURMY_LEXICON_PACKAGES_URL:-}
+      FOURMY_LEXICON_API_KEY: ${FOURMY_LEXICON_API_KEY:-}
+      FOURMY_IGN_CACHE_MAX_GB: ${FOURMY_IGN_CACHE_MAX_GB:-2}
+      FOURMY_IGN_PRELOAD_CONCURRENCY: "4"
+    volumes:
+      - fourmy_demo_ign_cache:/var/cache/fourmy/ign
+
+  # Tâches de fond utiles à la démo : référentiel phyto Lexicon, IFT, météo, tuiles IGN autour
+  # de la ferme (quota réduit). Sans intégrations ni SMTP, le reste ne fait rien.
+  worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: api
+    restart: unless-stopped
+    command: ["node", "apps/api/dist/worker.js"]
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+    environment: *api-env
+    volumes:
+      - fourmy_demo_ign_cache:/var/cache/fourmy/ign
+
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    # Hors Dokploy (essai local) : décommenter pour publier le port.
+    # ports:
+    #   - "8080:80"
+
+volumes:
+  fourmy_demo_pgdata:
+  fourmy_demo_ign_cache:

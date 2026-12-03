@@ -7,6 +7,7 @@ Docker. Environnements prévus :
 |---|---|---|
 | Dev / tests pilotes | Dokploy `seconde-nature.cloud`, serveur **KMV 8 – Hostinger**, projet « Fourmy », environnement « dev » | `dev.fourmy.org` |
 | Production | Dokploy de l'infrastructure **Eyona** | à définir |
+| Démo publique | Dokploy d'**Eyona**, projet `demo-fourmy` (`docker/compose.demo.yml`) | `demo.fourmy.org` |
 
 La configuration ne dépend pas du serveur : tout passe par des variables
 d'environnement. Rejouer le même compose ailleurs suffit.
@@ -187,6 +188,66 @@ ajouter une se fait en relançant `prepare.sh` avec la liste complète. Relancer
 le script met aussi la carte à jour. Vérification : le journal du service
 commence par `OSRM : graphe aquitaine pays-de-la-loire` ; sinon il affiche
 `pas de graphe` et attend. Le volume n'a pas besoin de sauvegarde.
+
+## Démo publique (demo.fourmy.org)
+
+Ferme fictive **GAEC JOULIN**, chargée depuis une version de
+[`ekylibre/demo-data`](https://github.com/ekylibre/demo-data) (licence
+CC-BY-SA) et remise à zéro chaque nuit. Elle sert aussi de source à Duke,
+l'assistant de demo.aiffel.org, par le MCP (`/mcp`) et la clé d'API du compte
+`duke@demo.ekylibre.org`. Stack à part : `docker/compose.demo.yml` (`db` en
+version épinglée, `api`, `worker`, `web` ; ni site, ni OSRM, ni SMTP, ni
+agrirouter). Inscription fermée ; les comptes viennent du jeu de données.
+
+### Variables
+
+| Variable | Origine |
+|---|---|
+| `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `FOURMY_SECRETS_KEY` | à générer (§ Variables) ; Infisical `/demo-fourmy` |
+| `FOURMY_DEMO_ADMIN_TOKEN` | Infisical `/demo-fourmy` (32 caractères au moins, sinon les routes d'administration répondent 404) ; partagé avec l'orchestration nocturne de demo-data |
+| `FOURMY_DEMO_API_KEY` | Infisical `/demo-shared` : clé `fmy_…` de Duke, la même que celle de demo.aiffel.org ; posée sur `duke@` à chaque chargement |
+| `PUBLIC_URL` | facultatif, `https://demo.fourmy.org` par défaut |
+| `FOURMY_LEXICON_API_KEY` | facultatif (référentiel AgroEDI) |
+| `FOURMY_DEMO_REPO` | facultatif, `ekylibre/demo-data` par défaut |
+
+### Mise en service
+
+1. Projet Dokploy `demo-fourmy` sur Eyona, service **Compose**, dépôt
+   `ekylibre/fourmy`, branche `main`, chemin `docker/compose.demo.yml`.
+2. DNS chez Gandi : `demo.fourmy.org` vers l'IP d'Eyona. Domaine sur le
+   service `web`, port 80, HTTPS (Let's Encrypt).
+3. Variables ci-dessus, déployer ; l'API applique les migrations au démarrage.
+4. Charger la ferme, dans le conteneur `api` :
+   `node apps/api/dist/cli/demo-load.js` (dernière version publiée ; `--ref
+   2026.12.0` pour une étiquette). Ou depuis l'extérieur :
+   ```sh
+   curl -fsS -X POST -H "Authorization: Bearer $FOURMY_DEMO_ADMIN_TOKEN" https://demo.fourmy.org/api/v1/admin/demo/reload
+   curl -fsS -H "Authorization: Bearer $FOURMY_DEMO_ADMIN_TOKEN" https://demo.fourmy.org/api/v1/admin/demo/status
+   ```
+5. Alias `demo.fourmy.org` sur `lan-relay` (réseau `dokploy-network`), pour
+   que demo.aiffel.org joigne le MCP sans sortir du serveur.
+
+### Vérification
+
+- `curl -I https://demo.fourmy.org` : 200 ; `curl https://demo.fourmy.org/api/v1/demo` :
+  version chargée, jour, licence (404 tant que rien n'est chargé).
+- Connexion avec `demo@ekylibre.org` (mot de passe du jeu de données) : badge
+  « Démo », assolement de la campagne, itinéraires, rejeu d'un trajet (US-2).
+- MCP avec la clé de Duke :
+  ```sh
+  curl -sS -H "x-api-key: $FOURMY_DEMO_API_KEY" -H 'content-type: application/json' \
+    -H 'accept: application/json, text/event-stream' https://demo.fourmy.org/mcp \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"parcelles","arguments":{}}}'
+  ```
+
+Essai local de la stack (2026-12-03, secrets factices) : migrations, chargement
+depuis un clone de demo-data (167 interventions, 62 964 positions), `/api/v1/demo`,
+routes d'administration (401 sans jeton), 14 outils MCP avec la clé de Duke
+(401 sans clé), worker sans erreur.
+
+**Sauvegarde** : aucune. La base est rechargée chaque nuit et l'image
+TimescaleDB est hors du filtre d'`ek-backup` (`postgres:16/17`) : pas de
+label `ek-backup.skip` à poser.
 
 ## Sauvegardes (à mettre en place)
 
