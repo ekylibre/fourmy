@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Alert, Button, Center, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Center, Code, Group, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { Wordmark } from "@fourmy/ui-lyvre";
+import { useDemo, type DemoLogin } from "../../app/demo";
 import { DEV_EMAIL, sessionQuery, signIn } from "../../app/session";
 
 /**
@@ -33,6 +34,12 @@ export function LoginPage() {
   const target = next && /^\/(?!\/)/.test(next) ? next : "/farms";
   // Connexion demandée par le serveur d'autorisation OAuth (lot AM5) : on reprend l'autorisation.
   const oauth = oauthResume(params);
+  // Instance de démonstration : comptes de visiteur affichés, comme sur demo.lyvre.org.
+  const logins = useDemo().data?.logins ?? [];
+  const fill = (l: DemoLogin) => {
+    setEmail(l.email);
+    setPassword(l.password);
+  };
 
   return (
     <Center mih="100vh" p="md">
@@ -46,6 +53,26 @@ export function LoginPage() {
           {DEV_EMAIL && (
             <Alert color="ardoise" title="Développement">
               Compte de <code>seed:dev</code> prérempli ; son mot de passe est affiché par la commande.
+            </Alert>
+          )}
+          {logins.length > 0 && (
+            <Alert color="lichen" title="Démonstration">
+              <Stack gap="xs">
+                <Text size="sm">Ferme fictive GAEC JOULIN, partagée entre visiteurs et remise à zéro chaque nuit.</Text>
+                {logins.map((l) => (
+                  <Stack key={l.email} gap={4}>
+                    <Text size="sm">
+                      {l.role === "owner" ? "Exploitant" : "Ouvrier (vue terrain)"} : <Code>{l.email}</Code> · mot de passe :{" "}
+                      <Code>{l.password}</Code>
+                    </Text>
+                    <Group>
+                      <Button size="xs" variant="light" onClick={() => fill(l)}>
+                        {l.role === "owner" ? "Remplir les identifiants" : "Remplir (ouvrier)"}
+                      </Button>
+                    </Group>
+                  </Stack>
+                ))}
+              </Stack>
             </Alert>
           )}
           <form
@@ -85,9 +112,11 @@ export function LoginPage() {
               </Button>
             </Stack>
           </form>
-          <Text size="xs" c="dimmed">
-            Pas encore de compte ? Demandez-le au responsable de votre ferme.
-          </Text>
+          {logins.length === 0 && (
+            <Text size="xs" c="dimmed">
+              Pas encore de compte ? Demandez-le au responsable de votre ferme.
+            </Text>
+          )}
         </Stack>
       </Paper>
     </Center>
