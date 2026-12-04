@@ -139,6 +139,37 @@ export async function configureIntegration(
 }
 
 /**
+ * Intégration posée par l'outillage, sans test de connexion (chargeur de la
+ * démo : identifiants du compte de la démo, relus à chaque chargement). Même
+ * chiffrement et même upsert que le formulaire ; le test est sauté parce
+ * qu'il appelle le fournisseur (requêtes comptées, réseau requis) et que la
+ * synchro du worker dira de toute façon si la connexion marche.
+ */
+export async function seedIntegration(
+  db: Database,
+  farmId: string,
+  provider: IntegrationProvider,
+  settings: Record<string, string>,
+  secret: string,
+): Promise<Integration> {
+  return withFarm(db, farmId, async (tx) => {
+    const [row] = await rows<Row>(
+      tx,
+      sql`
+        INSERT INTO integrations (id, farm_id, provider, settings, secret_ciphertext, secret_hint, enabled, status, last_error)
+        VALUES (${crypto.randomUUID()}, ${farmId}, ${provider}, ${JSON.stringify(settings)}::jsonb,
+                ${encryptSecret(secret)}, ${secretHint(secret)}, true, 'pending', NULL)
+        ON CONFLICT (farm_id, provider) DO UPDATE SET
+          settings = excluded.settings, secret_ciphertext = excluded.secret_ciphertext,
+          secret_hint = excluded.secret_hint, enabled = true,
+          status = 'pending', last_error = NULL, updated_at = now()
+        RETURNING *`,
+    );
+    return view(row!);
+  });
+}
+
+/**
  * Retire une intégration. Si le fournisseur sait défaire la connexion de son
  * côté (agrirouter), il est appelé d'abord ; un échec n'empêche pas le retrait
  * dans Fourmy (l'exploitant peut aussi retirer l'accès chez le fournisseur).

@@ -13,6 +13,16 @@
 #   - seul ``fourmy-demo-web`` est sur dokploy-network (Traefik) ; l'API et la base restent sur le
 #     réseau de la stack, où nginx joint l'API sous le nom ``api``.
 #
+# Routage (OSRM) : service ``osrm``, carte Nouvelle-Aquitaine dans le volume externe
+# fourmy_demo_osrm, à préparer une fois sur DEMO_NODE avant le déploiement :
+#   OSRM_VOLUME=fourmy_demo_osrm docker/osrm/prepare.sh \
+#     europe/france/aquitaine europe/france/limousin europe/france/poitou-charentes
+# (≈ 6 Go de mémoire pendant la préparation). Les trajets du rejeu sont recalés sur la route.
+#
+# Copernicus (facultatif) : FOURMY_DEMO_COPERNICUS_CLIENT_ID et _SECRET, compte CDSE dédié à la
+# démo ; le chargement de la démo pose alors l'intégration (budget 10 000 requêtes/mois). Sans
+# eux, la démo marche sans télédétection.
+#
 # Secrets : Infisical (/demo-fourmy, /demo-shared) et onglet Environment de Dokploy.
 # Domaine : demo.fourmy.org → service fourmy-demo-web, port 80, HTTPS.
 
@@ -24,8 +34,10 @@ x-api-env: &api-env
   FOURMY_TRUSTED_ORIGINS: ${PUBLIC_URL:-https://demo.fourmy.org}
   FOURMY_ALLOW_SIGNUP: "false"
   FOURMY_SECRETS_KEY: ${FOURMY_SECRETS_KEY:?requise}
-  FOURMY_IFT_API_URL: ${FOURMY_IFT_API_URL:-https://ecoagri.api.agriculture.gouv.fr/ift/v5/api}
-  FOURMY_OSRM_URL: ""
+  # IFT : pas de FOURMY_IFT_API_URL, l'API prend la pré-production par défaut (apps/api/src/repos/ift.ts).
+  FOURMY_OSRM_URL: http://osrm:5000
+  FOURMY_DEMO_COPERNICUS_CLIENT_ID: ${FOURMY_DEMO_COPERNICUS_CLIENT_ID:-}
+  FOURMY_DEMO_COPERNICUS_CLIENT_SECRET: ${FOURMY_DEMO_COPERNICUS_CLIENT_SECRET:-}
   # Traefik, puis nginx du service web.
   FOURMY_TRUSTED_PROXY_HOPS: "2"
   FOURMY_DEMO: "1"
@@ -118,6 +130,24 @@ services:
     networks:
       - fourmy-demo
 
+  # Même image et mêmes options que compose.dev.yml (recalage des trajets : --max-matching-size).
+  osrm:
+    image: osrm/osrm-backend:v5.25.0
+    command: osrm-routed --algorithm mld --max-matching-size 500 /data/map.osrm
+    volumes:
+      - fourmy_demo_osrm:/data:ro
+    deploy:
+      replicas: 1
+      <<: *on-demo-node
+      restart_policy:
+        condition: any
+        delay: 10s
+      resources:
+        limits:
+          memory: 3G
+    networks:
+      - fourmy-demo
+
   fourmy-demo-web:
     image: ${FOURMY_DEMO_WEB_IMAGE:?requise}
     deploy:
@@ -140,6 +170,9 @@ volumes:
   fourmy_demo_pgdata:
   fourmy_demo_ign_cache:
   fourmy_demo_data_cache:
+  # Préparé à part (docker/osrm/prepare.sh) : la stack ne le crée ni ne le vide.
+  fourmy_demo_osrm:
+    external: true
 
 networks:
   fourmy-demo:

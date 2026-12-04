@@ -23,7 +23,15 @@ export type DemoFixture = FixtureFile & {
     dateColumns: Record<string, string[]>;
     yearColumns: Record<string, string[]>;
     positionsFile: string;
+    /** Tables de `upserts` : clé de rapprochement et nombre de lignes attendues. */
+    upserts?: Record<string, { key: string[]; count: number }>;
   };
+  /**
+   * Lignes qui complètent ou remplacent celles d'une clé autre que `id` (siège
+   * posé par le déclencheur de la ferme, fiche sol par parcelle) : le chargeur
+   * générique, qui insère par `id`, ne sait pas les prendre.
+   */
+  upserts?: Record<string, Record<string, unknown>[]>;
 };
 
 /** Une ligne de `positions.csv`. */
@@ -87,17 +95,19 @@ export function shiftDemo(fixture: DemoFixture, positions: DemoPosition[], now: 
   const today = parisDate(now);
   const delta = demoDelta(today, fixture.meta.referenceYear);
   const { dateColumns, yearColumns } = fixture.meta;
-  const tables: DemoFixture["tables"] = {};
-  for (const [table, rows] of Object.entries(fixture.tables)) {
+  const shiftRows = (table: string, rows: Record<string, unknown>[]) => {
     const dates = dateColumns[table] ?? [];
     const years = yearColumns[table] ?? [];
-    tables[table] = rows.map((row) => {
+    return rows.map((row) => {
       const out = { ...row };
       for (const c of dates) if (typeof out[c] === "string") out[c] = shiftText(out[c] as string, delta);
       for (const c of years) if (typeof out[c] === "number") out[c] = (out[c] as number) + delta;
       return out;
     });
-  }
+  };
+  const tables: DemoFixture["tables"] = {};
+  for (const [table, rows] of Object.entries(fixture.tables)) tables[table] = shiftRows(table, rows);
+  const upserts = fixture.upserts && Object.fromEntries(Object.entries(fixture.upserts).map(([t, rows]) => [t, shiftRows(t, rows)]));
 
   const planned = new Set<string>();
   tables.interventions = (tables.interventions ?? []).map((i) => {
@@ -120,7 +130,7 @@ export function shiftDemo(fixture: DemoFixture, positions: DemoPosition[], now: 
   const counts = { ...fixture.meta.expected.counts };
   for (const [table, n] of Object.entries(dropped)) if (table in counts) counts[table] = counts[table]! - n;
   return {
-    fixture: { ...fixture, meta: { ...fixture.meta, expected: { ...fixture.meta.expected, counts } }, tables },
+    fixture: { ...fixture, meta: { ...fixture.meta, expected: { ...fixture.meta.expected, counts } }, tables, ...(upserts ? { upserts } : {}) },
     positions: shifted,
     today,
     delta,

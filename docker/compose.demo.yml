@@ -40,7 +40,7 @@ services:
       FOURMY_TRUSTED_ORIGINS: ${PUBLIC_URL:-https://demo.fourmy.org}
       FOURMY_ALLOW_SIGNUP: "false"
       FOURMY_SECRETS_KEY: ${FOURMY_SECRETS_KEY:?FOURMY_SECRETS_KEY requis (openssl rand -base64 32)}
-      FOURMY_IFT_API_URL: ${FOURMY_IFT_API_URL:-https://ecoagri.api.agriculture.gouv.fr/ift/v5/api}
+      # IFT : pas de FOURMY_IFT_API_URL, l'API prend la pré-production par défaut (apps/api/src/repos/ift.ts).
       FOURMY_OSRM_URL: ""
       FOURMY_TRUSTED_PROXY_HOPS: "2"
       # Démo : chargement du jeu (CLI demo:load, POST /api/v1/admin/demo/reload), badge « Démo ».

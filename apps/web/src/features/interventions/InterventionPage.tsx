@@ -135,7 +135,7 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
   const tracks = useQueries({
     queries: trackWindows.map((w) => ({
       queryKey: ["track", farm.id, w.equipmentId, w.from, w.to],
-      queryFn: () => api.get<TrackReplay>(farmPath(farm.id, `/tracks?equipment=${w.equipmentId}&from=${encodeURIComponent(w.from)}&to=${encodeURIComponent(w.to)}`)),
+      queryFn: () => api.get<TrackReplay>(farmPath(farm.id, `/tracks?equipment=${w.equipmentId}&from=${encodeURIComponent(w.from)}&to=${encodeURIComponent(w.to)}&road=1`)),
       staleTime: 5 * 60_000,
     })),
   });

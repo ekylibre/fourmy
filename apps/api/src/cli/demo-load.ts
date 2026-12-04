@@ -12,6 +12,7 @@ import { reloadDemo } from "../demo/service.js";
  *   … --today 2027-04-15                                      # comme si l'on était ce jour-là
  *
  * Clé d'API de Duke (Aiffel) : `FOURMY_DEMO_API_KEY` (fmy_…), sinon aucune.
+ * Copernicus de la démo : `FOURMY_DEMO_COPERNICUS_CLIENT_ID` et `_SECRET`, sinon aucun.
  */
 const { values } = parseArgs({
   options: { ref: { type: "string" }, path: { type: "string" }, today: { type: "string" } },
@@ -28,4 +29,12 @@ const r = status.result;
 console.log(`Démo ${r.version} (${r.ref}) chargée : ferme ${r.farmId}, jour ${r.today} (décalage ${r.delta} an(s)), ` +
   `${r.counts.interventions} interventions dont ${r.planned} prévues, ${r.counts.positions ?? 0} positions.`);
 console.log(`Comptes : ${r.accounts.join(", ")} ; clé de Duke : ${r.apiKey ? "posée" : "absente (FOURMY_DEMO_API_KEY)"}.`);
+const rs = r.remoteSensing;
+console.log(`Télédétection gardée : ${Object.values(rs.rows).reduce((a, b) => a + b, 0)} lignes, ${(rs.imageBytes / 1e6).toFixed(1)} Mo d'images, ${rs.dropped} écartée(s).`);
+const a = status.after;
+if (a) {
+  console.log(`Copernicus : ${a.copernicus === null ? "non configuré (FOURMY_DEMO_COPERNICUS_CLIENT_ID/_SECRET)" : a.copernicus ? "intégration posée" : "échec"} ; ` +
+    `préchargement IGN : ${a.ignJob ? `tâche ${a.ignJob.slice(0, 8)}` : "aucun (pas de siège placé, ou tâche en cours)"}.`);
+  for (const e of a.errors) console.warn(`Après le chargement : ${e}`);
+}
 process.exit(0);
