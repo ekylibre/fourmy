@@ -50,7 +50,7 @@ export function MapPage() {
 
   const from = new Date(`${day}T00:00:00`).toISOString();
   const to = new Date(Date.parse(`${day}T00:00:00`) + 86_400_000).toISOString();
-  const q = `equipment=${equipment}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  const q = `equipment=${equipment}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&road=1`;
   const track = useQuery({
     queryKey: ["track", farm.id, equipment, day],
     enabled: showTrack && !!equipment,

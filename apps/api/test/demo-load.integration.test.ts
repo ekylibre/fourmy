@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,8 +9,10 @@ import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { createApp } from "../src/app.js";
 import { getAuth } from "../src/auth.js";
-import { DemoBundleError, fetchBundle, readBundle, untar } from "../src/demo/bundle.js";
+import { DemoBundleError, fetchBundle, readBundle, untar, type DemoBundle } from "../src/demo/bundle.js";
 import { DemoLoadError, hashApiKey, loadDemo } from "../src/demo/load.js";
+import { afterDemoLoad } from "../src/demo/service.js";
+import { decryptSecret } from "../src/secrets.js";
 import { signIn } from "./helpers.js";
 
 /**
@@ -234,5 +236,190 @@ describe.skipIf(!url)("routes d'administration de la démo", () => {
     expect(await info.json()).toMatchObject({ version: "2026.12.0-test", ref: "test-tag", license: "CC-BY-SA-4.0" });
     delete process.env.FOURMY_DEMO;
     expect((await app.request("/api/v1/demo")).status).toBe(404);
+  });
+});
+
+/**
+ * Retours de test de demo.fourmy.org (conception_retours_demo_fourmy.md
+ * §3) : télédétection gardée d'un chargement à l'autre, intégration
+ * Copernicus et préchargement IGN posés après le chargement, tables de
+ * fixture sans colonne `id` (fiche sol). Même ferme que plus haut : ces
+ * cas restent dans ce fichier, que vitest exécute en série (deux fichiers en
+ * parallèle sur la même ferme se gêneraient).
+ */
+/** Jeu mini de demo-data (lots D1–D3 : siège, sols, photos, avatars), s'il est à côté du dépôt. */
+const MINI = process.env.FOURMY_DEMO_MINI_DIR ?? fileURLToPath(new URL("../../../../demo-data/fourmy/mini", import.meta.url));
+const RETOURS_NOW = new Date("2026-12-03T10:00:00+01:00");
+
+function retoursBundleDir(fourmy?: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "fourmy-demo-retours-"));
+  cpSync(FIXTURES, dir, { recursive: true });
+  if (fourmy) cpSync(fourmy, join(dir, "fourmy"), { recursive: true });
+  const sum = (rel: string) => createHash("sha256").update(readFileSync(join(dir, rel))).digest("hex");
+  writeFileSync(join(dir, "demo-data.yml"), [
+    "version: 2026.12.0-test",
+    "contents:",
+    "  ref:",
+    "    path: ref/",
+    "    format: demo-ref/1",
+    "    sha256:",
+    `      farm.yml: ${sum("ref/farm.yml")}`,
+    "  fourmy:",
+    "    path: fourmy/",
+    "    format: fourmy-fixture/1",
+    "    sha256:",
+    `      gaec-joulin.json: ${sum("fourmy/gaec-joulin.json")}`,
+    `      positions.csv: ${sum("fourmy/positions.csv")}`,
+    "",
+  ].join("\n"));
+  return dir;
+}
+
+/** Jeu avec, en plus, une section `upserts` comme celle de demo-data : siège placé, une fiche sol par parcelle. */
+async function bundleWithSite(): Promise<DemoBundle> {
+  const b = await readBundle(retoursBundleDir(), "local");
+  const farmId = b.fixture.meta.farmId;
+  const soils = (b.fixture.tables.land_parcels ?? []).map((p) => ({
+    land_parcel_id: p.id, farm_id: farmId, taw_mm: null, irrigated: false, soil_type: "argilo_calcaire", soil_type_region: "nouvelle-aquitaine",
+  }));
+  b.fixture.upserts = {
+    farm_sites: [{
+      farm_id: farmId, name: "Siège", is_headquarters: true, address_line1: "8 rue du bouil bleu", postal_code: "17250",
+      city: "SAINT-PORCHAIRE", location: "SRID=4326;POINT(-0.783794 45.827801)", location_source: "geocoded",
+    }],
+    parcel_soils: soils,
+  };
+  b.fixture.meta.upserts = { farm_sites: { key: ["farm_id", "is_headquarters"], count: 1 }, parcel_soils: { key: ["land_parcel_id"], count: soils.length } };
+  return b;
+}
+
+describe.skipIf(!url)("démo : retours de test (intégration)", () => {
+  const sql = postgres(url!, { max: 1, onnotice: () => {} });
+  let farmId = "";
+  const saved = { ...process.env };
+
+  beforeAll(async () => {
+    farmId = (await readBundle(retoursBundleDir(), "local")).fixture.meta.farmId;
+  });
+  afterEach(() => {
+    for (const k of ["FOURMY_DEMO_COPERNICUS_CLIENT_ID", "FOURMY_DEMO_COPERNICUS_CLIENT_SECRET"]) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+  afterAll(async () => {
+    await sql`DELETE FROM farms WHERE id = ${farmId}`;
+    await sql`DELETE FROM users WHERE email IN ('demo@ekylibre.org', 'ouvrier@ekylibre.org', 'duke@demo.ekylibre.org')`;
+    await sql.end();
+  });
+
+  it("upserts : siège complété (pas de second siège), fiches sol par parcelle, rechargés sans doublon", async () => {
+    const bundle = await bundleWithSite();
+    const r = await loadDemo(sql, bundle, { now: RETOURS_NOW });
+    expect(r.counts.parcel_soils).toBe(11);
+    expect(r.counts.farm_sites).toBe(1);
+    const [first] = await sql`SELECT id FROM farm_sites WHERE farm_id = ${farmId}`;
+    await loadDemo(sql, bundle, { now: RETOURS_NOW });
+    const [{ soils, typed }] = await sql`SELECT count(*)::int AS soils, count(soil_type)::int AS typed FROM parcel_soils WHERE farm_id = ${farmId}`;
+    expect({ soils, typed }).toEqual({ soils: 11, typed: 11 });
+    const sites = await sql`SELECT id, is_headquarters, city, location_source, radius_m, round(ST_X(location::geometry)::numeric, 6)::float AS lon
+                            FROM farm_sites WHERE farm_id = ${farmId}`;
+    expect(sites).toHaveLength(1);
+    // Colonnes non fournies : valeurs par défaut du siège posé par le déclencheur.
+    expect(sites[0]).toMatchObject({ is_headquarters: true, city: "SAINT-PORCHAIRE", location_source: "geocoded", radius_m: 10000, lon: -0.783794 });
+    expect(sites[0]!.id).not.toBe(first!.id); // ferme recréée : siège neuf, complété à nouveau
+  });
+
+  it("jeu sans upserts : chargé comme avant", async () => {
+    const r = await loadDemo(sql, await readBundle(retoursBundleDir(), "local"), { now: RETOURS_NOW });
+    expect(r.counts.parcel_soils).toBeUndefined();
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM farm_sites WHERE farm_id = ${farmId} AND location IS NULL`;
+    expect(n).toBe(1);
+  });
+
+  it.skipIf(!existsSync(join(MINI, "gaec-joulin.json")))("jeu mini de demo-data de bout en bout : sols, siège placé, photos, avatars, tâche IGN", async () => {
+    const r = await loadDemo(sql, await readBundle(retoursBundleDir(MINI), "local"), { now: RETOURS_NOW });
+    expect(r.counts.parcel_soils).toBe(11);
+    expect(r.counts.farm_sites).toBe(1);
+    expect(r.counts.person_photos).toBe(3);
+    const [soil] = await sql`SELECT count(*)::int AS n, count(soil_type)::int AS typed FROM parcel_soils WHERE farm_id = ${farmId}`;
+    expect(soil).toEqual({ n: 11, typed: 11 });
+    const [hq] = await sql`SELECT location IS NOT NULL AS placed, city FROM farm_sites WHERE farm_id = ${farmId} AND is_headquarters`;
+    expect(hq).toEqual({ placed: true, city: "SAINT-PORCHAIRE" });
+    const [ph] = await sql`SELECT count(*)::int AS photos, bool_and(octet_length(bytes) = size AND encode(sha256(bytes), 'hex') = sha256) AS intact
+                           FROM person_photos WHERE farm_id = ${farmId}`;
+    expect(ph).toEqual({ photos: 3, intact: true });
+    const [{ linked }] = await sql`SELECT count(*)::int AS linked FROM people p JOIN person_photos f ON f.id = p.photo_id WHERE p.farm_id = ${farmId}`;
+    expect(linked).toBe(3);
+    const [{ avatars }] = await sql`SELECT count(*)::int AS avatars FROM equipments WHERE farm_id = ${farmId} AND avatar->>'template' IS NOT NULL`;
+    expect(avatars).toBe(3);
+    delete process.env.FOURMY_DEMO_COPERNICUS_CLIENT_ID;
+    const after = await afterDemoLoad(farmId);
+    expect(after.errors).toEqual([]);
+    expect(after.ignJob).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("télédétection gardée sur deux chargements ; lignes d'une parcelle disparue écartées", async () => {
+    const bundle = await bundleWithSite();
+    await loadDemo(sql, bundle, { now: RETOURS_NOW });
+    const [version] = bundle.fixture.tables.land_parcel_versions!;
+    const [parcel] = bundle.fixture.tables.land_parcels!;
+    // Parcelle hors du jeu (saisie d'un visiteur) : elle disparaît au chargement suivant, sa ligne aussi.
+    const extra = randomUUID();
+    await sql`INSERT INTO land_parcels (id, farm_id, name) VALUES (${extra}, ${farmId}, 'Saisie du visiteur')`;
+    await sql`INSERT INTO remote_sensing_usage (farm_id, month, requests, pu) VALUES (${farmId}, '2026-12-01', 1234, 56.5)`;
+    await sql`INSERT INTO satellite_scenes (farm_id, acquired_on, valid_ratio) VALUES (${farmId}, '2026-11-20', 0.9)`;
+    await sql`INSERT INTO satellite_images (farm_id, acquired_on, kind, west, south, east, north, width, height, png, etag)
+              VALUES (${farmId}, '2026-11-20', 'ndvi', -0.8, 45.8, -0.7, 45.9, 2, 2, ${Buffer.from("png-factice")}, 'e1')`;
+    await sql`INSERT INTO parcel_indices (farm_id, land_parcel_version_id, acquired_on, vegetation_index, mean, valid_px, parcel_px, method)
+              VALUES (${farmId}, ${version!.id as string}, '2026-11-20', 'ndvi', 0.61, 90, 100, 'test')`;
+    await sql`INSERT INTO parcel_index_cursors (land_parcel_version_id, farm_id, fetched_from, fetched_until, geometry_hash)
+              VALUES (${version!.id as string}, ${farmId}, '2025-01-01', '2026-11-20', 'h')`;
+    await sql`INSERT INTO remote_sensing_dismissals (farm_id, land_parcel_id, event_to) VALUES (${farmId}, ${parcel!.id as string}, '2026-11-20')`;
+    await sql`INSERT INTO remote_sensing_dismissals (farm_id, land_parcel_id, event_to) VALUES (${farmId}, ${extra}, '2026-11-20')`;
+
+    const r = await loadDemo(sql, bundle, { now: RETOURS_NOW });
+    expect(r.remoteSensing.rows).toEqual({
+      remote_sensing_usage: 1, satellite_scenes: 1, satellite_images: 1, parcel_indices: 1, parcel_index_cursors: 1, remote_sensing_dismissals: 1,
+    });
+    expect(r.remoteSensing.dropped).toBe(1);
+    expect(r.remoteSensing.imageBytes).toBe(Buffer.from("png-factice").length);
+    const [usage] = await sql`SELECT requests, pu FROM remote_sensing_usage WHERE farm_id = ${farmId}`;
+    expect(usage).toEqual({ requests: 1234, pu: 56.5 });
+    const [img] = await sql`SELECT png FROM satellite_images WHERE farm_id = ${farmId}`;
+    expect(Buffer.from(img!.png as Uint8Array).toString()).toBe("png-factice");
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM land_parcels WHERE id = ${extra}`;
+    expect(n).toBe(0);
+  });
+
+  it("après le chargement : Copernicus posé avec les identifiants de la démo, tâche IGN créée depuis le siège", async () => {
+    process.env.FOURMY_DEMO_COPERNICUS_CLIENT_ID = "sh-00000000-0000-0000-0000-000000000000";
+    process.env.FOURMY_DEMO_COPERNICUS_CLIENT_SECRET = "secret-de-test-copernicus-0123456789";
+    await loadDemo(sql, await bundleWithSite(), { now: RETOURS_NOW });
+    const after = await afterDemoLoad(farmId);
+    expect(after.errors).toEqual([]);
+    expect(after.copernicus).toBe(true);
+    expect(after.ignJob).toMatch(/^[0-9a-f-]{36}$/);
+    const [i] = await sql`SELECT settings, secret_ciphertext, secret_hint, enabled, status FROM integrations WHERE farm_id = ${farmId} AND provider = 'copernicus'`;
+    expect(i!.settings).toEqual({ clientId: "sh-00000000-0000-0000-0000-000000000000", monthlyRequests: "10000" });
+    expect(decryptSecret(i!.secret_ciphertext as string)).toBe("secret-de-test-copernicus-0123456789");
+    expect(i!.secret_ciphertext).not.toContain("secret-de-test");
+    expect({ enabled: i!.enabled, status: i!.status }).toEqual({ enabled: true, status: "pending" });
+    const [job] = await sql`SELECT status, requested_by FROM ign_cache_jobs WHERE id = ${after.ignJob!}`;
+    expect(job!.status).toBe("pending");
+    expect(job!.requested_by).not.toBeNull();
+    // Tâche déjà en cours : pas de seconde tâche, pas d'erreur.
+    const again = await afterDemoLoad(farmId);
+    expect(again).toMatchObject({ ignJob: null, errors: [] });
+  });
+
+  it("sans identifiants ni siège : ni intégration ni tâche, sans erreur", async () => {
+    delete process.env.FOURMY_DEMO_COPERNICUS_CLIENT_ID;
+    delete process.env.FOURMY_DEMO_COPERNICUS_CLIENT_SECRET;
+    await loadDemo(sql, await readBundle(retoursBundleDir(), "local"), { now: RETOURS_NOW });
+    const after = await afterDemoLoad(farmId);
+    expect(after).toEqual({ copernicus: null, ignJob: null, errors: [] });
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM integrations WHERE farm_id = ${farmId}`;
+    expect(n).toBe(0);
   });
 });

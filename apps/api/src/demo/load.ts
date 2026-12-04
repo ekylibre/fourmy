@@ -8,6 +8,8 @@ import { capGrant, memberGrant } from "@fourmy/domain";
 import { analyzeFixture, loadFixtureIn, shiftDemo, type DemoPosition } from "@fourmy/db";
 import { API_KEY_PREFIX } from "../auth.js";
 import { toStored } from "../repos/accesses.js";
+import { applyUpserts } from "./upserts.js";
+import { restoreRemoteSensing, setAsideRemoteSensing, type KeptRemoteSensing } from "./remote-sensing-keep.js";
 import type { DemoBundle } from "./bundle.js";
 
 /**
@@ -32,6 +34,8 @@ export type DemoLoadResult = {
   counts: Record<string, number>;
   accounts: string[];
   apiKey: boolean;
+  /** Télédétection gardée du chargement précédent (compteur Copernicus, images, indices). */
+  remoteSensing: KeptRemoteSensing;
 };
 
 export class DemoLoadError extends Error {}
@@ -65,11 +69,15 @@ export async function loadDemo(
   for (const a of bundle.accounts) if (a.password) passwords.set(a.email, await hashPassword(a.password));
 
   const accounts: string[] = [];
+  let remoteSensing: KeptRemoteSensing = { rows: {}, dropped: 0, imageBytes: 0 };
   const counts = await sql.begin(async (t) => {
     const tx = t as unknown as Sql;
+    const aside = await setAsideRemoteSensing(tx, farmId);
     await tx`DELETE FROM farms WHERE id = ${farmId}`;
     await loadFixtureIn(tx, fixture);
     await copyPositions(tx, farmId, shifted.positions);
+    const upserted = await applyUpserts(tx, fixture);
+    remoteSensing = await restoreRemoteSensing(tx, aside.imageBytes);
 
     for (const a of bundle.accounts) {
       const email = a.email.toLowerCase();
@@ -118,13 +126,18 @@ export async function loadDemo(
       got[table] = n;
       if (n !== expected) throw new DemoLoadError(`Démo : ${table} compte ${n} lignes, ${expected} attendues.`);
     }
+    // Lignes de `upserts` (siège, fiches sol) : chacune en base sous sa clé.
+    for (const [table, { count }] of Object.entries(fixture.meta.upserts ?? {})) {
+      got[table] = upserted[table] ?? 0;
+      if (got[table] !== count) throw new DemoLoadError(`Démo : ${table} compte ${got[table]} lignes, ${count} attendues.`);
+    }
     return got;
   });
   await analyzeFixture(sql, fixture);
   await sql`ANALYZE positions`;
   return {
     ref: bundle.ref, version: bundle.version, farmId, today: shifted.today, delta: shifted.delta, planned: shifted.planned,
-    counts, accounts, apiKey: Boolean(apiKey),
+    counts, accounts, apiKey: Boolean(apiKey), remoteSensing,
   };
 }
 
