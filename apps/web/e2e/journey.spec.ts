@@ -16,7 +16,9 @@ test("connexion, cuverie dans le temps, carte, intervention jusqu'au registre", 
   // Ressources en échec : on veut l'URL (la console ne la donne pas).
   // 502 de la météo : le fournisseur externe (Open-Meteo) n'a pas répondu, pas Fourmy.
   const weatherDown = (r: { status(): number; url(): string }) => r.status() === 502 && r.url().includes("/weather/");
-  page.on("response", (r) => r.status() >= 400 && !ign(r.url()) && !weatherDown(r) && errors.push(`HTTP ${r.status()} ${r.url()}`));
+  // 404 de /api/v1/demo : réponse attendue hors instance de démonstration (bandeau et identifiants absents).
+  const notDemo = (r: { status(): number; url(): string }) => r.status() === 404 && new URL(r.url()).pathname === "/api/v1/demo";
+  page.on("response", (r) => r.status() >= 400 && !ign(r.url()) && !weatherDown(r) && !notDemo(r) && errors.push(`HTTP ${r.status()} ${r.url()}`));
 
   // Connexion de développement puis choix de la ferme.
   await login(page);
