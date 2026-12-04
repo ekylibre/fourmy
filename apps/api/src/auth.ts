@@ -52,6 +52,18 @@ function trustedOrigins(): string[] {
   return [...configured, ...mobile, ...(isLocalDev() ? ["http://localhost:5173", "http://localhost:4173"] : [])];
 }
 
+/**
+ * Mandataires de confiance (`FOURMY_TRUSTED_PROXIES`, IP ou plages CIDR séparées par des
+ * virgules) : better-auth retire ces adresses de la droite de `X-Forwarded-For` et retient la
+ * première qui n'en est pas une, l'IP du visiteur, pour limiter les connexions par IP.
+ * Sans réglage, better-auth ne croit qu'un en-tête à une seule adresse ; derrière Traefik puis
+ * le nginx du service web, il en voit deux, et tous les visiteurs partageaient une seule limite.
+ * Sur Eyona : `10.0.0.0/8` (réseaux overlay de Swarm).
+ */
+export function trustedProxies(): string[] {
+  return (process.env.FOURMY_TRUSTED_PROXIES ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+}
+
 const snake = <K extends string>(...keys: K[]) =>
   Object.fromEntries(keys.map((k) => [k, k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)])) as Record<K, string>;
 
@@ -182,7 +194,11 @@ function options() {
     verification: { modelName: "auth_verifications", fields: snake("expiresAt", "createdAt", "updatedAt") },
     // Contrôle d'origine (CSRF) actif partout, tests compris : better-auth le
     // désactive par défaut sous NODE_ENV=test, les tests ne verraient pas sa règle.
-    advanced: { database: { generateId: "uuid" }, disableOriginCheck: false },
+    advanced: {
+      database: { generateId: "uuid" },
+      disableOriginCheck: false,
+      ...(trustedProxies().length ? { ipAddress: { trustedProxies: trustedProxies() } } : {}),
+    },
     emailAndPassword: {
       enabled: true,
       disableSignUp: process.env.FOURMY_ALLOW_SIGNUP !== "true",

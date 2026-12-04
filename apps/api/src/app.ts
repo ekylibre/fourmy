@@ -17,6 +17,7 @@ import { openApiDocument } from "./external/openapi.js";
 import { narrowRegistration } from "./external/registration.js";
 import { demoRoutes } from "./demo/routes.js";
 import { demoInfo, isDemo } from "./demo/service.js";
+import { altchaEnabled, createDemoChallenge, verifyDemoPayload } from "./demo/altcha.js";
 
 /**
  * Application Fourmy API. Garde : authentification, puis appartenance à la
@@ -31,6 +32,21 @@ export function createApp() {
   // Points d'entrée publics du site fourmy.org (sans session).
   app.route("/api/public", contactRoutes);
 
+  // Démo : connexion par formulaire soumise à la preuve de travail ALTCHA (en-tête `x-altcha`),
+  // vérifiée avant better-auth. Hors démo, ou sans secret, rien. Les clés d'API n'y passent pas.
+  app.use("/api/auth/sign-in/email", async (c, next) => {
+    if (c.req.method !== "POST" || !altchaEnabled()) return next();
+    const check = await verifyDemoPayload(c.req.header("x-altcha"));
+    if (check === "ok") return next();
+    const detail = {
+      missing: "Preuve anti-robot absente.",
+      invalid: "Preuve anti-robot invalide.",
+      expired: "Preuve anti-robot expirée.",
+      replayed: "Preuve anti-robot déjà utilisée.",
+    }[check];
+    const body = { type: "about:blank", title: "Vérification anti-robot échouée", status: 403, detail, code: "demo_altcha" };
+    return new Response(JSON.stringify(body), { status: 403, headers: { "content-type": "application/problem+json" } });
+  });
   // Connexion, déconnexion, session (better-auth), et serveur d'autorisation OAuth (lot AM5).
   // Enregistrement dynamique d'un client : sans écriture s'il ne l'a pas demandée (lot AM7).
   app.post("/api/auth/oauth2/register", (c) => narrowRegistration(c.req.raw, (r) => getAuth().handler(r)));
@@ -56,8 +72,13 @@ export function createApp() {
   // Bandeau et carte « Démo » de l'interface : version chargée, licence ; public, 404 hors démo.
   app.get("/api/v1/demo", async (c) => {
     const info = isDemo() ? await demoInfo() : null;
-    return info ? c.json(info, 200, { "cache-control": "public, max-age=300" }) : c.notFound();
+    // `altcha` : la page de connexion doit calculer la preuve de travail (secret configuré).
+    return info ? c.json({ ...info, altcha: altchaEnabled() }, 200, { "cache-control": "public, max-age=300" }) : c.notFound();
   });
+  // Défi ALTCHA de la page de connexion de la démo : public, jamais en cache ; 404 hors démo.
+  app.get("/api/v1/demo/altcha", async (c) =>
+    altchaEnabled() ? c.json(await createDemoChallenge(), 200, { "cache-control": "no-store" }) : c.notFound(),
+  );
   // Invitations (lot P3) : lues et acceptées par leur jeton, avant toute ferme.
   app.route("/api/v1/invitations", invitationRoutes);
   app.route("/api/v1/me", new Hono<Env>().use(auth).route("/", meRoutes));
