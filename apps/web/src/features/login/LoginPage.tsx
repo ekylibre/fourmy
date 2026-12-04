@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Button, Center, Code, Group, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { Wordmark } from "@fourmy/ui-lyvre";
 import { useDemo, type DemoLogin } from "../../app/demo";
-import { DEV_EMAIL, sessionQuery, signIn } from "../../app/session";
+import { ALTCHA_REFUSED, DEV_EMAIL, sessionQuery, signIn } from "../../app/session";
+import { DemoAltcha, type DemoAltchaHandle } from "./DemoAltcha";
 
 /**
  * Requête d'autorisation OAuth à reprendre après la connexion : les paramètres
@@ -35,7 +36,10 @@ export function LoginPage() {
   // Connexion demandée par le serveur d'autorisation OAuth (lot AM5) : on reprend l'autorisation.
   const oauth = oauthResume(params);
   // Instance de démonstration : comptes de visiteur affichés, comme sur demo.lyvre.org.
-  const logins = useDemo().data?.logins ?? [];
+  const demo = useDemo().data;
+  const logins = demo?.logins ?? [];
+  // Démo protégée par ALTCHA : preuve de travail calculée à l'ouverture, jointe à la connexion.
+  const altcha = useRef<DemoAltchaHandle>(null);
   const fill = (l: DemoLogin) => {
     setEmail(l.email);
     setPassword(l.password);
@@ -80,9 +84,22 @@ export function LoginPage() {
               e.preventDefault();
               setError(null);
               setPending(true);
-              const failure = await signIn(email, password);
+              let proof: string | undefined;
+              if (demo?.altcha) {
+                proof = await altcha.current?.waitPayload().catch(() => undefined);
+                if (!proof) {
+                  setPending(false);
+                  altcha.current?.reset();
+                  return setError(ALTCHA_REFUSED);
+                }
+              }
+              const failure = await signIn(email, password, proof);
               setPending(false);
-              if (failure) return setError(failure);
+              // Preuve à usage unique : nouveau défi après tout échec (mot de passe faux compris).
+              if (failure) {
+                altcha.current?.reset();
+                return setError(failure);
+              }
               // Session relue AVANT de naviguer : la page visée ne doit pas trouver l'ancienne réponse
               // « non connecté » en cache (sinon retour ici, et second clic nécessaire).
               await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
@@ -107,6 +124,7 @@ export function LoginPage() {
                 required
               />
               {error && <Alert color="brique">{error}</Alert>}
+              {demo?.altcha && <DemoAltcha ref={altcha} />}
               <Button type="submit" loading={pending}>
                 Se connecter
               </Button>

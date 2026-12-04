@@ -208,6 +208,9 @@ Volumes : base, cache IGN, et cache des archives de demo-data (une par
 | `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `FOURMY_SECRETS_KEY` | à générer (§ Variables) ; Infisical `/demo-fourmy` |
 | `FOURMY_DEMO_ADMIN_TOKEN` | Infisical `/demo-fourmy` (32 caractères au moins, sinon les routes d'administration répondent 404) ; partagé avec l'orchestration nocturne de demo-data |
 | `FOURMY_DEMO_API_KEY` | Infisical `/demo-shared` : clé `fmy_…` de Duke, la même que celle de demo.aiffel.org ; posée sur `duke@` à chaque chargement |
+| `FOURMY_DEMO_ALTCHA_SECRET` | Infisical `/demo-fourmy:ALTCHA_SECRET` (32 caractères au moins) : signe les défis ALTCHA de la page de connexion ; requis par la stack |
+| `FOURMY_DEMO_ALTCHA_COST` | facultatif, `1000` (coût PBKDF2 du défi, § ALTCHA) |
+| `FOURMY_TRUSTED_PROXIES` | facultatif, `10.0.0.0/8` dans la stack : mandataires (Traefik, nginx) retirés de `X-Forwarded-For` pour la limite de connexions par IP |
 | `PUBLIC_URL` | facultatif, `https://demo.fourmy.org` par défaut |
 | `FOURMY_LEXICON_API_KEY` | facultatif (référentiel AgroEDI) |
 | `FOURMY_DEMO_REPO` | facultatif, `ekylibre/demo-data` par défaut |
@@ -237,11 +240,35 @@ Volumes : base, cache IGN, et cache des archives de demo-data (une par
 5. Alias `demo.fourmy.org` sur `lan-relay` (réseau `dokploy-network`), pour
    que demo.aiffel.org joigne le MCP sans sortir du serveur.
 
+### ALTCHA (connexion de la démo)
+
+Les identifiants de la démo sont publics : la connexion par formulaire exige une
+preuve de travail [ALTCHA](https://altcha.org) (bibliothèques MIT `altcha` et
+`altcha-lib`, aucun service tiers). À l'ouverture de `/login`, la page charge le
+widget (invisible), demande un défi à `GET /api/v1/demo/altcha` et le résout en
+arrière-plan ; la charge utile part dans l'en-tête `x-altcha` de
+`POST /api/auth/sign-in/email`, vérifiée avant better-auth (`apps/api/src/demo/altcha.ts`) :
+signature HMAC, expiration (20 min), solution, puis usage unique (registre en
+mémoire de l'API, valable avec une seule réplique). Refus : 403
+`application/problem+json`, `code: "demo_altcha"`.
+
+- Défi : PBKDF2/SHA-256, coût `FOURMY_DEMO_ALTCHA_COST` (1 000), compteur aléatoire
+  1 000–2 000 ; ≈ 0,15 s sur un poste, ≈ 1 s attendue sur un téléphone modeste
+  (mesures du 04/12/2026).
+- Actif seulement avec `FOURMY_DEMO=1` et le secret ; `/api/v1/demo` l'annonce
+  (`altcha: true`) à la page. Hors démo : route du défi en 404, aucune vérification.
+- Non concernés : clés d'API (Duke, MCP), jetons d'administration de la démo.
+  Une application mobile pointée sur la démo serait refusée (elle n'a pas le widget).
+
 ### Vérification
 
 - `curl -I https://demo.fourmy.org` : 200 ; `curl https://demo.fourmy.org/api/v1/demo` :
   version chargée, jour, licence (404 tant que rien n'est chargé).
-- Connexion avec `demo@ekylibre.org` (mot de passe du jeu de données) : badge
+- ALTCHA : `curl https://demo.fourmy.org/api/v1/demo/altcha` rend un défi ;
+  `curl -X POST https://demo.fourmy.org/api/auth/sign-in/email -H 'content-type: application/json'
+  -d '{"email":"demo@ekylibre.org","password":"…"}'` sans `x-altcha` : 403 `demo_altcha`.
+- Connexion avec `demo@ekylibre.org` (mot de passe du jeu de données, rappelé sur
+  la page de connexion, bouton « Remplir les identifiants ») : badge
   « Démo », assolement de la campagne, itinéraires, rejeu d'un trajet (US-2).
 - MCP avec la clé de Duke :
   ```sh

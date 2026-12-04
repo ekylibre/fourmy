@@ -32,11 +32,21 @@ export function useSession() {
   return useQuery(sessionQuery);
 }
 
-/** Connexion ; renvoie un message d'erreur lisible, ou null si réussie. */
-export async function signIn(email: string, password: string): Promise<string | null> {
-  const { error } = await authClient.signIn.email({ email: email.trim(), password });
+/** Refus de la preuve anti-robot de la démo (ALTCHA, en-tête `x-altcha`). */
+export const ALTCHA_REFUSED = "Vérification anti-robot échouée : réessayez.";
+
+/**
+ * Connexion ; renvoie un message d'erreur lisible, ou null si réussie.
+ * Sur la démo, `altcha` porte la preuve de travail calculée par la page.
+ */
+export async function signIn(email: string, password: string, altcha?: string): Promise<string | null> {
+  const { error } = await authClient.signIn.email(
+    { email: email.trim(), password },
+    altcha ? { headers: { "x-altcha": altcha } } : undefined,
+  );
   if (!error) return null;
   if (error.status === 401) return "E-mail ou mot de passe incorrect.";
+  if (error.status === 403 && (error as { code?: string }).code === "demo_altcha") return ALTCHA_REFUSED;
   if (error.status === 429) return "Trop de tentatives : réessayez dans un instant.";
   return error.message ?? "Connexion impossible.";
 }

@@ -8,6 +8,8 @@ export type DemoLogin = { email: string; name: string; role: "owner" | "worker";
 export type DemoInfo = {
   version: string; ref: string; farmId: string; loadedAt: string; today: string; license: string; source: string;
   logins: DemoLogin[];
+  /** Preuve de travail ALTCHA exigée à la connexion (absent sur une API plus ancienne). */
+  altcha?: boolean;
 };
 
 /** Démo chargée sur cette instance, ou null (404 hors démo). */
