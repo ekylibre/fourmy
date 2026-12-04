@@ -38,11 +38,13 @@ export function reloadDemo(source: DemoSource = {}): Promise<DemoStatus> {
     try {
       const bundle = source.path ? await readBundle(source.path, source.path) : await fetchBundle(source.ref ?? "latest");
       const result = await loadDemo(sql, bundle, { now: source.now, apiKey: process.env.FOURMY_DEMO_API_KEY || null });
-      status = { ...status, state: "done", ref: bundle.ref, finishedAt: new Date().toISOString(), result };
+      const finishedAt = new Date().toISOString();
+      // Informations publiques écrites AVANT l'état « done » : qui lit /status puis /api/v1/demo les trouve à jour.
       await saveInfo({
-        version: result.version, ref: result.ref, farmId: result.farmId, loadedAt: status.finishedAt!, today: result.today,
+        version: result.version, ref: result.ref, farmId: result.farmId, loadedAt: finishedAt, today: result.today,
         logins: visitorLogins(bundle.accounts),
       });
+      status = { ...status, state: "done", ref: bundle.ref, finishedAt, result };
     } catch (e) {
       status = { ...status, state: "failed", finishedAt: new Date().toISOString(), error: e instanceof Error ? e.message : String(e) };
     } finally {
