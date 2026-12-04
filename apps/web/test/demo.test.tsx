@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { server } from "./setup";
@@ -13,6 +13,10 @@ const info = {
   today: "2026-12-03",
   license: "CC-BY-SA-4.0",
   source: "https://github.com/ekylibre/demo-data",
+  logins: [
+    { email: "demo@ekylibre.org", name: "Visiteur de la démo", role: "owner", password: "demo-gaec-joulin" },
+    { email: "ouvrier@ekylibre.org", name: "Ouvrier de la démo", role: "worker", password: "demo-gaec-joulin" },
+  ],
 };
 
 describe("ferme de démonstration", () => {
@@ -37,5 +41,22 @@ describe("ferme de démonstration", () => {
     renderApp(`/f/${FARM}/imports`);
     expect(await screen.findByLabelText("Démonstration")).toBeInTheDocument();
     expect(screen.queryByText("Ferme de démonstration")).not.toBeInTheDocument();
+  });
+
+  it("page de connexion : identifiants des visiteurs et remplissage", async () => {
+    server.use(http.get("*/api/v1/demo", () => HttpResponse.json(info)));
+    renderApp("/login", { signedIn: false });
+    expect(await screen.findByText("demo@ekylibre.org")).toBeInTheDocument();
+    expect(screen.getByText("ouvrier@ekylibre.org")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remplir les identifiants" }));
+    expect(screen.getByLabelText(/E-mail/)).toHaveValue("demo@ekylibre.org");
+    expect(screen.getByLabelText(/Mot de passe/)).toHaveValue("demo-gaec-joulin");
+    expect(screen.queryByText(/Demandez-le au responsable/)).not.toBeInTheDocument();
+  });
+
+  it("page de connexion hors démo : pas d'identifiants", async () => {
+    renderApp("/login", { signedIn: false });
+    expect(await screen.findByText(/Demandez-le au responsable/)).toBeInTheDocument();
+    expect(screen.queryByText("demo@ekylibre.org")).not.toBeInTheDocument();
   });
 });
