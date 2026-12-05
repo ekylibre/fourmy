@@ -13,7 +13,7 @@ import { DemoBundleError, fetchBundle, readBundle, untar, type DemoBundle } from
 import { DemoLoadError, hashApiKey, loadDemo } from "../src/demo/load.js";
 import { afterDemoLoad } from "../src/demo/service.js";
 import { decryptSecret } from "../src/secrets.js";
-import { signIn } from "./helpers.js";
+import { signIn, holdDemoFarmLock } from "./helpers.js";
 
 /**
  * Chargeur de la démo unifiée (lots W2.2, W2.3) sur la mini-fixture de
@@ -48,6 +48,15 @@ function makeBundleDir(format = "fourmy-fixture/1"): string {
   ].join("\n"));
   return dir;
 }
+
+// Toute la ferme de démo est à ce fichier pendant qu'il tourne (voir holdDemoFarmLock).
+let releaseDemoFarm: (() => Promise<void>) | null = null;
+beforeAll(async () => {
+  if (process.env.DATABASE_URL) releaseDemoFarm = await holdDemoFarmLock(process.env.DATABASE_URL);
+}, 600_000);
+afterAll(async () => {
+  await releaseDemoFarm?.();
+});
 
 describe("jeu de démo : lecture et vérification", () => {
   it("lit la fixture, les positions et les comptes", async () => {

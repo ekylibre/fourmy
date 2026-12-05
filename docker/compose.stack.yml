@@ -109,6 +109,14 @@ services:
     image: ${FOURMY_API_IMAGE:?requise}
     environment: *api-env
     volumes: *app-volumes
+    # Noms publics joints depuis l'API : pas de NAT reflection sur le LAN d'Eyona, le nom public ne
+    # répond pas de l'intérieur. On vise Traefik par son adresse LAN (même certificat, même routage) :
+    # Keycloak (connexion Ekylibre, jeton de billing) et la recette (transfert d'un export vers la
+    # production). L'API n'est pas mise sur dokploy-network : son nom court « api » y masquerait
+    # celui des autres piles.
+    extra_hosts:
+      - "id.ekylibre.farm:${LAN_TRAEFIK_IP:-10.22.10.11}"
+      - "fourmy.ekylibre-dev.com:${LAN_TRAEFIK_IP:-10.22.10.11}"
     deploy:
       replicas: 1
       <<: *on-node

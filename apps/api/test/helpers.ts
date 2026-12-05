@@ -65,3 +65,19 @@ export async function addGuest(sql: Sql, farmId: string, grant: { modules: Recor
   const token = await signIn(email);
   return { userId, email, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" } as Record<string, string> };
 }
+
+/**
+ * Verrou de la ferme de démo (GAEC JOULIN, identifiant fixe du jeu) entre fichiers de test : vitest les
+ * lance en parallèle sur la même base, et demo-load.integration.test.ts supprime puis recharge cette
+ * ferme pendant que sample.integration.test.ts vérifie qu'il n'y touche pas. Verrou consultatif de
+ * session sur une connexion dédiée ; renvoie la fonction qui le rend.
+ */
+export async function holdDemoFarmLock(url: string): Promise<() => Promise<void>> {
+  const { default: postgres } = await import("postgres");
+  const lock = postgres(url, { max: 1, onnotice: () => {} });
+  await lock`SELECT pg_advisory_lock(hashtext('fourmy-test-demo-farm'))`;
+  return async () => {
+    await lock`SELECT pg_advisory_unlock(hashtext('fourmy-test-demo-farm'))`;
+    await lock.end();
+  };
+}
