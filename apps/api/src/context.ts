@@ -108,10 +108,13 @@ export type FarmAccessResult =
  */
 export async function resolveFarmAccess(farmId: string, principal: Principal): Promise<FarmAccessResult> {
   const rows = (await withFarm(db(), farmId, (tx) =>
-    tx.execute(sql`SELECT role, access_grant FROM memberships WHERE farm_id = ${farmId} AND user_id = ${principal.userId}`),
-  )) as unknown as { role: Role; access_grant: unknown }[];
+    tx.execute(sql`SELECT m.role, m.access_grant, f.status FROM memberships m JOIN farms f ON f.id = m.farm_id
+                   WHERE m.farm_id = ${farmId} AND m.user_id = ${principal.userId}`),
+  )) as unknown as { role: Role; access_grant: unknown; status: string }[];
   const role = rows[0]?.role;
   if (!role) return { ok: false, detail: "Vous n'êtes pas membre de cette ferme." };
+  // Ferme suspendue par billing (abonnement arrêté) : aucun accès, données conservées.
+  if (rows[0]!.status === "suspended") return { ok: false, detail: "Cette ferme est suspendue : contactez Ekylibre pour réactiver l'abonnement." };
   // Membre restreint (B7) : ses droits enregistrés ; illisibles = aucun droit.
   const stored = role === "guest" ? accessGrant.safeParse(rows[0]!.access_grant) : null;
   let grant = memberGrant(role, stored?.success ? stored.data : null);

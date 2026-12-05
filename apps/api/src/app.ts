@@ -16,6 +16,7 @@ import { BadRequest, NotFound, Conflict } from "./routes/helpers.js";
 import { openApiDocument } from "./external/openapi.js";
 import { narrowRegistration } from "./external/registration.js";
 import { demoRoutes } from "./demo/routes.js";
+import { provisioningRoutes } from "./provisioning/routes.js";
 import { demoInfo, isDemo } from "./demo/service.js";
 import { appEnvironment } from "./environment.js";
 import { altchaEnabled, createDemoChallenge, verifyDemoPayload } from "./demo/altcha.js";
@@ -84,6 +85,8 @@ export function createApp() {
   app.get("/api/v1/demo/altcha", async (c) =>
     altchaEnabled() ? c.json(await createDemoChallenge(), 200, { "cache-control": "no-store" }) : c.notFound(),
   );
+  // Provisioning par billing (plateforme Ekylibre, docs/provisioning.md) : jeton Keycloak de billing.
+  app.route("/api/v1/provisioning", provisioningRoutes);
   // Invitations (lot P3) : lues et acceptées par leur jeton, avant toute ferme.
   app.route("/api/v1/invitations", invitationRoutes);
   app.route("/api/v1/me", new Hono<Env>().use(auth).route("/", meRoutes));

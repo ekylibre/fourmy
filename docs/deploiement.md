@@ -56,6 +56,7 @@ l'API partagent la même origine : cookies de session sans CORS.
 | `FOURMY_IGN_CACHE_MAX_GB` | non | quota du cache des tuiles IGN, 20 Go par défaut (worker) ; au-delà, les tuiles les moins lues hors des zones des fermes sont supprimées d'abord |
 | `FOURMY_IGN_PRELOAD_CONCURRENCY` | non | requêtes simultanées vers l'IGN pendant un préchargement, 8 par défaut (worker) |
 | `APP_ENVIRONMENT` | plateforme Ekylibre | `staging` (recette) ou `production`, sur l'hébergement d'Ekylibre seulement ; absente : installation libre, rien ne change. `staging` affiche le bandeau « Recette » et exige un `FOURMY_SMTP_FROM` en `@ekylibre-dev.com` ; `production` refuse cette adresse. Toute autre valeur, ou un expéditeur incohérent, **arrête l'API et le worker** au démarrage (`apps/api/src/environment.ts`) |
+| `FOURMY_PROVISIONING_ISSUER` | plateforme Ekylibre | realm Keycloak dont billing présente les jetons (`https://id.ekylibre.farm/realms/ekylibre-dev` en recette) ; ouvre l'API de provisioning, absente : fermée. Contrat et autres réglages : [provisioning.md](provisioning.md) |
 
 Aucun secret dans le dépôt : ils sont générés directement dans Dokploy.
 
