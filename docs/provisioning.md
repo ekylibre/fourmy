@@ -149,6 +149,48 @@ chiffrés, journaux, files, fichiers d'import, provisioning). `people.user_id` e
 `import_runs.file_id` sont vidés. Les positions GPS (hypertable) sont comprises : c'est
 l'essentiel du volume (GAEC JOULIN : 65 000 lignes, dont 63 000 positions, archive de 1 Mo).
 
-### À venir (lot L5)
+## Import (transfert d'une ferme)
 
-`POST /accounts` avec `import`, `GET /imports/{id}`, `DELETE /accounts/{farm_id}`, export nocturne.
+### `POST /accounts` avec `import`
+
+`"import": {"url": "<download_url d'un export>", "sha256": "<sha256 de l'export>"}` → `202
+{"external_id", "url", "data_mode", "import_id"}` (en-tête `Location: /api/v1/provisioning/imports/{import_id}`).
+
+- La ferme est créée vide, puis l'archive est téléchargée par son lien signé, vérifiée (empreinte
+  de l'archive, puis de chaque table, et nombre de lignes du manifeste) et chargée **en une
+  transaction** : une erreur n'écrit rien et la ferme reste vide.
+- Seul un lien de téléchargement d'export Fourmy (`…/api/v1/provisioning/exports/{id}/download?token=…`)
+  est suivi ; tout autre lien : `400`. Le lien n'est pas gardé en base.
+- Les identifiants sont **gardés**, sauf celui de la ferme, remplacé par `farm_id`. Importer dans
+  l'instance qui porte encore la ferme d'origine échoue donc (doublons) : le transfert se fait
+  d'une instance à l'autre (staging → production).
+- La ferme garde son titulaire et ses accès ; la fiche de l'export à l'adresse du titulaire lui
+  est rattachée. Son mode est celui de la ferme exportée (`real` pour un transfert).
+- Les lignes sont chargées déclencheurs suspendus, puis chaque clé étrangère des lignes importées
+  est vérifiée et chaque table recomptée.
+- Un export d'un schéma plus récent que l'instance est refusé ; d'un schéma plus ancien, il
+  passe (colonne absente : valeur par défaut ; colonne disparue : ignorée).
+- Rejeu (même `idempotency_key`) : `202` et le même `import_id`. Une ferme déjà créée sans
+  import ne peut pas en recevoir un (`409`).
+
+### `GET /imports/{import_id}`
+
+`{"import_id", "farm_id", "state", "counts", "error", "finished_at"}` ; `counts` (table → lignes)
+se compare aux `counts` du manifeste de l'export.
+
+## Purge
+
+### `DELETE /accounts/{farm_id}`
+
+Refusée (`409`) tant que la ferme n'est pas suspendue. Sinon `202 {"job_id"}` : la ferme et
+toutes ses données sont supprimées, ses exports effacés, et les comptes venus du compte Ekylibre
+qui n'ont plus ni ferme ni accès sont supprimés. La ligne de l'opération reste comme trace : la
+ferme répond ensuite `410` (`GET` et `DELETE`).
+
+## Export nocturne
+
+`node apps/api/dist/cli/export-farms.js` (`pnpm --filter @fourmy/api farms:export`) exporte chaque
+ferme qui porte des données dans `FOURMY_EXPORTS_DIR/<farm_id>/`. Le crochet d'`ek-backup`
+(`/etc/restic/pre.d/fourmy-farm-export.sh`, dépôt ekylibre-supervision) le lance chaque nuit
+avant restic ; ek-sonde publie `ek_farm_export_timestamp` et l'alerte `ExportFermeEnRetard` part
+au-delà de 26 h. `last_export_at` (`/usage`) compte aussi ces exports.

@@ -32,7 +32,7 @@ REVOKE ALL ON provisioning_accounts FROM fourmy_app;
 CREATE TABLE provisioning_jobs (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   farm_id      uuid NOT NULL,
-  kind         text NOT NULL CHECK (kind IN ('sample_load', 'sample_clear', 'export', 'import')),
+  kind         text NOT NULL CHECK (kind IN ('sample_load', 'sample_clear', 'export', 'import', 'purge')),
   state        text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'running', 'done', 'failed')),
   params       jsonb NOT NULL DEFAULT '{}',
   result       jsonb,

@@ -12,6 +12,7 @@ import { readBundle, type DemoBundle } from "../src/demo/bundle.js";
 import { jobDeps, pendingJobs } from "../src/provisioning/jobs.js";
 import { remapFixture, uuidv5 } from "../src/provisioning/sample.js";
 import { purgeExports } from "../src/provisioning/export.js";
+import { importDeps } from "../src/provisioning/import.js";
 import { provisioningDeps } from "../src/provisioning/token.js";
 import { upsertLocalUser } from "../src/users.js";
 import { db } from "../src/db.js";
@@ -279,6 +280,77 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
 
     const usage = (await (await billing("GET", `/accounts/${f.farmId}/usage`)).json()) as { last_export_at: string | null };
     expect(usage.last_export_at).not.toBeNull();
+  });
+
+  it("transfert : export puis import dans une nouvelle ferme, mêmes comptages ; rejeu, refus ; purge puis 410", async () => {
+    // Le téléchargement passe par l'app elle-même (lien signé de l'export).
+    importDeps.fetch = async (u) => app.request(u.pathname + u.search);
+    const a = await provisioned();
+    expect((await sample(a.farmId, "load")).job?.state).toBe("done");
+    const ex = (await (await billing("POST", `/accounts/${a.farmId}/exports`)).json()) as { export_id: string };
+    await Promise.all([...pendingJobs]);
+    const exported = (await (await billing("GET", `/exports/${ex.export_id}`)).json()) as { sha256: string; download_url: string; manifest: { counts: Record<string, number> } };
+    // Les identifiants sont gardés : en vrai l'import se fait sur une autre instance ; ici, même
+    // base, la ferme d'origine est supprimée d'abord (l'export, lui, reste sur le disque).
+    await sql`DELETE FROM farms WHERE id = ${a.farmId}`;
+
+    const farmB = crypto.randomUUID();
+    const emailB = `${crypto.randomUUID()}@test.fourmy`;
+    farms.push(farmB);
+    emails.push(emailB);
+    // Compte local vérifié (pour se connecter dans le test) : billing le relie au compte Ekylibre.
+    const userB = await upsertLocalUser(db(), { email: emailB, password: TEST_PASSWORD });
+    await sql`UPDATE users SET email_verified = true WHERE id = ${userB}`;
+    const body = {
+      idempotency_key: `k-${farmB}`, farm_id: farmB,
+      holder: { issuer: ISSUER, sub: crypto.randomUUID(), email: emailB, name: "Repreneur" },
+      import: { url: exported.download_url, sha256: exported.sha256 },
+    };
+    const res = await billing("POST", "/accounts", body);
+    expect(res.status).toBe(202);
+    const { import_id } = (await res.json()) as { import_id: string };
+    await Promise.all([...pendingJobs]);
+    const imp = (await (await billing("GET", `/imports/${import_id}`)).json()) as { state: string; error: string | null; counts: Record<string, number> };
+    expect(imp).toMatchObject({ state: "done", error: null });
+    expect(imp.counts).toEqual(exported.manifest.counts);
+    // Mêmes lignes qu'à l'origine, ferme B ; le titulaire de B est responsable et y accède.
+    expect((await sql`SELECT count(*)::int AS n FROM land_parcels WHERE farm_id = ${farmB}`)[0]!.n).toBe(exported.manifest.counts.land_parcels);
+    expect((await sql`SELECT count(*)::int AS n FROM positions WHERE farm_id = ${farmB}`)[0]!.n).toBe(exported.manifest.counts.positions ?? 0);
+    expect((await sql`SELECT name, data_mode, status FROM farms WHERE id = ${farmB}`)[0]).toEqual({ name: "EARL Cliente", data_mode: "sample", status: "active" });
+    expect(await sql`SELECT role FROM memberships WHERE farm_id = ${farmB} AND user_id = ${userB}`).toEqual([{ role: "owner" }]);
+    const asB = { authorization: `Bearer ${await signIn(emailB)}` };
+    expect((await app.request(`/api/v1/farms/${farmB}/land-parcels`, { headers: asB })).status).toBe(200);
+
+    // Rejeu : même import ; lien déjà utilisé : un nouvel import échouerait sans rien écrire.
+    const again = await billing("POST", "/accounts", body);
+    expect(again.status).toBe(202);
+    expect(((await again.json()) as { import_id: string }).import_id).toBe(import_id);
+    const farmC = crypto.randomUUID();
+    farms.push(farmC);
+    const emailC = `${crypto.randomUUID()}@test.fourmy`;
+    emails.push(emailC);
+    const bad = await billing("POST", "/accounts", {
+      ...body, idempotency_key: `k-${farmC}`, farm_id: farmC, holder: { issuer: ISSUER, sub: crypto.randomUUID(), email: emailC, name: "Autre" },
+    });
+    expect(bad.status).toBe(202);
+    await Promise.all([...pendingJobs]);
+    const failed = (await (await billing("GET", `/imports/${((await bad.json()) as { import_id: string }).import_id}`)).json()) as { state: string; error: string };
+    expect(failed.state).toBe("failed");
+    expect(await mode(farmC)).toBe("empty");
+    // Lien qui n'est pas un export Fourmy : refusé d'emblée.
+    expect((await billing("POST", "/accounts", { ...body, idempotency_key: "k-x", farm_id: crypto.randomUUID(), import: { url: "http://169.254.169.254/latest", sha256: exported.sha256 } })).status).toBe(400);
+
+    // Purge : seulement suspendue ; 202, puis 410 ; le compte venu d'Ekylibre part avec la ferme.
+    expect((await billing("DELETE", `/accounts/${farmB}`)).status).toBe(409);
+    expect((await billing("PATCH", `/accounts/${farmB}`, { status: "suspended" })).status).toBe(200);
+    expect((await billing("DELETE", `/accounts/${farmB}`)).status).toBe(202);
+    await Promise.all([...pendingJobs]);
+    expect((await billing("GET", `/accounts/${farmB}`)).status).toBe(410);
+    expect((await billing("DELETE", `/accounts/${farmB}`)).status).toBe(410);
+    expect((await sql`SELECT count(*)::int AS n FROM farms WHERE id = ${farmB}`)[0]!.n).toBe(0);
+    expect((await sql`SELECT count(*)::int AS n FROM positions WHERE farm_id = ${farmB}`)[0]!.n).toBe(0);
+    expect(await sql`SELECT id FROM users WHERE id = ${userB}`).toEqual([]);
+    expect((await billing("GET", `/accounts/${crypto.randomUUID()}`)).status).toBe(404);
   });
 
   it("refuse un jeu qui viserait des lignes hors de lui-même", () => {

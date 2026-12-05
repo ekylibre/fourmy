@@ -14,7 +14,8 @@ import type { Sql } from "postgres";
  * Archive `.tar.gz` : `manifest.json` puis `tables/<table>.jsonl` (une ligne JSON par
  * enregistrement). La liste des tables vient du **catalogue de la base** — la DDL faisant foi,
  * le schéma Drizzle ne décrit qu'une partie des tables — et non d'une liste en dur :
- *  - toute table qui porte `farm_id`, sauf celles propres à l'instance (EXCLUDED) ;
+ *  - la ligne `farms` de la ferme, et toute table qui porte `farm_id`, sauf celles propres à
+ *    l'instance (EXCLUDED) ;
  *  - toute table rattachée à une table exportée par une clé étrangère en cascade (versions,
  *    paramètres d'intervention…), de proche en proche ;
  *  - les référentiels partagés (Lexicon, `phyto_*`) n'ont pas de `farm_id` : ils restent.
@@ -30,7 +31,7 @@ export const FARM_EXPORT_FORMAT = "fourmy-farm/1";
 
 /** Tables propres à l'instance : comptes, accès, journaux, files, secrets chiffrés, fichiers. */
 export const EXCLUDED = [
-  "memberships", "farm_accesses", "access_log", "provisioning_accounts", "integrations", "audit_log", "outbox_events",
+  "memberships", "farm_accesses", "access_log", "provisioning_accounts", "provisioning_jobs", "integrations", "audit_log", "outbox_events",
   "import_files", "person_invitations", "agrirouter_inbox", "agrirouter_outbox", "ign_cache_jobs", "external_proposals",
 ] as const;
 
@@ -70,6 +71,8 @@ export async function exportPlan(sql: Sql): Promise<PlannedTable[]> {
   const excluded = new Set<string>(EXCLUDED);
   const hasFarm = new Map(tables.map((t) => [t.name, t.has_farm]));
   const where = new Map<string, string>();
+  // La ligne de la ferme elle-même (identité, réglages publics), puis toute table qui porte farm_id.
+  where.set("farms", "t.id = $1");
   for (const t of tables) if (t.has_farm && !excluded.has(t.name)) where.set(t.name, "t.farm_id = $1");
   // Tables filles : rattachées en cascade à une table déjà retenue, de proche en proche.
   for (let changed = true; changed; ) {

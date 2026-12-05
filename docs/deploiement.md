@@ -58,6 +58,7 @@ l'API partagent la même origine : cookies de session sans CORS.
 | `APP_ENVIRONMENT` | plateforme Ekylibre | `staging` (recette) ou `production`, sur l'hébergement d'Ekylibre seulement ; absente : installation libre, rien ne change. `staging` affiche le bandeau « Recette » et exige un `FOURMY_SMTP_FROM` en `@ekylibre-dev.com` ; `production` refuse cette adresse. Toute autre valeur, ou un expéditeur incohérent, **arrête l'API et le worker** au démarrage (`apps/api/src/environment.ts`) |
 | `FOURMY_OIDC_ISSUER` | plateforme Ekylibre | realm Keycloak de la plateforme : `https://id.ekylibre.farm/realms/ekylibre-dev` en recette, `…/ekylibre-farm` en production (un autre realm que celui d'`APP_ENVIRONMENT` arrête l'API). Ouvre le provisioning par billing ([provisioning.md](provisioning.md)) ; absente : fermé |
 | `FOURMY_OIDC_CLIENT_SECRET` | plateforme Ekylibre | secret du client Keycloak `fourmy` (`FOURMY_OIDC_CLIENT_ID`, défaut `fourmy`) : ouvre la connexion par le compte Ekylibre, réservée au groupe `app:fourmy` ; absent : comptes locaux seulement |
+| `FOURMY_EXPORTS_DIR` | plateforme Ekylibre | dossier des exports de ferme `fourmy-farm/1` (provisioning et nocturnes), gardés 7 jours ; la pile monte le volume `fourmy_exports` sur `/var/lib/fourmy/store` et pose `/var/lib/fourmy/store/exports` (lu par ek-sonde) ; défaut : dossier temporaire |
 
 Aucun secret dans le dépôt : ils sont générés directement dans Dokploy.
 

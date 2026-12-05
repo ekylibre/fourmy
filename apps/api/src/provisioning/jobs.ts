@@ -4,6 +4,8 @@ import type { Database } from "@fourmy/db";
 import { fetchBundle, type DemoBundle } from "../demo/bundle.js";
 import { clearFarm, loadSample } from "./sample.js";
 import { exportsDir, purgeExports, writeFarmExport } from "./export.js";
+import { importFarm } from "./import.js";
+import { purgeFarm } from "./purge.js";
 import { join } from "node:path";
 
 /**
@@ -13,7 +15,7 @@ import { join } from "node:path";
  * démarrage suivant (`recoverJobs`) : billing la redemande.
  */
 
-export type JobKind = "sample_load" | "sample_clear" | "export" | "import";
+export type JobKind = "sample_load" | "sample_clear" | "export" | "import" | "purge";
 export type JobState = "queued" | "running" | "done" | "failed";
 
 export interface JobView {
@@ -45,6 +47,8 @@ const handlers: Partial<Record<JobKind, Handler>> = {
     await purgeExports();
     return writeFarmExport(sql, farmId, join(exportsDir(), farmId));
   },
+  import: async (sql, farmId, params) => importFarm(sql, farmId, { url: String(params.url), sha256: String(params.sha256) }),
+  purge: async (sql, farmId) => purgeFarm(sql, farmId),
 };
 
 const rows = async <T>(db: Database, q: ReturnType<typeof sql>) => (await db.execute(q)) as unknown as T[];
@@ -56,8 +60,13 @@ const view = (r: {
   created_at: new Date(r.created_at).toISOString(), finished_at: r.finished_at ? new Date(r.finished_at).toISOString() : null,
 });
 
-/** Enregistre l'opération et la lance en tâche de fond ; renvoie son identifiant. */
-export async function startJob(db: Database, farmId: string, kind: JobKind, params: Record<string, unknown> = {}): Promise<string> {
+/**
+ * Enregistre l'opération et la lance en tâche de fond ; renvoie son identifiant. `secret` est
+ * passé à l'opération sans être écrit en base (lien de téléchargement signé d'un import).
+ */
+export async function startJob(
+  db: Database, farmId: string, kind: JobKind, params: Record<string, unknown> = {}, secret: Record<string, unknown> = {},
+): Promise<string> {
   const handler = handlers[kind];
   if (!handler) throw new Error(`Opération non disponible : ${kind}`);
   const [job] = await rows<{ id: string }>(
@@ -69,7 +78,7 @@ export async function startJob(db: Database, farmId: string, kind: JobKind, para
     const conn = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
     try {
       await conn`UPDATE provisioning_jobs SET state = 'running', started_at = now() WHERE id = ${id}`;
-      const result = await handler(conn, farmId, params);
+      const result = await handler(conn, farmId, { ...params, ...secret });
       await conn`UPDATE provisioning_jobs SET state = 'done', result = ${conn.json(JSON.parse(JSON.stringify(result ?? null)))}, finished_at = now() WHERE id = ${id}`;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -82,6 +91,16 @@ export async function startJob(db: Database, farmId: string, kind: JobKind, para
   pendingJobs.add(run);
   void run.finally(() => pendingJobs.delete(run));
   return id;
+}
+
+/** Dernière opération d'un type pour une ferme (rejeu idempotent d'un import, trace d'une purge). */
+export async function lastJob(db: Database, farmId: string, kind: JobKind): Promise<JobView | null> {
+  const [r] = await rows<Parameters<typeof view>[0]>(
+    db,
+    sql`SELECT id, farm_id, kind, state, result, error, created_at, finished_at FROM provisioning_jobs
+        WHERE farm_id = ${farmId} AND kind = ${kind} ORDER BY created_at DESC LIMIT 1`,
+  );
+  return r ? view(r) : null;
 }
 
 export async function getJob(db: Database, id: string): Promise<JobView | null> {

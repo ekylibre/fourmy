@@ -4,7 +4,8 @@ import { db } from "../db.js";
 import { isUuid } from "../context.js";
 import { accountState, accountUsage, patchAccount, provisionAccount, ProvisioningConflict } from "./accounts.js";
 import { checkProvisioningToken, provisioningConfig } from "./token.js";
-import { getJob, startJob } from "./jobs.js";
+import { getJob, lastJob, startJob } from "./jobs.js";
+import { checkImportUrl, ImportError } from "./import.js";
 import { hashToken, newDownloadToken, type ExportFile } from "./export.js";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
@@ -58,7 +59,14 @@ const accountCreate = z.object({
     .optional(),
   options: options.optional(),
   quotas: quotas.optional(),
-  import: z.unknown().optional(),
+  // Transfert d'une ferme (C-17, C-18) : lien signé d'un export fourmy-farm/1 et son empreinte.
+  import: z
+    .object({
+      url: z.string().url().max(2000),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/i),
+      manifest: z.unknown().optional(),
+    })
+    .optional(),
 });
 
 const accountPatch = z
@@ -82,21 +90,61 @@ provisioningRoutes.use("/jobs/*", requireBilling);
 provisioningRoutes.post("/accounts", async (c) => {
   const parsed = accountCreate.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return invalid(parsed.error);
-  // L'import à la création (transfert d'une ferme) arrive avec le lot L5.7.
-  if (parsed.data.import !== undefined) return problem(501, "Non implémenté", "L'import à la création n'est pas encore disponible.");
+  const request = parsed.data.import;
+  if (request) {
+    try {
+      checkImportUrl(request.url);
+    } catch (e) {
+      if (e instanceof ImportError) return problem(400, "Requête invalide", e.message);
+      throw e;
+    }
+  }
   try {
     const { created, account } = await provisionAccount(db(), parsed.data);
-    return c.json(account, created ? 201 : 200);
+    if (!request) return c.json(account, created ? 201 : 200);
+    // Avec import : 202 et l'import à suivre. Un rejeu renvoie l'import déjà lancé.
+    const previous = created ? null : await lastJob(db(), account.external_id, "import");
+    if (!created && !previous) return problem(409, "Conflit", "Cette ferme existe déjà sans import : elle ne peut pas en recevoir un.");
+    const importId = previous?.job_id ?? (await startJob(db(), account.external_id, "import", { url: new URL(request.url).origin, sha256: request.sha256 }, { url: request.url }));
+    return c.json({ ...account, import_id: importId }, 202, { location: `/api/v1/provisioning/imports/${importId}` });
   } catch (e) {
     if (e instanceof ProvisioningConflict) return problem(409, "Conflit", e.message);
     throw e;
   }
 });
 
+/** Ferme absente : `410` si elle a été purgée (trace dans provisioning_jobs), `404` sinon. */
+async function missing(farmId: string) {
+  const purge = isUuid(farmId) ? await lastJob(db(), farmId, "purge") : null;
+  return purge?.state === "done"
+    ? problem(410, "Purgée", `Ferme purgée le ${purge.finished_at}.`)
+    : problem(404, "Introuvable", "Aucune ferme créée par billing sous cet identifiant.");
+}
+
 provisioningRoutes.get("/accounts/:farmId", async (c) => {
   const farmId = c.req.param("farmId");
   const state = isUuid(farmId) ? await accountState(db(), farmId) : null;
-  return state ? c.json(state) : problem(404, "Introuvable", "Aucune ferme créée par billing sous cet identifiant.");
+  return state ? c.json(state) : missing(farmId);
+});
+
+// Purge (R5) : seulement une ferme suspendue ; 202, puis 410 une fois faite.
+provisioningRoutes.delete("/accounts/:farmId", async (c) => {
+  const farmId = c.req.param("farmId");
+  const state = isUuid(farmId) ? await accountState(db(), farmId) : null;
+  if (!state) return missing(farmId);
+  if (state.status !== "suspended") return problem(409, "Conflit", "Suspendre la ferme avant de la purger.");
+  const running = await lastJob(db(), farmId, "purge");
+  const jobId = running && (running.state === "queued" || running.state === "running") ? running.job_id : await startJob(db(), farmId, "purge");
+  return c.json({ job_id: jobId }, 202, { location: `/api/v1/provisioning/jobs/${jobId}` });
+});
+
+// Suivi d'un import (transfert).
+provisioningRoutes.get("/imports/:importId", async (c) => {
+  const id = c.req.param("importId");
+  const job = isUuid(id) ? await getJob(db(), id) : null;
+  if (!job || job.kind !== "import") return problem(404, "Introuvable", "Import inconnu.");
+  const result = job.result as { counts?: Record<string, number> } | null;
+  return c.json({ import_id: job.job_id, farm_id: job.farm_id, state: job.state, counts: result?.counts ?? null, error: job.error, finished_at: job.finished_at });
 });
 
 provisioningRoutes.patch("/accounts/:farmId", async (c) => {
