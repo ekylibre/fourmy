@@ -23,6 +23,10 @@ import { purgeAccessLog } from "./repos/accesses.js";
 import { expireProposals } from "./repos/proposals.js";
 import { ekylibreUploadsTick } from "./repos/ekylibre-uploads.js";
 import { agrifoodBaseFromEnv, refreshMarketPrices } from "./agrifood.js";
+import { assertEnvironmentOrExit } from "./environment.js";
+
+// Recette ou production (APP_ENVIRONMENT) : le worker envoie aussi des e-mails, même vérification que l'API.
+assertEnvironmentOrExit();
 
 /**
  * Worker : synchronise les intégrations actives de toutes les fermes
