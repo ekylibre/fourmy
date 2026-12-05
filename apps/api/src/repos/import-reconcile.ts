@@ -347,6 +347,8 @@ export async function referenceByLabel(tx: Tx, p: BundleParcel): Promise<Referen
  * restructuration du vignoble), relevée dans `lexicon_cap_codes` (2024-2026).
  */
 export const VINE_CAP_CODES = new Set(["VRC", "VRN", "VRT", "RVI"]);
+/** Libellés des codes vigne quand Lexicon n'est pas chargé (même libellés que la nomenclature PAC). */
+const VINE_CAP_LABELS: Record<string, string> = { VRC: "Vigne", VRN: "Vigne", VRT: "Vigne", RVI: "Restructuration du vignoble" };
 
 /** Famille d'activité : la vigne (Lexicon ou code PAC de vigne), sinon grandes cultures ou pépinière. */
 function familyOf(p: BundleParcel, ref: ReferenceRow | null): string {
@@ -423,6 +425,8 @@ export async function reconcile(tx: Tx, farmId: string, bundle: ImportBundle, de
           WHERE cap_code IN (${sql.join(capCodes.map((c) => sql`${c}`), sql`, `)}) ORDER BY cap_code, year DESC`,
     )) capLabels.set(r.cap_code, r.cap_label);
   }
+  // Codes vigne sans libellé Lexicon : l'activité s'appelle quand même « Vigne ».
+  for (const code of capCodes) if (!capLabels.has(code) && VINE_CAP_LABELS[code]) capLabels.set(code, VINE_CAP_LABELS[code]);
   if (bundle.format === "telepac") {
     for (const p of bundle.parcels) if (p.crop.capCode && capLabels.has(p.crop.capCode)) p.crop.label = capLabels.get(p.crop.capCode)!;
   }
