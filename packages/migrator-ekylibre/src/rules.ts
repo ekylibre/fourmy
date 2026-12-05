@@ -93,11 +93,16 @@ export function parameterRole(
   }
 }
 
-/** Type de contenant à partir de la variété du produit. */
-export function containerKind(variety: string | null): "tank" | "silo" | "barrel" | null {
-  if (variety === "tank" || variety === "vat") return "tank";
+/**
+ * Type de contenant à partir de la variété du produit. Lot VI8 : le foudre
+ * (`vat`) et le fût (`cask`) ont leur propre nature ; `barrel`, ancien nom du
+ * fût, n'est plus créé.
+ */
+export function containerKind(variety: string | null): "tank" | "vat" | "cask" | "silo" | null {
+  if (variety === "tank") return "tank";
+  if (variety === "vat") return "vat";
   if (variety === "silo") return "silo";
-  if (variety === "barrel" || variety === "cask") return "barrel";
+  if (variety === "barrel" || variety === "cask") return "cask";
   return null;
 }
 

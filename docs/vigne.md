@@ -129,6 +129,34 @@ Dans le formulaire, les constats apparaissent dans le bloc « Appellation
 (Cognac) » pendant la saisie ; ils sont gardés avec l'intervention et
 affichés sur sa fiche.
 
+## Chai : contenants
+
+La page **Chai** (Stocks → Chai, anciennement « Cuverie », adresse
+`/cellar` inchangée) montre les contenants de chaque bâtiment à la date de
+la frise. Au-delà de 50 contenants dans un bâtiment, ils s'affichent en
+tableau compact plutôt qu'en jauges.
+
+- **Contenants** : cuve, foudre, fût ou silo, avec une capacité, un
+  matériau (inox, béton, fibre, acier émaillé, chêne) et un numéro peint
+  facultatif, unique dans la ferme. Un fût ou un foudre porte en plus
+  l'origine du bois, la chauffe, l'année et son état (neuf, roux, vieux).
+- **Fûts en série** : un préfixe et une plage de numéros (500 au plus)
+  créent d'un coup des fûts identiques, nommés `F001`, `F002`…
+- **Modifier** : nom, numéro, bâtiment, matériau et bois. Une erreur de
+  capacité ou de nature se corrige à part, avec son motif.
+- **Réformer** : le contenant disparaît à partir de la date de réforme,
+  son historique reste lisible sur la frise. La réforme est refusée tant
+  que le contenant n'est pas vide.
+- **Contenu** : seul le **volume** compte (l, hl et m³ convertis) ; un
+  mouvement en kg ou dans une unité inconnue est signalé, jamais additionné.
+  L'**alcool pur** se suit à part : le TAV vaut alcool pur / volume, donc
+  un assemblage, une réduction ou une évaporation donnent le bon titre.
+  Les pertes (évaporation, lies, casse) ont leur propre cause, distincte
+  des ajustements d'inventaire.
+- **Alambic et pressoir** : ce sont des matériels. Sur la fiche d'un
+  matériel, le bloc « Chai » indique s'il s'agit d'un alambic (chaudière et
+  charge en hl, première chauffe seulement) ou d'un pressoir.
+
 ## Réglages vigne (Ma ferme → Vigne)
 
 - taux de conversion kg de raisin par hl ;
@@ -151,6 +179,12 @@ viticoles ; il ne se change pas ici.
 | GET | `/vine/parcels/:id/summary?at=` | résumé et surfaces d'une parcelle |
 | GET, PUT | `/farm/settings/vine` | réglages vigne (PUT : responsable) |
 | POST | `/control/check` | brouillon d'intervention : constats de certification (`check`) et d'appellation (`appellation`) |
+| POST | `/containers` | créer un contenant (responsable) |
+| POST | `/containers/batch` | fûts en série : `{prefix, from, to, digits, kind, capacityL, material, attrs}` |
+| PATCH | `/containers/:id` | nom, numéro, bâtiment, matériau, bois |
+| POST | `/containers/:id/retire` | réformer un contenant vide : `{retiredOn, reason}` |
+| GET | `/containers/:id/contents?at=` | contenu : volume, alcool pur, TAV, lots ; mouvements hors volume comptés |
+| PUT | `/equipments/:id/cellar` | alambic `{still: {boilerHl, chargeHl, firstHeatingOnly}}` ou pressoir `{press: {kind}}` |
 
 Ces routes sont fermées aux accès externes.
 

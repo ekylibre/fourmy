@@ -215,6 +215,12 @@ export const handlers = [
   http.get(`*${base}/places`, () => page(demoPlacesAt)),
   http.get(`*${base}/containers`, () => page(demoContainersAt)),
   http.get(`*${base}/containers/:id/contents`, () => HttpResponse.json({ ...demoContainerContents, origins: {} })),
+  // Chai (lot VI8) : écritures des contenants, alambic et pressoir.
+  http.post(`*${base}/containers/batch`, () => HttpResponse.json({ items: [] }, { status: 201 })),
+  http.post(`*${base}/containers`, async ({ request }) => HttpResponse.json({ ...demoContainersAt[0], ...((await request.json()) as object) }, { status: 201 })),
+  http.patch(`*${base}/containers/:id`, () => HttpResponse.json(demoContainersAt[0])),
+  http.post(`*${base}/containers/:id/retire`, () => HttpResponse.json(demoContainersAt[0])),
+  http.put(`*${base}/equipments/:id/cellar`, async ({ request }) => HttpResponse.json({ cellar: await request.json() })),
   http.get(`*${base}/tracks/coverage`, () => HttpResponse.json(demoTrackCoverage)),
   http.get(`*${base}/articles`, () => page(demoArticles)),
   http.get(`*${base}/stock`, () => page(demoStock)),

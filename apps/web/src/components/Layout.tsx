@@ -71,7 +71,7 @@ export const NAVIGATION: NavEntry[] = [
       { path: "/seeds", label: "Semences", icon: Wheat, module: "stocks" },
       { path: "/phyto", label: "Produits phyto", icon: FlaskConical, module: "phyto" },
       { path: "/fertilizers", label: "Fertilisants", icon: Leaf, module: "fertilization" },
-      { path: "/cellar", label: "Cuverie", icon: Wine, module: "stocks" },
+      { path: "/cellar", label: "Chai", icon: Wine, module: "stocks" },
     ],
   },
   {

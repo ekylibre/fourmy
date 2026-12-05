@@ -15,7 +15,7 @@ export type ProcedureShape = z.infer<typeof procedureShape>;
 export const procedureCategory = z.enum(["crops", "vine", "equipment", "general"]);
 export type ProcedureCategory = z.infer<typeof procedureCategory>;
 
-export const articleKind = z.enum(["phyto", "fertilizer", "seed", "harvest", "wine", "part", "fluid", "other"]);
+export const articleKind = z.enum(["phyto", "fertilizer", "seed", "harvest", "wine", "must", "spirit", "byproduct", "part", "fluid", "other"]);
 export type ArticleKind = z.infer<typeof articleKind>;
 
 /** Option métier d'une procédure (R-INT-2) : mode de taille, zone désherbée… */

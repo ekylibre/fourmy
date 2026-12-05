@@ -372,7 +372,7 @@ export const snapshotResponse = z.object({
       version: z.object({
         id: z.string(),
         containerId: z.string(),
-        kind: z.enum(["tank", "silo", "barrel"]),
+        kind: z.enum(["tank", "vat", "cask", "silo", "barrel"]),
         capacityL: z.number(),
         shape3d: z
           .object({

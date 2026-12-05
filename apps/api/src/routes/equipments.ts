@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { avatarWrite, equipmentOptionWrite, equipmentWrite, farmBrandWrite, meterReadingWrite } from "@fourmy/contracts";
+import { avatarWrite, equipmentCellar, equipmentOptionWrite, equipmentWrite, farmBrandWrite, meterReadingWrite } from "@fourmy/contracts";
 import { avatarGlb, avatarInfo, saveAvatar, setModel } from "../repos/avatar.js";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
@@ -14,6 +14,7 @@ import {
   listEquipments,
   listReadings,
   readAsset,
+  setEquipmentCellar,
   setLogo,
   updateBrand,
   updateEquipment,
@@ -51,6 +52,12 @@ export const equipmentRoutes = new Hono<Env>()
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
     await updateEquipment(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data);
     return c.body(null, 204);
+  })
+  // Alambic ou pressoir (lot VI8) : caractéristiques de chai du matériel.
+  .put("/equipments/:id/cellar", requireOwner, async (c) => {
+    const parsed = equipmentCellar.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    return c.json({ cellar: await setEquipmentCellar(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data) });
   })
   .post("/equipments/:id/options", requireOwner, async (c) => {
     const parsed = equipmentOptionWrite.safeParse(await c.req.json().catch(() => null));
