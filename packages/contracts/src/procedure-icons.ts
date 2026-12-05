@@ -18,6 +18,7 @@ export const SHAPE_ICONS: Record<ProcedureShape, string> = {
   sowing: "seeding",
   harvest: "harvesting",
   maintenance: "tools",
+  cellar: "grape",
 };
 
 export const PROCEDURE_ICONS: Record<string, string> = {

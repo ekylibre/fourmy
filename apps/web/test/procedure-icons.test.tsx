@@ -20,7 +20,7 @@ describe("icônes des procédures", () => {
 
   it("toute procédure du catalogue a une icône ; une procédure inconnue prend celle de sa forme", () => {
     for (const p of PROCEDURES) expect(AGRIC_GLYPHS[p.icon], p.code).toBeDefined();
-    expect(getProcedure("grape_pressing").icon).toBe(SHAPE_ICONS.work);
+    expect(getProcedure("wine_bottling").icon).toBe(SHAPE_ICONS.work);
   });
 
   it("décorative par défaut, annoncée avec un titre", () => {

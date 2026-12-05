@@ -26,7 +26,7 @@ export interface RuleContext {
 }
 
 type Body = Pick<InterventionCompleteWrite, "periods" | "targets" | "inputs" | "outputs" | "purposes"> &
-  Partial<Pick<InterventionPlanWrite, "procedure" | "maintenance" | "tools" | "irrigation" | "sowing" | "reception">>;
+  Partial<Pick<InterventionPlanWrite, "procedure" | "maintenance" | "tools" | "irrigation" | "sowing" | "reception" | "cellar">>;
 
 const MIN_INPUT_KIND: Partial<Record<ProcedureDefinition["shape"], ArticleKind>> = {
   treatment: "phyto",
@@ -64,20 +64,26 @@ export function validateIntervention(
   const errors: string[] = [];
 
   // Cibles : parcelles, ou matériel / bâtiment pour un entretien.
-  const allowedTargets: TargetKind[] = procedure.shape === "maintenance" ? ["equipment", "place", "container"] : ["land_parcel"];
+  // Chai (lot VI10) : les cibles sont les contenants de l'opération.
+  const allowedTargets: TargetKind[] = procedure.shape === "maintenance" ? ["equipment", "place", "container"] : procedure.shape === "cellar" ? ["container"] : ["land_parcel"];
   for (const t of body.targets) {
     if (!allowedTargets.includes(t.kind)) {
       errors.push(
         procedure.shape === "maintenance"
           ? "Un entretien porte sur un matériel ou un bâtiment, pas sur une parcelle."
-          : `« ${procedure.label} » porte sur des parcelles.`,
+          : procedure.shape === "cellar"
+            ? `« ${procedure.label} » porte sur des contenants du chai.`
+            : `« ${procedure.label} » porte sur des parcelles.`,
       );
       break;
     }
   }
   if (mode === "complete" && body.targets.length === 0) {
-    errors.push(procedure.shape === "maintenance" ? "Choisissez le matériel ou le bâtiment entretenu." : "Choisissez au moins une parcelle.");
+    errors.push(
+      procedure.shape === "maintenance" ? "Choisissez le matériel ou le bâtiment entretenu." : procedure.shape === "cellar" ? "Choisissez au moins un contenant." : "Choisissez au moins une parcelle.",
+    );
   }
+  if (body.cellar && procedure.shape !== "cellar") errors.push("Le bloc chai ne concerne que les opérations de chai.");
 
   // Intrants : natures acceptées par la procédure.
   const inputKinds = body.inputs.map((i) => ctx.articleKind(i.articleId));

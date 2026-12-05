@@ -3,7 +3,7 @@
 Module viticole de Fourmy : du casier viticole informatisé (CVI) et des
 déclarations PAC jusqu'aux plantations, puis (lots suivants) les
 interventions au vignoble, la vendange et le chai. Plan et journal des lots :
-`claudedocs/workflow_vigne.md`.
+`claudedocs/workflow_vigne.md`. La vinification est décrite dans [chai.md](chai.md).
 
 ## Import du CVI
 

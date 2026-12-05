@@ -530,3 +530,23 @@ VI9 est découpé en deux PR (§5, risques) : VI9a (domaine et API), puis VI9b (
 - **Mocks** : registre, récapitulatif et analyses vides.
 - **Tests** : `apps/web/test/vine-harvest.test.tsx` (2 : page Vendanges et contrôle de maturité ; ticket saisi sur une vendange) ; redirection PDF dans le test d'intégration.
 - **Écart** : l'état sanitaire et les observations au vignoble passent par les contrôles de maturité (analyses `maturity`), sans procédure d'observation dédiée.
+
+### VI10a — Vinification : domaine et API (06/12/2026)
+
+VI10 est découpé en deux PR, comme VI9 : VI10a (catalogue, domaine, API), puis VI10b (formulaire de la forme `cellar`, fiche contenant, règles CG-9 et CG-10).
+
+- **Catalogue** : forme et catégorie `cellar` ; procédures `grape_pressing`, `must_settling`, `fermentation`, `partial_wine_transfer`, `complete_wine_transfer`, `wine_blending`, `enological_addition`, `cellar_inventory`, `bulk_delivery` (libellés Fourmy). `PROCEDURE_ALIASES` : `sulfur_addition` et `chaptalization` ramenés à `enological_addition` par la reprise.
+- **Migration 0097** : `interventions.cellar jsonb`.
+- **Contrats** (`cellar.ts`) : `CELLAR_OPERATIONS`, `cellarOperationWrite` (sources, destinations, pertes, marc, mesures, contenants, analyse, instant), `cellarOperation` (forme enregistrée), `containerComposition`.
+- **Domaine** :
+  - `cellar/operations.ts` : `transfer` (soutirage, débourbage, assemblage), `press` (lots enfants et filiation), `deliver`, `inventory` (écart en perte ou ajustement, TAV recalé), `capacityWarnings` ; conservation du volume à 0,5 % ;
+  - `cellar/composition.ts` : `composition` (cépage, cru, millésime, parcelle ; part d'origine inconnue) ;
+  - règles de forme : cibles `container` pour la forme `cellar`, bloc `cellar` réservé à cette forme ;
+  - contre-passation : l'alcool pur et la masse sont contre-passés avec le volume (`planCorrection`, `effectiveMovements`).
+- **API** (`repos/cellar-operations.ts`) : contenants de l'opération ajoutés aux cibles ; bloc enregistré au plan, à la réalisation et à la modification ; à la réalisation, opération jouée sur le contenu à son instant, mouvements en litres avec l'alcool pur, lots de moût (article « Moût » créé au besoin) et `lot_lineage`, lots fermentés passés au stade vin, analyse copiée (moût, fermentation ou vin), avertissement de capacité ; `GET /containers/:id/composition`.
+- **Tests** : `domain/test/cellar-operations.test.ts` (5) ; `api/test/cellar-operations.integration.test.ts` (2 : chaîne vendange → pressurage → fermentation → soutirage → assemblage → inventaire → livraison corrigée ; refus).
+- **Écarts au plan** :
+  - `fermentation` n'écrit pas de nouvelle version datée des attributs : le passage au stade vin est tracé par l'intervention (`fermentedLotIds`) ; une annulation ne le défait pas ;
+  - le marc (`pomaceKg`) est noté pour mémoire, sans lot de sous-produit ;
+  - après une correction, les pertes contre-passées prennent la cause « ajustement » (comme toute contre-passation) ;
+  - CG-9 et CG-10 passent en VI10b : elles demandent la composition et la nature des intrants (sucre, SO₂).

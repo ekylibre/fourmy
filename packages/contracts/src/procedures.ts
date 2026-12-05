@@ -9,17 +9,46 @@ import { procedureIcon } from "./procedure-icons.js";
  * pas de formules : les règles sont celles de la forme (domaine).
  */
 
-export const procedureShape = z.enum(["work", "treatment", "fertilization", "sowing", "harvest", "maintenance"]);
+export const procedureShape = z.enum([
+  "work",
+  "treatment",
+  "fertilization",
+  "sowing",
+  "harvest",
+  "maintenance",
+  "cellar",
+]);
 export type ProcedureShape = z.infer<typeof procedureShape>;
 
-export const procedureCategory = z.enum(["crops", "vine", "equipment", "general"]);
+export const procedureCategory = z.enum([
+  "crops",
+  "vine",
+  "cellar",
+  "equipment",
+  "general",
+]);
 export type ProcedureCategory = z.infer<typeof procedureCategory>;
 
-export const articleKind = z.enum(["phyto", "fertilizer", "seed", "harvest", "wine", "must", "spirit", "byproduct", "part", "fluid", "other"]);
+export const articleKind = z.enum([
+  "phyto",
+  "fertilizer",
+  "seed",
+  "harvest",
+  "wine",
+  "must",
+  "spirit",
+  "byproduct",
+  "part",
+  "fluid",
+  "other",
+]);
 export type ArticleKind = z.infer<typeof articleKind>;
 
 /** Option métier d'une procédure (R-INT-2) : mode de taille, zone désherbée… */
-export const procedureOption = z.object({ value: z.string(), label: z.string() });
+export const procedureOption = z.object({
+  value: z.string(),
+  label: z.string(),
+});
 export type ProcedureOption = z.infer<typeof procedureOption>;
 
 export const procedureDefinition = z.object({
@@ -80,9 +109,16 @@ export const SHAPE_LABELS: Record<ProcedureShape, string> = {
   sowing: "Semis, plantation",
   harvest: "Récolte",
   maintenance: "Entretien",
+  cellar: "Chai",
 };
 
-type Def = [code: string, shape: ProcedureShape, category: ProcedureCategory, inputKinds?: ArticleKind[], outputKinds?: ArticleKind[]];
+type Def = [
+  code: string,
+  shape: ProcedureShape,
+  category: ProcedureCategory,
+  inputKinds?: ArticleKind[],
+  outputKinds?: ArticleKind[],
+];
 
 const WORK_SUPPLIES: ArticleKind[] = ["other"];
 // Entretien : pièces et fluides (huiles, graisses, AdBlue), plus les fournitures.
@@ -141,7 +177,12 @@ const DEFINITIONS: Def[] = [
   ["vine_trellising_construction", "work", "vine", WORK_SUPPLIES],
   ["vine_stakes_replacing", "work", "vine", WORK_SUPPLIES],
   ["vine_spraying_without_fertilizing", "treatment", "vine", ["phyto"]],
-  ["vine_spraying_with_fertilizing", "treatment", "vine", ["phyto", "fertilizer"]],
+  [
+    "vine_spraying_with_fertilizing",
+    "treatment",
+    "vine",
+    ["phyto", "fertilizer"],
+  ],
   ["vine_soil_fertilizing", "fertilization", "vine", ["fertilizer"]],
   ["vine_inter_row_sowing", "sowing", "vine", ["seed"]],
   ["vine_planting", "sowing", "vine", ["seed", "other"]],
@@ -168,9 +209,24 @@ const DEFINITIONS: Def[] = [
   ["vine_watering", "work", "vine"],
   ["vine_watering_with_fertilizing", "fertilization", "vine", ["fertilizer"]],
   ["vine_watering_installation", "work", "vine", WORK_SUPPLIES],
+  // --- Chai : vinification (lot VI10, claudedocs/conception_vigne.md §5.1, §5.4) ---
+  ["grape_pressing", "cellar", "cellar"],
+  ["must_settling", "cellar", "cellar", ["other"]],
+  ["fermentation", "cellar", "cellar", ["other"]],
+  ["partial_wine_transfer", "cellar", "cellar"],
+  ["complete_wine_transfer", "cellar", "cellar"],
+  ["wine_blending", "cellar", "cellar"],
+  ["enological_addition", "cellar", "cellar", ["other"]],
+  ["cellar_inventory", "cellar", "cellar"],
+  ["bulk_delivery", "cellar", "cellar"],
   // --- Matériel et bâtiments ---
   ["equipment_maintenance", "maintenance", "equipment", MAINTENANCE_SUPPLIES],
-  ["installation_maintenance", "maintenance", "equipment", MAINTENANCE_SUPPLIES],
+  [
+    "installation_maintenance",
+    "maintenance",
+    "equipment",
+    MAINTENANCE_SUPPLIES,
+  ],
   // Nettoyage d'un matériel à usage mixte avant une parcelle AB (contrôle AB, R27) : matériels choisis comme outils.
   ["equipment_cleaning", "work", "equipment", ["other"]],
 ];
@@ -184,7 +240,10 @@ const WEEDING_ZONES: ProcedureOption[] = [
 ];
 
 /** Options métier par procédure (R-INT-2) : intitulé, valeurs, motif requis. */
-const OPTIONS: Record<string, { label: string; values: ProcedureOption[]; whenPurpose?: string }> = {
+const OPTIONS: Record<
+  string,
+  { label: string; values: ProcedureOption[]; whenPurpose?: string }
+> = {
   vine_pruning: {
     label: "Mode de taille",
     values: [
@@ -220,33 +279,69 @@ const OPTIONS: Record<string, { label: string; values: ProcedureOption[]; whenPu
     ],
   },
   vine_chemical_weeding: { label: "Zone désherbée", values: WEEDING_ZONES },
-  vine_spraying_without_fertilizing: { label: "Zone désherbée", values: WEEDING_ZONES, whenPurpose: "herbicide" },
-  vine_spraying_with_fertilizing: { label: "Zone désherbée", values: WEEDING_ZONES, whenPurpose: "herbicide" },
+  vine_spraying_without_fertilizing: {
+    label: "Zone désherbée",
+    values: WEEDING_ZONES,
+    whenPurpose: "herbicide",
+  },
+  vine_spraying_with_fertilizing: {
+    label: "Zone désherbée",
+    values: WEEDING_ZONES,
+    whenPurpose: "herbicide",
+  },
 };
+
+/**
+ * Procédures d'Ekylibre ramenées à une procédure du catalogue lors de la
+ * reprise (lot VI10) : le sulfitage et la chaptalisation sont des ajouts
+ * œnologiques.
+ */
+export const PROCEDURE_ALIASES: Readonly<Record<string, string>> = {
+  sulfur_addition: "enological_addition",
+  chaptalization: "enological_addition",
+};
+export const procedureAlias = (code: string): string =>
+  PROCEDURE_ALIASES[code] ?? code;
 
 /** Taille : nombre d'yeux francs par pied saisissable (CG-4). */
 export const PRUNING_PROCEDURES = ["vine_pruning", "vine_pre_pruning"] as const;
-export const isPruning = (code: string): boolean => (PRUNING_PROCEDURES as readonly string[]).includes(code);
+export const isPruning = (code: string): boolean =>
+  (PRUNING_PROCEDURES as readonly string[]).includes(code);
 
 /** Procédures propres à Fourmy, absentes d'Ekylibre (procedure-labels.ts est généré). */
-const FOURMY_LABELS: Record<string, string> = { vine_grafting: "Surgreffage" };
-const labelOf = (code: string) => FOURMY_LABELS[code] ?? PROCEDURE_LABELS[code] ?? humanize(code);
+export const FOURMY_LABELS: Readonly<Record<string, string>> = {
+  vine_grafting: "Surgreffage",
+  grape_pressing: "Pressurage",
+  must_settling: "Débourbage",
+  fermentation: "Fermentation (levurage, suivi)",
+  partial_wine_transfer: "Soutirage partiel",
+  complete_wine_transfer: "Soutirage complet",
+  wine_blending: "Assemblage",
+  enological_addition: "Ajout œnologique",
+  cellar_inventory: "Inventaire de cuve",
+  bulk_delivery: "Livraison en vrac",
+};
+const labelOf = (code: string) =>
+  FOURMY_LABELS[code] ?? PROCEDURE_LABELS[code] ?? humanize(code);
 
-const humanize = (code: string) => code.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const humanize = (code: string) =>
+  code.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
-export const PROCEDURES: ProcedureDefinition[] = DEFINITIONS.map(([code, shape, category, inputKinds = [], outputKinds = []]) => ({
-  code,
-  label: labelOf(code),
-  shape,
-  category,
-  inputKinds,
-  outputKinds,
-  legacy: false,
-  icon: procedureIcon(code, shape),
-  options: OPTIONS[code]?.values ?? [],
-  optionsLabel: OPTIONS[code]?.label ?? null,
-  optionsWhenPurpose: OPTIONS[code]?.whenPurpose ?? null,
-}));
+export const PROCEDURES: ProcedureDefinition[] = DEFINITIONS.map(
+  ([code, shape, category, inputKinds = [], outputKinds = []]) => ({
+    code,
+    label: labelOf(code),
+    shape,
+    category,
+    inputKinds,
+    outputKinds,
+    legacy: false,
+    icon: procedureIcon(code, shape),
+    options: OPTIONS[code]?.values ?? [],
+    optionsLabel: OPTIONS[code]?.label ?? null,
+    optionsWhenPurpose: OPTIONS[code]?.whenPurpose ?? null,
+  }),
+);
 
 const BY_CODE = new Map(PROCEDURES.map((p) => [p.code, p]));
 
@@ -280,8 +375,14 @@ export { PROCEDURE_LABELS };
  * (bloc `irrigation` de l'intervention) alimente le bilan hydrique des
  * parcelles ciblées.
  */
-export const IRRIGATION_PROCEDURES = ["watering", "plant_watering", "vine_watering", "vine_watering_with_fertilizing"] as const;
-export const isIrrigation = (code: string): boolean => (IRRIGATION_PROCEDURES as readonly string[]).includes(code);
+export const IRRIGATION_PROCEDURES = [
+  "watering",
+  "plant_watering",
+  "vine_watering",
+  "vine_watering_with_fertilizing",
+] as const;
+export const isIrrigation = (code: string): boolean =>
+  (IRRIGATION_PROCEDURES as readonly string[]).includes(code);
 
 /** Réponse de GET /procedures : catalogue + usage et suggestions de la ferme (3 dernières années). */
 export type ProcedureCatalogueItem = ProcedureDefinition & {
