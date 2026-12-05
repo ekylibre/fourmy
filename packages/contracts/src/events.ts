@@ -16,6 +16,7 @@ export const eventType = z.enum([
   "container.placed",
   "tracker.positions_ingested",
   "import.completed",
+  "vine.import.applied",
 ]);
 export type EventType = z.infer<typeof eventType>;
 

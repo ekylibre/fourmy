@@ -49,15 +49,6 @@ export function buildPreview(analysis: FileAnalysis, ctx: PreviewContext): Impor
   }
 
   warnings.push(...bundle.warnings);
-  if (format === "cvi") {
-    // Lot VI2 : le CVI se lit et s'affiche ; son rattachement aux parcelles et
-    // son écriture arrivent avec le lot VI4 (claudedocs/workflow_vigne.md).
-    warnings.push({
-      level: "blocking",
-      message: "Le CVI est lu, mais l'import des plantations dans la ferme n'est pas encore disponible.",
-      ref: "cvi",
-    });
-  }
 
   const fileSiret = bundle.farm.siret;
   const siretMatches = fileSiret && ctx.farmSiret ? fileSiret === ctx.farmSiret : null;

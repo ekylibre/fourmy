@@ -45,27 +45,34 @@ export function StepError({ error, onRetry }: { error: unknown; onRetry?: () => 
   );
 }
 
-/** Étapes de l'assistant (claudedocs/conception_import_onboarding.md §9.2). */
+/**
+ * Étapes de l'assistant (claudedocs/conception_import_onboarding.md §9.2).
+ * « Vigne » (lot VI5) n'apparaît que si un CVI est déposé.
+ */
 export const STEPS = [
   { key: "farm", label: "Ma ferme" },
   { key: "files", label: "Mes fichiers" },
   { key: "preview", label: "Aperçu" },
   { key: "matching", label: "Rapprochements" },
+  { key: "vine", label: "Vigne" },
   { key: "settings", label: "Paramétrage" },
   { key: "import", label: "Import" },
   { key: "done", label: "Fin" },
 ] as const;
 export type StepKey = (typeof STEPS)[number]["key"];
 
-export const stepIndex = (key: string | undefined) => Math.max(0, STEPS.findIndex((s) => s.key === key));
+/** Étapes affichées : sans « Vigne » quand aucun CVI n'est déposé. */
+export const visibleSteps = (vine: boolean) => STEPS.filter((s) => vine || s.key !== "vine");
+
+export const stepIndex = (key: string | undefined, vine = false) => Math.max(0, visibleSteps(vine).findIndex((s) => s.key === key));
 
 /** Frise des étapes (sans clic : on avance par les boutons de chaque étape). */
-export function Steps({ active }: { active: number }) {
+export function Steps({ active, vine = false }: { active: number; vine?: boolean }) {
   return (
-    // Les 7 étapes sur une ligne ; sur un écran étroit, la frise défile plutôt que de passer à la ligne.
+    // Toutes les étapes sur une ligne ; sur un écran étroit, la frise défile plutôt que de passer à la ligne.
     <ScrollArea type="never" offsetScrollbars={false}>
-      <Stepper active={active} size="xs" iconSize={26} wrap={false} allowNextStepsSelect={false} aria-label="Étapes de la mise en route" miw={720}>
-        {STEPS.map((s, i) => (
+      <Stepper active={active} size="xs" iconSize={26} wrap={false} allowNextStepsSelect={false} aria-label="Étapes de la mise en route" miw={vine ? 800 : 720}>
+        {visibleSteps(vine).map((s, i) => (
           <Stepper.Step key={s.key} label={`${i + 1}. ${s.label}`} />
         ))}
       </Stepper>
@@ -86,6 +93,7 @@ export function OnboardingLayout({
   onBack,
   onSkip,
   next,
+  vine = false,
 }: {
   step: StepKey;
   farmName: string;
@@ -96,6 +104,8 @@ export function OnboardingLayout({
   onSkip?: () => void;
   /** Action principale de l'étape. */
   next?: ReactNode;
+  /** Un CVI est déposé : l'étape « Vigne » est dans la frise. */
+  vine?: boolean;
 }) {
   return (
     <Stack p={{ base: "md", sm: "xl" }} maw={1000} mx="auto">
@@ -105,7 +115,7 @@ export function OnboardingLayout({
           {farmName}
         </Text>
       </Group>
-      <Steps active={stepIndex(step)} />
+      <Steps active={stepIndex(step, vine)} vine={vine} />
       <Title order={1}>{title}</Title>
       {intro && <Text c="dimmed">{intro}</Text>}
       <ErrorBoundary label="assistant" resetKey={step} fallback={(error, reset) => <StepError error={error} onRetry={reset} />}>

@@ -8,7 +8,7 @@ import { COUNT_LABELS, type FileImportReport, type RevertReport } from "./fileIm
 /** Une ligne de comptes : créés, reliés, laissés de côté (seulement ce qui n'est pas nul) ; un nombre seul (reprise Ekylibre). */
 function countText(v: Record<string, number> | number): string {
   if (typeof v === "number") return v ? v.toLocaleString("fr-FR") : "";
-  const names: Record<string, string> = { created: "créés", linked: "reliés", skipped: "laissés de côté", failed: "en échec", alreadyImported: "déjà importés", islets: "îlots", parcels: "parcelles" };
+  const names: Record<string, string> = { updated: "modifiés", grubbed: "arrachés", unchanged: "inchangés", attached: "rattachés", detached: "sans parcelle", created: "créés", linked: "reliés", skipped: "laissés de côté", failed: "en échec", alreadyImported: "déjà importés", islets: "îlots", parcels: "parcelles" };
   return Object.entries(v)
     .filter(([, n]) => n > 0)
     .map(([k, n]) => `${n.toLocaleString("fr-FR")} ${names[k] ?? k}`)
@@ -42,6 +42,7 @@ export function ImportReport({
     },
   });
   const rows = Object.entries(r.counts ?? {}).filter(([, v]) => countText(v));
+  const vine = r.vine;
 
   return (
     <Stack aria-label="Rapport de l'import">
@@ -56,6 +57,37 @@ export function ImportReport({
                 <Table.Td>{countText(v)}</Table.Td>
               </Table.Tr>
             ))}
+          </Table.Tbody>
+        </Table>
+      )}
+      {vine && (
+        <Table fz="sm" aria-label="Vigne (CVI)">
+          <Table.Tbody>
+            <Table.Tr>
+              <Table.Td>Plantations de vigne</Table.Td>
+              <Table.Td>
+                {countText({ created: vine.plantings.created, updated: vine.plantings.updated, grubbed: vine.plantings.grubbed, unchanged: vine.plantings.unchanged }) || "aucun changement"}
+              </Table.Td>
+            </Table.Tr>
+            <Table.Tr>
+              <Table.Td>Parcelles (CVI)</Table.Td>
+              <Table.Td>{countText({ created: vine.parcels.created, attached: vine.parcels.attached, detached: vine.parcels.detached }) || "aucune"}</Table.Td>
+            </Table.Tr>
+            {vine.productions.created + vine.activities.created > 0 && (
+              <Table.Tr>
+                <Table.Td>Cultures de vigne</Table.Td>
+                <Table.Td>
+                  {countText({ created: vine.productions.created })}
+                  {vine.activities.created ? ` (${vine.activities.created} activité(s) créée(s))` : ""}
+                </Table.Td>
+              </Table.Tr>
+            )}
+            {vine.plantings.missing > 0 && (
+              <Table.Tr>
+                <Table.Td>Absentes du CVI</Table.Td>
+                <Table.Td>{vine.plantings.missing} plantation(s) laissée(s) en place, sans date d'arrachage</Table.Td>
+              </Table.Tr>
+            )}
           </Table.Tbody>
         </Table>
       )}
