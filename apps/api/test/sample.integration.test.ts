@@ -147,7 +147,6 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
     const a = await provisioned();
     const b = await provisioned();
     const demoFarm = bundle.fixture.meta.farmId;
-    const demoBefore = (await sql`SELECT count(*)::int AS n FROM land_parcels WHERE farm_id = ${demoFarm}`)[0]!.n;
 
     const la = await sample(a.farmId, "load");
     expect(la.job).toMatchObject({ state: "done", error: null });
@@ -166,7 +165,9 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
     const original = new Set(bundle.fixture.tables.land_parcels!.map((r) => r.id as string));
     expect(parcelsA.length).toBe(original.size);
     expect(parcelsA.some((id) => original.has(id) || parcelsB.includes(id))).toBe(false);
-    expect((await sql`SELECT count(*)::int AS n FROM land_parcels WHERE farm_id = ${demoFarm}`)[0]!.n).toBe(demoBefore);
+    // Ferme de démo intacte : aucune de ses parcelles n'a changé de ferme. (Pas de comptage :
+    // demo-load.integration recharge la même ferme de démo en parallèle.)
+    expect((await sql`SELECT count(*)::int AS n FROM land_parcels WHERE id IN ${sql([...original])} AND farm_id <> ${demoFarm}`)[0]!.n).toBe(0);
 
     // La ferme garde son identité et son titulaire ; aucun compte de la démo n'y entre.
     expect((await sql`SELECT name FROM farms WHERE id = ${a.farmId}`)[0]).toEqual({ name: "EARL Cliente" });
