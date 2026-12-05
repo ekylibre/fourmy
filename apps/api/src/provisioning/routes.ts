@@ -8,7 +8,7 @@ import { checkProvisioningToken, provisioningConfig } from "./token.js";
 /**
  * API de provisioning appelée par billing (contrat commun v1, docs/provisioning.md).
  * `/health` est public ; tout le reste exige le jeton de billing (token.ts). Sans
- * `FOURMY_PROVISIONING_ISSUER`, ces routes répondent 404 : le provisioning est fermé.
+ * `FOURMY_OIDC_ISSUER`, ces routes répondent 404 : le provisioning est fermé.
  */
 
 export const PROVISIONING_CONTRACT = 1;

@@ -32,6 +32,10 @@ x-api-env: &api-env
   FOURMY_TRUSTED_ORIGINS: ${PUBLIC_URL:?requise}
   FOURMY_MOBILE_ORIGINS: ${FOURMY_MOBILE_ORIGINS:-zeromobile://}
   FOURMY_ALLOW_SIGNUP: "false"
+  # Keycloak de la plateforme (docs/provisioning.md) : realm de l'environnement, provisioning par
+  # billing ; avec le secret du client fourmy, connexion par le compte Ekylibre. Vides : fermés.
+  FOURMY_OIDC_ISSUER: ${FOURMY_OIDC_ISSUER:-}
+  FOURMY_OIDC_CLIENT_SECRET: ${FOURMY_OIDC_CLIENT_SECRET:-}
   # Chiffrement des secrets d'intégration (32 octets base64) : la perdre rend ces secrets illisibles.
   FOURMY_SECRETS_KEY: ${FOURMY_SECRETS_KEY:?requise}
   FOURMY_IFT_API_URL: ${FOURMY_IFT_API_URL:-https://ecoagri-pprd.api.agriculture.gouv.fr/ift/v5/api}

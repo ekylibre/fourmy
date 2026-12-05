@@ -51,7 +51,7 @@ describe.skipIf(!url)("provisioning par billing (intégration)", () => {
   };
 
   beforeAll(async () => {
-    process.env.FOURMY_PROVISIONING_ISSUER = ISSUER;
+    process.env.FOURMY_OIDC_ISSUER = ISSUER;
     const pair = await generateKeyPair("RS256");
     key = pair.privateKey;
     otherKey = (await generateKeyPair("RS256")).privateKey;
@@ -113,10 +113,13 @@ describe.skipIf(!url)("provisioning par billing (intégration)", () => {
     expect((await call("GET", `/accounts/${local}`)).status).toBe(404);
   });
 
-  it("rattache le titulaire à son compte local de même e-mail", async () => {
+  it("rattache le titulaire à son compte local de même e-mail vérifié, jamais à un compte non vérifié", async () => {
     const email = `${crypto.randomUUID()}@test.fourmy`;
     const userId = await upsertLocalUser(db(), { email, password: TEST_PASSWORD });
     const body = account(undefined, email);
+    expect((await call("POST", "/accounts", body)).status).toBe(409);
+    expect(await sql`SELECT 1 FROM farms WHERE id = ${body.farm_id}`).toHaveLength(0);
+    await sql`UPDATE users SET email_verified = true WHERE id = ${userId}`;
     expect((await call("POST", "/accounts", body)).status).toBe(201);
     const [m] = await sql`SELECT user_id FROM memberships WHERE farm_id = ${body.farm_id}`;
     expect(m!.user_id).toBe(userId);
@@ -124,7 +127,8 @@ describe.skipIf(!url)("provisioning par billing (intégration)", () => {
 
   it("suspend : l'état le dit et le titulaire n'accède plus à la ferme ; la réactivation rend l'accès", async () => {
     const email = `${crypto.randomUUID()}@test.fourmy`;
-    await upsertLocalUser(db(), { email, password: TEST_PASSWORD });
+    const localId = await upsertLocalUser(db(), { email, password: TEST_PASSWORD });
+    await sql`UPDATE users SET email_verified = true WHERE id = ${localId}`;
     const body = account(undefined, email);
     expect((await call("POST", "/accounts", body)).status).toBe(201);
     const session = { authorization: `Bearer ${await signIn(email)}` };

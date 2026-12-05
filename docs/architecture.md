@@ -257,7 +257,9 @@ Secret obligatoire dès que la base n'est pas locale. L'application mobile
 envoie `Origin: zeromobile://` (`FOURMY_MOBILE_ORIGINS`) : better-auth exige
 une origine de confiance dès qu'une requête porte un cookie, ce que la pile
 réseau d'un téléphone peut conserver. Le contrôle d'origine reste actif sous
-les tests. OIDC (SaaS) : plus tard.
+les tests. Sur la plateforme Ekylibre (2026-12-05) : connexion aussi par le compte
+Ekylibre (Keycloak, plugin `genericOAuth`, groupe `app:fourmy` exigé ; `apps/api/src/sso.ts`)
+et création des fermes par billing (`docs/provisioning.md`).
 
 **Intégrations** (2026-11-07) : les accès aux services externes (Traccar
 d'abord) sont rangés **par ferme** (`integrations`, RLS), configurés par le

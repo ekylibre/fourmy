@@ -4,7 +4,7 @@ Sur la plateforme Ekylibre (recette et production), le service **billing** crée
 fermes de ses clients en appelant Fourmy. Billing n'écrit jamais dans la base de Fourmy : il
 passe par l'API décrite ici, qui suit le **contrat commun v1** des applications de la plateforme
 (conception du staging, §5 ; conception de billing, §22.1). Une installation libre de Fourmy
-n'en a pas besoin : sans `FOURMY_PROVISIONING_ISSUER`, ces routes répondent `404`.
+n'en a pas besoin : sans `FOURMY_OIDC_ISSUER`, ces routes répondent `404`.
 
 ## Authentification
 
@@ -14,7 +14,7 @@ environnement, puis l'envoie dans `Authorization: Bearer <jeton>`. Fourmy vérif
 | Contrôle | Valeur attendue | Refus |
 |---|---|---|
 | signature | clés publiques du realm (`<issuer>/protocol/openid-connect/certs`) | `401` |
-| `iss` | `FOURMY_PROVISIONING_ISSUER`, exactement | `401` |
+| `iss` | `FOURMY_OIDC_ISSUER`, exactement | `401` |
 | `aud` | `fourmy` | `401` |
 | `azp` | `billing-provisioning` | `403` |
 | `scope` | contient `provisioning:fourmy` | `403` |
@@ -25,7 +25,7 @@ l'inverse. Un jeton de connexion d'utilisateur ou une clé d'API de ferme est re
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `FOURMY_PROVISIONING_ISSUER` | émetteur accepté ; ouvre le provisioning | absent : fermé |
+| `FOURMY_OIDC_ISSUER` | émetteur accepté (commun avec la connexion par Keycloak) ; ouvre le provisioning | absent : fermé |
 | `FOURMY_PROVISIONING_AUDIENCE` | audience attendue | `fourmy` |
 | `FOURMY_PROVISIONING_CLIENT` | client Keycloak de billing | `billing-provisioning` |
 | `FOURMY_PROVISIONING_JWKS_URL` | adresse des clés publiques | adresse Keycloak de l'émetteur |

@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { oidcIssuer } from "../sso.js";
 
 /**
  * Jeton de billing pour le provisioning (plateforme Ekylibre, docs/provisioning.md).
@@ -10,7 +11,8 @@ import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jos
  *   est refusé en recette, et l'inverse) ;
  * - l'audience `fourmy`, le client `billing-provisioning` et la portée `provisioning:fourmy`.
  *
- * Sans `FOURMY_PROVISIONING_ISSUER`, le provisioning est fermé (installation libre).
+ * Sans `FOURMY_OIDC_ISSUER` (émetteur commun avec la connexion, sso.ts), le provisioning est
+ * fermé (installation libre).
  */
 
 export interface ProvisioningConfig {
@@ -22,7 +24,7 @@ export interface ProvisioningConfig {
 }
 
 export function provisioningConfig(): ProvisioningConfig | null {
-  const issuer = process.env.FOURMY_PROVISIONING_ISSUER?.trim().replace(/\/$/, "");
+  const issuer = oidcIssuer();
   if (!issuer) return null;
   const audience = process.env.FOURMY_PROVISIONING_AUDIENCE?.trim() || "fourmy";
   return {

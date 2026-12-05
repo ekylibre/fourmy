@@ -134,6 +134,8 @@ export const handlers = [
     "*/api/v1/environment",
     () => new HttpResponse(null, { status: 404 }),
   ),
+  // Connexion par le compte Ekylibre : absente hors plateforme.
+  http.get("*/api/v1/sso", () => new HttpResponse(null, { status: 404 })),
   http.get("*/api/auth/get-session", () =>
     HttpResponse.json(signedIn ? demoSession() : null),
   ),

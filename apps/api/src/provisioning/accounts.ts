@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Database, Tx } from "@fourmy/db";
 import { insertFarm } from "../repos/farms.js";
+import { SSO_PROVIDER } from "../sso.js";
 
 /**
  * Comptes créés par billing (plateforme Ekylibre, contrat commun v1 ; docs/provisioning.md).
@@ -12,8 +13,8 @@ import { insertFarm } from "../repos/farms.js";
  * première connexion par Keycloak, better-auth retrouve ce lien.
  */
 
-/** Fournisseur better-auth de la connexion Keycloak (lot L5.1) : même nom des deux côtés. */
-export const EKYLIBRE_PROVIDER = "ekylibre";
+/** Fournisseur better-auth de la connexion Keycloak (sso.ts) : même nom des deux côtés. */
+const EKYLIBRE_PROVIDER = SSO_PROVIDER;
 
 export interface AccountCreate {
   idempotency_key: string;
@@ -48,8 +49,12 @@ async function holderUser(tx: Tx, holder: AccountCreate["holder"]): Promise<{ id
         WHERE a.provider_id = ${EKYLIBRE_PROVIDER} AND a.account_id = ${holder.sub}`,
   );
   if (linked) return linked;
-  // E-mail vérifié par Keycloak (action VERIFY_EMAIL avant tout provisioning) : un compte local
-  // de même adresse est le même titulaire.
+  // Un compte local de même adresse n'est le même titulaire que si son e-mail est vérifié (même
+  // règle que la connexion, sso.ts) : sinon, qui l'a créé garderait l'accès à la ferme du titulaire.
+  const [local] = await rows<{ email_verified: boolean }>(tx, sql`SELECT email_verified FROM users WHERE email = ${email}`);
+  if (local && !local.email_verified) {
+    throw new ProvisioningConflict("Un compte Fourmy à l'adresse non vérifiée porte déjà l'e-mail du titulaire : à traiter à la main.");
+  }
   const [user] = await rows<{ id: string; name: string | null; email: string }>(
     tx,
     sql`INSERT INTO users (id, email, name, email_verified) VALUES (gen_random_uuid(), ${email}, ${holder.name?.trim() || null}, true)

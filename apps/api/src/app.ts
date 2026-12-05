@@ -19,6 +19,7 @@ import { demoRoutes } from "./demo/routes.js";
 import { provisioningRoutes } from "./provisioning/routes.js";
 import { demoInfo, isDemo } from "./demo/service.js";
 import { appEnvironment } from "./environment.js";
+import { SSO_PROVIDER, ssoConfig } from "./sso.js";
 import { altchaEnabled, createDemoChallenge, verifyDemoPayload } from "./demo/altcha.js";
 
 /**
@@ -80,6 +81,10 @@ export function createApp() {
   // Bandeau « Recette » de l'interface (APP_ENVIRONMENT=staging) : public ; 404 hors recette.
   app.get("/api/v1/environment", (c) =>
     appEnvironment() === "staging" ? c.json({ name: "staging" }, 200, { "cache-control": "public, max-age=300" }) : c.notFound(),
+  );
+  // Bouton « compte Ekylibre » de la page de connexion (sso.ts) : public ; 404 sans Keycloak.
+  app.get("/api/v1/sso", (c) =>
+    ssoConfig() ? c.json({ provider: SSO_PROVIDER, name: "Ekylibre" }, 200, { "cache-control": "public, max-age=300" }) : c.notFound(),
   );
   // Défi ALTCHA de la page de connexion de la démo : public, jamais en cache ; 404 hors démo.
   app.get("/api/v1/demo/altcha", async (c) =>

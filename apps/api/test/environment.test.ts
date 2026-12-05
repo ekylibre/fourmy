@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
-import { checkEnvironment, EnvironmentMismatch } from "../src/environment.js";
+import { checkEnvironment, checkIssuer, EnvironmentMismatch } from "../src/environment.js";
 
 /** APP_ENVIRONMENT : recette ou production, vérifié au démarrage (conception du staging, C-6). */
 describe("environnement de la plateforme", () => {
@@ -47,5 +47,23 @@ describe("environnement de la plateforme", () => {
     vi.stubEnv("APP_ENVIRONMENT", "production");
     vi.stubEnv("FOURMY_SMTP_FROM", "noreply@ekylibre.farm");
     expect((await createApp().request("/api/v1/environment")).status).toBe(404);
+  });
+});
+
+describe("realm Keycloak selon l'environnement (C-7)", () => {
+  const dev = "https://id.ekylibre.farm/realms/ekylibre-dev";
+  const prod = "https://id.ekylibre.farm/realms/ekylibre-farm";
+  it("accepte le realm de l'environnement, avec ou sans barre finale", () => {
+    expect(() => checkIssuer("staging", dev)).not.toThrow();
+    expect(() => checkIssuer("staging", `${dev}/`)).not.toThrow();
+    expect(() => checkIssuer("production", prod)).not.toThrow();
+  });
+  it("refuse le realm de l'autre environnement", () => {
+    expect(() => checkIssuer("staging", prod)).toThrow(EnvironmentMismatch);
+    expect(() => checkIssuer("production", dev)).toThrow(/ekylibre-farm/);
+  });
+  it("laisse libre une installation hors plateforme, et l'absence d'émetteur", () => {
+    expect(() => checkIssuer("", "http://localhost:8080/realms/test")).not.toThrow();
+    expect(() => checkIssuer("staging", undefined)).not.toThrow();
   });
 });

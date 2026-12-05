@@ -1,6 +1,8 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { bearer } from "better-auth/plugins/bearer";
 import { jwt } from "better-auth/plugins/jwt";
+import { genericOAuth } from "better-auth/plugins/generic-oauth";
+import { SSO_PROVIDER, ssoConfig, ssoProfile } from "./sso.js";
 import { apiKey } from "@better-auth/api-key";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
@@ -16,6 +18,7 @@ import pg from "pg";
  * Inscription libre désactivée par défaut : en auto-hébergé, les comptes sont
  * créés par l'administrateur (`pnpm --filter @fourmy/api user:create`) puis
  * rattachés à une ferme par son responsable. `FOURMY_ALLOW_SIGNUP=true` l'ouvre.
+ * Sur la plateforme Ekylibre, connexion aussi par le compte Ekylibre (Keycloak, sso.ts).
  */
 
 /**
@@ -159,6 +162,33 @@ function oauthPlugins() {
   ];
 }
 
+/**
+ * Connexion par le compte Ekylibre (sso.ts) : OIDC avec découverte, ID token vérifié (clés du
+ * realm, émetteur, audience, nonce), PKCE. Le profil vient de l'ID token ; sans groupe
+ * `app:fourmy`, il est refusé et rien n'est créé.
+ */
+function ssoPlugins() {
+  const cfg = ssoConfig();
+  if (!cfg) return [];
+  return [
+    genericOAuth({
+      config: [
+        {
+          providerId: SSO_PROVIDER,
+          name: "Ekylibre",
+          discoveryUrl: `${cfg.issuer}/.well-known/openid-configuration`,
+          requireIdTokenVerification: true,
+          clientId: cfg.clientId,
+          clientSecret: cfg.clientSecret,
+          scopes: ["openid", "profile", "email"],
+          pkce: true,
+          getUserInfo: async (tokens) => ssoProfile(tokens.idToken),
+        },
+      ],
+    }),
+  ];
+}
+
 function options() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL manquant");
@@ -178,6 +208,8 @@ function options() {
     },
     account: {
       modelName: "auth_accounts",
+      // Compte Ekylibre : e-mail vérifié par Keycloak, il rejoint le compte local de même adresse.
+      accountLinking: { enabled: true, trustedProviders: [SSO_PROVIDER] },
       fields: snake(
         "userId",
         "accountId",
@@ -205,7 +237,7 @@ function options() {
       minPasswordLength: 10,
     },
     trustedOrigins: trustedOrigins(),
-    plugins: [bearer({ requireSignature: true }), apiKeys(), ...oauthPlugins()],
+    plugins: [bearer({ requireSignature: true }), apiKeys(), ...oauthPlugins(), ...ssoPlugins()],
     // Une clé refusée (fausse, expirée, désactivée) est un cas attendu : pas d'erreur au journal.
     logger: {
       log: (level, message, ...args) => {
