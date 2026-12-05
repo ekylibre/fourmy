@@ -2,7 +2,8 @@ import { ActionIcon, Anchor, AppShell, Badge, Box as MBox, Indicator, Tooltip, B
 import { useDisclosure } from "@mantine/hooks";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Box, Boxes, Grid3x3, Leaf, ClipboardList, Database, Euro, FileText, LayoutDashboard, Map, Plug, Scale, Wine, FlaskConical, Sprout, Tractor, Wheat, type LucideIcon } from "lucide-react";
+import { useHasVine } from "../features/vine/queries";
+import { BadgeCheck, Box, Boxes, Grid3x3, Leaf, ClipboardList, Database, Euro, FileText, LayoutDashboard, Map, Plug, Scale, Wine, Grape, FlaskConical, Sprout, Tractor, Wheat, type LucideIcon } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router";
 import { Wordmark } from "@fourmy/ui-lyvre";
 import type { AccessModule } from "@fourmy/contracts";
@@ -14,7 +15,10 @@ import { useProposals } from "../features/proposals/queries";
 import { Timeline } from "./Timeline";
 import { UserMenu } from "./UserMenu";
 
-/** `when` : entrée affichée seulement si une parcelle porte cette certification pendant la campagne de la frise (D2). */
+/**
+ * `when` : entrée affichée seulement si une parcelle porte cette certification pendant la campagne de la frise (D2),
+ * ou, pour `vine`, si la ferme a une activité viticole (lot VI6).
+ */
 /**
  * `module` : module des droits d'accès (lot AM3) — l'entrée disparaît pour un
  * invité restreint qui ne l'a pas ; `noGuest` : jamais pour un invité (écrans
@@ -25,7 +29,7 @@ type NavItem = {
   label: string;
   icon: LucideIcon;
   ownerOnly?: boolean;
-  when?: "hve" | "ab";
+  when?: "hve" | "ab" | "vine";
   module?: AccessModule;
   noGuest?: boolean;
 };
@@ -51,6 +55,11 @@ export const NAVIGATION: NavEntry[] = [
   },
   { path: "/activities", label: "Activités", icon: Sprout, module: "activities" },
   { path: "/interventions", label: "Interventions", icon: ClipboardList, module: "interventions" },
+  {
+    label: "Vigne",
+    icon: Grape,
+    children: [{ path: "/vine/plantings", label: "Plantations", icon: Grape, when: "vine", module: "parcels" }],
+  },
   { path: "/equipments", label: "Matériels", icon: Tractor, module: "equipments" },
   { path: "/economics", label: "Économique", icon: Euro, module: "economics" },
   {
@@ -122,7 +131,8 @@ export function Layout() {
   const location = useLocation();
   const base = `/f/${farm.id}`;
   const current = location.pathname.slice(base.length);
-  const visible = (e: NavItem) => navAllowed(farm, e) && (!e.when || !!availability?.[e.when]);
+  const hasVine = useHasVine(farm.id, Number(day.slice(0, 4)));
+  const visible = (e: NavItem) => navAllowed(farm, e) && (!e.when || (e.when === "vine" ? hasVine : !!availability?.[e.when]));
   const linkTo = (path: string) => `${base}${path}${location.search}`; // garde ?at=
   // Sous-menus : ouverts sur la section active, sinon au clic.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});

@@ -453,3 +453,21 @@ flowchart LR
 - **Écarts au plan** :
   - « séparer » n'est pas dans l'étape : une parcelle de la ferme porte plusieurs plantations sans être découpée, et la découpe reste dans la carte et l'assolement ; « regrouper » se fait par le nom de la parcelle à créer ;
   - pas de réglages propres à l'étape dans `farm_settings.onboarding` : les décisions de l'import suffisent à la reprise.
+
+### VI6 — Fiche parcelle, carte et réglages vigne (05/12/2026)
+
+- **API** (`apps/api/src/routes/vine.ts`, fermées aux accès externes) :
+  - `GET /vine/plantings` (à une date, par parcelle), `GET /vine/plantings/:id/history`, `PATCH /vine/plantings/:id` (correction datée), `POST /vine/plantings/:id/move` (vers une autre parcelle ou sans parcelle ; refusé vers la parcelle d'une autre ferme) ;
+  - `GET /vine/parcels/:id/summary` : résumé et **trois surfaces** (CVI, vigne déclarée à la PAC de la dernière campagne connue, contenances cadastrales des références `cvi`), plus le dessin de la parcelle ;
+  - `GET /vine/parcels` : couches de la carte (cépage et produit dominants, âge moyen, jeunes vignes) ;
+  - `GET` et `PUT /farm/settings/vine` : taux kg/hl, délai d'entrée en production et date limite de plantation (règle de la ferme pour les produits sans appellation connue), rendement maximal par campagne ; écriture journalisée.
+- **Web** :
+  - onglet **Plantations** de la fiche parcelle (affiché si la parcelle porte des plantations) : chiffres, tableau des surfaces avec écarts, tableau des plantations ; corriger ou surgreffer, changer de parcelle, arracher (tout ou partie), historique ;
+  - page **Vigne → Plantations** (menu affiché si la ferme a une activité viticole) : recherche, filtres jeunes vignes et sans parcelle ;
+  - carte 2D : couches Cépage, Âge, Produit avec légende ; le cépage d'une parcelle vient des plantations, sinon de `viti` ;
+  - onglet **Vigne** de « Ma ferme ».
+- **Documentation** : `docs/vigne.md` (import, plantations, réglages, API).
+- **Tests** : `apps/api/test/vine-routes.integration.test.ts` (7) ; `apps/web/test/vine-plantings.test.tsx` (4).
+- **Écarts au plan** :
+  - le début de saison n'est pas un réglage vigne : il reste celui des activités viticoles (1ᵉʳ novembre), affiché dans l'onglet ;
+  - la carte lit les couches par `GET /vine/parcels` (une requête pour toute la ferme) plutôt que le résumé parcelle par parcelle.

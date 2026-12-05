@@ -102,3 +102,54 @@ export const vineParcelSummary = z.object({
   theoreticalPlants: z.number().nullable(),
 });
 export type VineParcelSummary = z.infer<typeof vineParcelSummary>;
+
+/**
+ * Les trois surfaces d'une parcelle viticole (R-RAP-3), en m² : la parcelle,
+ * la vigne déclarée à la PAC (dernier dossier), la somme des plantations du
+ * CVI et les contenances cadastrales ; null quand la source manque.
+ */
+export const vineParcelAreas = z.object({
+  parcelM2: z.number().nullable(),
+  pacM2: z.number().nullable(),
+  pacYear: z.number().int().nullable(),
+  cviM2: z.number(),
+  cadastreM2: z.number().nullable(),
+});
+export type VineParcelAreas = z.infer<typeof vineParcelAreas>;
+
+/** Résumé et trois surfaces d'une parcelle (fiche parcelle, onglet Plantations). */
+export const vineParcelSheet = vineParcelSummary.extend({ areas: vineParcelAreas });
+export type VineParcelSheet = z.infer<typeof vineParcelSheet>;
+
+/** Couches de la carte (R-PLT-2) : par parcelle viticole, cépage dominant, âge moyen, produit dominant. */
+export const vineParcelLayer = z.object({
+  landParcelId: z.string().uuid(),
+  areaM2: z.number(),
+  dominantVariety: z.string().nullable(),
+  meanAgeYears: z.number().nullable(),
+  /** Produit dominant par la surface (libellé du CVI) et son appellation reconnue. */
+  dominantProduct: z.string().nullable(),
+  appellation: z.string().nullable(),
+  youngAreaM2: z.number(),
+});
+export type VineParcelLayer = z.infer<typeof vineParcelLayer>;
+
+/** Déplacement d'une plantation vers une autre parcelle (ou aucune), à une date. */
+export const vinePlantingMove = z.object({ landParcelId: z.string().uuid().nullable(), at: z.string().optional() });
+export type VinePlantingMove = z.infer<typeof vinePlantingMove>;
+
+/**
+ * Réglages viticoles de la ferme (`farm_settings.vine`, conception §2.3) :
+ * taux de conversion de la vendange, règle d'entrée en production des
+ * produits sans appellation connue, rendements maximaux par campagne.
+ */
+export const vineSettings = z.object({
+  /** Kilos de raisin pour un hectolitre (vendange estimée en volume ou en masse, V8). */
+  rateKgPerHl: z.number().positive().max(1000).nullable().default(null),
+  /** Années de vendange avant la première récolte, pour une plantation faite au plus tard le `plantedBy`. */
+  productionDelayYears: z.number().int().min(0).max(10).default(2),
+  plantedBy: z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/).default("07-31"),
+  /** Rendement maximal par campagne (année de vendange), en hl/ha, éventuellement par cru. */
+  maxYield: z.record(z.string().regex(/^\d{4}$/), z.object({ hlPerHa: z.number().positive().max(1000), cru: z.string().max(60).nullable().optional() })).default({}),
+});
+export type VineSettings = z.infer<typeof vineSettings>;

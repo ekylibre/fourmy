@@ -19,9 +19,12 @@ import { CertificationBadges, ParcelCertificationsModal } from "../certification
 import { ParcelMap } from "../map/ParcelMap";
 import { SprayingConditions } from "../weather/Weather";
 import { ParcelRows } from "./ParcelRows";
+import { useAt } from "../../app/at";
+import { PlantingsTab } from "../vine/PlantingsTab";
+import { useVineParcelSheet } from "../vine/queries";
 
 /** Onglets ouvrables par l'URL (`?tab=vegetation` depuis une alerte satellite). */
-const TABS = ["general", "crops", "cadastre", "water", "vegetation", "soil", "weather", "interventions", "itinerary"];
+const TABS = ["general", "plantings", "crops", "cadastre", "water", "vegetation", "soil", "weather", "interventions", "itinerary"];
 
 // Le graphique (recharts) n'est chargé qu'à l'ouverture de l'onglet.
 const VegetationTab = lazy(() => import("../remote-sensing/VegetationTab").then((m) => ({ default: m.VegetationTab })));
@@ -63,6 +66,10 @@ function Sheet({ sheet: s }: { sheet: ParcelSheet }) {
   const owner = farm.role === "owner";
   const today = new Date().toISOString().slice(0, 10);
   const certs = (certifications.data?.items ?? []).filter((c) => c.landParcelId === s.id);
+  // Parcelle viticole (plantations du CVI à la date de la frise) : onglet « Plantations » (lot VI6).
+  const { day } = useAt();
+  const vine = useVineParcelSheet(farm.id, s.id, day);
+  const planted = (vine.data?.plantingCount ?? 0) > 0;
   const current = certs.filter((c) => c.startedOn <= today && (!c.stoppedOn || c.stoppedOn >= today));
 
   const refresh = useMutation({
@@ -115,6 +122,7 @@ function Sheet({ sheet: s }: { sheet: ParcelSheet }) {
       <Tabs defaultValue={TABS.includes(new URLSearchParams(location.search).get("tab") ?? "") ? new URLSearchParams(location.search).get("tab")! : "general"} keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="general">Général</Tabs.Tab>
+          {planted && <Tabs.Tab value="plantings">Plantations ({vine.data!.plantingCount})</Tabs.Tab>}
           <Tabs.Tab value="crops">Cultures ({capByYear.length})</Tabs.Tab>
           <Tabs.Tab value="cadastre">Cadastre ({significant.length})</Tabs.Tab>
           <Tabs.Tab value="water">Eau à proximité ({s.water.filter((w) => !w.ditch).length})</Tabs.Tab>
@@ -185,6 +193,10 @@ function Sheet({ sheet: s }: { sheet: ParcelSheet }) {
           <div style={{ marginTop: "var(--mantine-spacing-md)" }}>
             <ParcelRows farmId={farm.id} parcelId={s.id} owner={owner} />
           </div>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="plantings" pt="md">
+          <PlantingsTab parcelId={s.id} />
         </Tabs.Panel>
 
         <Tabs.Panel value="crops" pt="md">
