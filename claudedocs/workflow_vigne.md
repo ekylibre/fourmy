@@ -1,0 +1,352 @@
+# Vigne et chai — plan de réalisation
+
+*Plan du 05/12/2026, d'après [`besoins_vigne.md`](besoins_vigne.md) et [`conception_vigne.md`](conception_vigne.md). Exécution lot par lot avec `/sc:implement`.*
+
+## 1. Règles communes
+
+- **Une branche et une PR par lot**, partie de `main` : `feat/vine-vi<n>-…`. On ne pousse et on n'ouvre de PR qu'après accord. Si le message de commit a une ligne `Public:`, elle tient sur une ligne.
+- **Avant chaque push** :
+
+  ```
+  NODE_OPTIONS=--no-experimental-webstorage DATABASE_URL=postgres://fourmy:fourmy@localhost:5434/fourmy FOURMY_LEXICON_PACKAGES_URL=off corepack pnpm turbo run typecheck lint test --continue
+  ```
+
+  On y ajoute l'e2e Playwright pour les lots qui touchent l'interface. Pas de prettier.
+- **Numéros de migration définitifs**. Ils remplacent ceux de la conception :
+
+| Migration | Contenu | Lot |
+|---|---|---|
+| 0090 | `vine_plantings`, `vine_planting_versions`, `cadastral_parcels_cache` | VI1 |
+| 0091 | `activities.season_start`, `farm_settings.vine`, fonction `fourmy_ensure_vine_productions` | VI3 |
+| 0092 | `interventions.options` | VI7 |
+| 0093 | `articles.kind` (`must`, `spirit`, `byproduct`), `stock_movements.pure_alcohol_l`, `mass_kg` et `measure`, cause `loss` | VI8 |
+| 0094 | Contenants (`kind`, `material`, `attrs`, `code`, `retired_on`), `cellar_analyses`, `interventions.reception` | VI8 (contenants), VI9 (le reste) |
+
+  Si un lot a besoin d'une migration en plus, il prend le numéro libre suivant et met ce tableau à jour.
+- **Données pilotes** (NF-1) :
+  - Les fichiers réels restent dans `~/projects/ekylibre/donnees-fabien/`. Les tests du dépôt n'utilisent que les fixtures synthétiques de VI2.
+  - Le fichier `~/projects/ekylibre/donnees-fabien/identifiants.txt` (hors du dépôt) liste les identifiants à ne jamais publier : CVI, PACAGE, SIRET, raison sociale, courriel, lieux-dits et références cadastrales. Avant chaque push, on vérifie qu'aucun n'est entré dans le dépôt :
+
+    ```
+    git diff --name-only main | xargs -r grep -I -n -F -f ~/projects/ekylibre/donnees-fabien/identifiants.txt
+    ```
+
+    La commande ne doit rien trouver. Elle ne regarde que les fichiers modifiés par la branche : des lieux-dits courants (« Bellevue ») figurent déjà dans des noms de communes des référentiels.
+  - L'essai sur les données réelles se fait en local (`FOURMY_PILOT_DATA`), puis sur la ferme de dev. Jamais en production sans l'accord de Fabien.
+- **Chaque lot met à jour la section « Réalisé » de ce plan.** La documentation utilisateur (`docs/vigne.md`, `docs/chai.md`) est commencée en VI6 et VI10, et terminée en VI14.
+
+## 2. Enchaînement
+
+```mermaid
+flowchart LR
+  VI1[VI1 Socle plantations] --> VI2[VI2 Lecteur CVI, cadastre]
+  VI1 --> VI3[VI3 TelePAC vigne, saison]
+  VI2 --> VI4[VI4 Rapprochement, application]
+  VI3 --> VI4
+  VI4 --> VI5[VI5 Étape Vigne de l'assistant]
+  VI4 --> VI6[VI6 Fiche parcelle, carte, réglages]
+  VI1 --> VI7[VI7 Interventions au vignoble]
+  VI1 --> VI8[VI8 Contenants, alcool pur]
+  VI7 --> VI9[VI9 Réception de vendange]
+  VI8 --> VI9
+  VI6 --> VI9
+  VI9 --> VI10[VI10 Vinification]
+  VI10 --> VI11[VI11 Distillation, eaux-de-vie]
+  VI7 --> VI12[VI12 Conformité Cognac]
+  VI11 --> VI12
+  VI11 --> VI13[VI13 Mobile, MCP]
+  VI5 --> VI14[VI14 Recette pilote, documentation]
+  VI12 --> VI14
+  VI13 --> VI14
+```
+
+- Après VI1, trois chemins peuvent avancer en parallèle : l'import (VI2 à VI6), les interventions au vignoble (VI7) et les contenants (VI8).
+- Le chai (VI9 à VI11) est un chemin séquentiel : chaque lot s'appuie sur les lots et les mouvements du précédent.
+- **Avant VI9**, il faut le taux kg/hl habituel de la ferme ; à défaut, on garde 130 kg/hl, réglable. **Avant VI11**, il faut l'avis de Fabien sur le compte d'âge, le nombre de fûts et les alambics (Q2). Aucun des deux ne bloque le code, car tout est réglable, mais la recette en dépend.
+
+## 3. Lots
+
+### VI1 — Socle plantations (taille M)
+
+**But** : le modèle des plantations et ses calculs, sans import ni écran.
+
+- **Migration 0090** :
+  - `vine_plantings` et `vine_planting_versions` : RLS `farm_isolation`, GRANT `fourmy_app`, EXCLUDE sur `valid`, UNIQUE (`farm_id`, `cadastral_ref`, `order_no`), CHECK ;
+  - `cadastral_parcels_cache` : sans RLS, SELECT pour `fourmy_app`, écriture par la fonction `SECURITY DEFINER` `fourmy_cache_cadastral_parcel`.
+  - Schéma Drizzle mis à jour pour le typage.
+- **Contrats** `packages/contracts/src/vine.ts` : plantation, version, résumé de parcelle, règle d'entrée en production.
+- **Domaine** :
+  - `packages/domain/src/vine/cvi.ts` : `normalizeCadastralRef`, `parsePlantingYear`, `parseFrenchDecimal`, `cviDiff` ;
+  - `packages/domain/src/vine/planting.ts` : densité, pieds théoriques, `firstProductionCampaign`, `isProductive`, `parcelSummary`.
+- **Référentiel** `certification-refs/src/appellations/` :
+  - le type des règles ;
+  - `cognac-2022.ts`, avec pour l'instant la seule règle d'entrée en production (CG-5). Les autres arrivent en VI7 et VI12.
+- **Dépôt** `apps/api/src/repos/vine-plantings.ts` : lecture à une date, nouvelle version (correction, déplacement, arrachage).
+- **Résumé de parcelle** calculé dans le domaine (`parcelSummary`).
+- **Tests** :
+  - domaine : références avec section sur 1 ou 2 lettres et préfixe, `9999`, plantation avant ou après le 31 juillet, override ;
+  - intégration : RLS, versions sans chevauchement, déplacement d'une plantation.
+
+### VI2 — Lecteur CVI et cadastre par référence (taille M)
+
+**But** : lire un CVI et retrouver la forme de ses parcelles cadastrales.
+
+- **Lecteur** `packages/importers/src/cvi.ts` :
+  - lecture par noms de colonnes ; BOM et CRLF tolérés ;
+  - avertissements par ligne ;
+  - `IMPORT_FORMATS` gagne `cvi`, `detect.ts` le reconnaît ;
+  - `ImportBundle.vinePlantings` ;
+  - `farm` donne le CVI et le SIRET.
+- **IGN** : `packages/geo-ign/src/apicarto.ts` gagne `fetchCadastralParcelByRef({insee, prefix, section, number})`, avec `com_abs` si le préfixe n'est pas `000`.
+- **Cache** `apps/api/src/repos/cadastre-cache.ts` : lecture et écriture, validité de 180 jours, cache négatif de 7 jours, 5 appels en parallèle au plus.
+- **Fixtures synthétiques** : le script `scripts/gen-vine-fixtures.ts` produit `packages/importers/test/fixtures/cvi-synthetique.csv` et le mock d'API Carto correspondant (`packages/mocks`). Communes, lieux-dits et géométries sont inventés, dans un carré de Lambert 93 hors de toute zone réelle. Tous les cas de `conception_vigne.md` §9 sont couverts.
+- **Tests** : le lecteur sur la fixture (nombre de lignes, normalisation, avertissements) ; `fetchCadastralParcelByRef` contre le mock ; le cache (positif, négatif, expiration).
+
+### VI3 — TelePAC en vigne et saison viticole (taille M)
+
+**But** : une PAC avec de la vigne donne des productions viticoles, aux bonnes dates.
+
+- **`telepac.ts`** lit `precision` et `inter-rang`.
+- **`import-reconcile.ts`** :
+  - la famille et la nature viennent de `lexicon_productions.family` (`vine_farming` → `vine`) ;
+  - une table de secours des codes PAC de vigne vers `vine_farming` (Q7 : liste à vérifier dans la nomenclature 2026, avec sa source citée dans le code) ;
+  - la précision et l'inter-rang vont dans `productions.attrs`.
+- **Migration 0091** :
+  - `activities.season_start`, avec `11-01` par défaut pour `vine_farming` et `wine_making` (y compris les activités existantes) ;
+  - `farm_settings.vine` ;
+  - `fourmy_ensure_vine_productions(farm, year)` : reconduction des productions viticoles avec `started_on` et `stopped_on` tirés de `season_start` et `cycle = perennial`.
+- **Appels** de la reconduction : à la création d'une campagne (`farms.ts`, `crop-plans.ts`, `import-apply.ts`, `parcel-sheet.ts`) et après un import.
+- **Rapports par campagne** : relire ceux qui prennent la campagne civile (temps de travaux `people-work.ts`, registre phyto `phyto.ts`, `itinerary.ts`, interventions `interventions.ts:336`), et noter pour chacun s'il prend la production datée ou s'il faut l'adapter. Les corrections sont faites dans ce lot quand elles sont simples, sinon une issue est ouverte.
+- **Tests** :
+  - une PAC synthétique avec du `VRC` et du `BTH` donne une production vigne et une grande culture ;
+  - au 15 décembre N-1, `fourmy_production_at` renvoie la production viticole de la campagne N ;
+  - le réimport de la PAC de l'année suivante ne crée ni parcelle ni doublon ;
+  - pas de régression des imports existants (DAPLOS, Geofolia, TelePAC grandes cultures).
+
+### VI4 — Rapprochement CVI × PAC × cadastre et application (taille L)
+
+**But** : de l'aperçu à l'écriture en base, par l'API, sans écran.
+
+- **Domaine** `packages/domain/src/vine/reconcile.ts` (avec turf) :
+  - rattachement sûr, ambigu ou orphelin ;
+  - parcelles PAC sans plantation ;
+  - les trois surfaces et leurs écarts ;
+  - noms proposés ;
+  - seuils en paramètres.
+- **Dépôt** `apps/api/src/repos/vine-import.ts` :
+  - `prepareVineImport`, branché sur la session d'import : l'aperçu gagne la section `vine` ;
+  - `PUT /imports/:id/vine-choices` ;
+  - `applyVineImport` en une transaction : parcelles orphelines, `parcel_references` cadastre, plantations et versions, diff R-CVI-6, activités par groupe de produit, productions, audit et outbox.
+- **Ordre d'application** : Geofolia, DAPLOS, CVI avec TelePAC, puis les interventions.
+- **Contrôles** R-CVI-2 (identité) et R-CVI-5 (cohérence) dans l'aperçu.
+- **Tests** :
+  - domaine : chaque cas de rattachement, sur des géométries synthétiques ;
+  - intégration : import complet de la fixture, puis réimport d'une fixture « N+1 » (une plantation ajoutée, une disparue, une surgreffée) qui ne fait que des mises à jour, et une plantation disparue arrachée seulement après confirmation.
+
+### VI5 — Étape « Vigne » de l'assistant et Imports → CVI (taille L)
+
+**But** : US-V1 et US-V8 dans l'interface.
+
+- **`OnboardingLayout.tsx`** : l'étape `vine` s'ajoute à `STEPS`, visible selon l'état. La frise se recalcule.
+- **`features/onboarding/VineStep.tsx`** :
+  - carte des rattachements, liste des plantations ;
+  - résolution des ambiguës et des orphelines ;
+  - regrouper et séparer (outils de découpe et de fusion de `carto`) ;
+  - activités proposées ;
+  - un bloc Chai facultatif qui renvoie vers VI8 (« plus tard » tant que VI8 n'est pas livré).
+- **Imports → CVI** : le même composant, pour un réimport.
+- `farm_settings.onboarding` garde les choix de l'étape, pour la reprise.
+- **Tests** : web (MSW) pour l'étape visible ou non selon le bundle et la résolution d'une ambiguë ; e2e Playwright pour l'assistant de bout en bout sur la fixture synthétique.
+- **Point de contrôle sur les données pilotes**, en local, à noter dans « Réalisé » sans aucun identifiant : nombre de plantations, surfaces, rattachements sûrs, ambigus et orphelins, références introuvables.
+
+### VI6 — Fiche parcelle, carte et réglages vigne (taille M)
+
+**But** : US-V2 ; consulter et corriger les plantations.
+
+- **API** : `GET /vine/plantings`, `PATCH /vine/plantings/:id`, `POST /vine/plantings/:id/move`, `GET /vine/parcels/:id/summary`, `GET` et `PUT /farm/settings/vine`.
+- **Web** :
+  - onglet **Plantations** de la fiche parcelle : tableau, surface en production, jeunes vignes, les trois surfaces, historique ;
+  - couches de la carte : cépage, âge, produit ;
+  - réglages vigne dans « Ma ferme » : taux kg/hl, délai d'entrée en production, rendement annuel par campagne, début de saison.
+- La carte lit d'abord le résumé des plantations (`parcelVineSummary`), puis `viti` (fermes migrées d'Ekylibre).
+- **Menu Vigne** : entrée Plantations.
+- **Documentation** : début de `docs/vigne.md` (import et plantations).
+- **Tests** : web (onglet, couches) ; API (correction datée, déplacement).
+
+### VI7 — Interventions au vignoble (taille M)
+
+**But** : US-V4.
+
+- **Catalogue** (`procedures.ts`) :
+  - les procédures vigne manquantes (conception §5.1), avec leurs libellés et leurs icônes ;
+  - le champ `options` par procédure ;
+  - `vine_watering` entre au catalogue, en cohérence avec `IRRIGATION_PROCEDURES`.
+- **Migration 0092** : `interventions.options`.
+- **Formulaire d'intervention** :
+  - choix des options ;
+  - restriction à certaines plantations (`attrs.plantingIds`), avec la surface travaillée recalculée ;
+  - plusieurs parcelles d'un coup (existe déjà ; à vérifier sur la vigne).
+- **Traitements sur vigne** : vérifier que les usages E-Phy, l'IFT vigne, la ZNT et le BBCH (`SP_27001_*`) s'appliquent bien. Tests sur un traitement synthétique.
+- **Règles** : CG-1, CG-2, CG-3 (calcul seulement, l'affichage vient en VI12), CG-4, CG-5, CG-6 et CG-7 dans `domain/appellation/evaluate.ts`, rangées dans `interventions.compliance.appellation`.
+- **Observations au vignoble** (R-INT-6) : stade observé et comptage des pieds, via `cellar_analyses` de kind `maturity`. Ce point est **reporté en VI9**, qui crée la table.
+- **Tests** : catalogue (aucun code en double, chaque libellé présent) ; options enregistrées ; `plantingIds` ; un désherbage chimique sur une vigne Cognac déclenche l'avertissement CG-7 sans être bloqué.
+
+### VI8 — Contenants et alcool pur (taille M)
+
+**But** : créer cuves et fûts, et des contenus justes en volume et en alcool pur.
+
+- **Migration 0093** : kinds d'articles, `pure_alcohol_l`, `mass_kg`, `measure`, cause `loss`.
+- **Migration 0094, partie contenants** : `kind` (`vat`, `cask`), `material`, `attrs`, `code`, `retired_on`.
+- **API** :
+  - `POST`, `PATCH /containers` et réforme ;
+  - `POST /containers/batch` (fûts en série) ;
+  - contenus enrichis : alcool pur, TAV, composition.
+- **Domaine** `packages/domain/src/cellar/contents.ts` : volume seul (l et hl convertis), alcool pur, `withdraw`. Il remplace le calcul de `stock.ts` pour les contenants.
+- **Migration de données** : recalcul des contenus repris d'Ekylibre, avec un test de non-régression sur la ferme de démo (volumes identiques).
+- **Web** : création et édition d'un contenant, création en série. La page Cuverie devient **Chai** (route `/cellar` gardée, alias `cuverie`). Vue grille virtualisée au-delà de 50 contenants.
+- **Matériels** : `attrs.still` et `attrs.press`, saisis sur la fiche matériel (alambic, pressoir).
+- **Tests** : intégration (série de 120 fûts, réforme, contenu après un mouvement en kg ignoré et signalé) ; web (création en série).
+
+### VI9 — Réception de vendange (taille L)
+
+**But** : US-V5.
+
+- **Migration 0094, suite** : `cellar_analyses`, `interventions.reception`.
+- **Domaine** `packages/domain/src/vine/reception.ts` :
+  - répartition proposée au prorata des surfaces, et contrôle que la somme vaut 1 ;
+  - masse et volume : mesuré, estimé, taux réel ;
+  - `origins` des lots de vendange.
+- **Interventions** :
+  - le bloc `reception` sur `manual_vine_harvest` et `mecanical_vine_harvest` ;
+  - les sorties vers les cuves créent les lots de vendange (`vintage`, `stage: harvest`, `origins`) et des mouvements avec `mass_kg` et `measure` ;
+  - l'analyse est copiée dans `cellar_analyses`.
+- **API** :
+  - `GET /harvest-receptions` (+ CSV et PDF) ;
+  - `GET /vine/harvest-summary` : rendement sur la surface en production, volume ramené à 10 % vol, hl AP, comparaison au rendement annuel (CG-8) ;
+  - `GET` et `POST /cellar/analyses`.
+- **Web** :
+  - page **Vendanges** : registre, saisie rapide d'un ticket, récapitulatif ;
+  - formulaire d'intervention en mode réception : origines, destinations, pressoir, analyse ;
+  - observations au vignoble (stade, comptage, maturité), reportées de VI7.
+- **Tests** :
+  - domaine : répartition, cas poids seul, volume seul, les deux ;
+  - intégration : un ticket de 12 000 kg sur deux parcelles en cuve 3 crée un lot dont les origines sont justes, et une somme des parts différente de 1 est refusée ;
+  - web et e2e : saisie d'un ticket.
+- **Point de contrôle sur les données pilotes** : une vendange fictive sur des parcelles réelles, en local, pour vérifier le rendement et la surface en production. On n'en garde aucune trace dans le dépôt.
+
+### VI10 — Vinification (taille L)
+
+**But** : US-V6.
+
+- **Catalogue** : forme et catégorie `cellar` ; procédures `grape_pressing`, `must_settling`, `fermentation`, `partial_wine_transfer`, `complete_wine_transfer`, `wine_blending`, `enological_addition`, `cellar_inventory` et `bulk_delivery`. `sulfur_addition` et `chaptalization` (Ekylibre) sont ramenés à `enological_addition`.
+- **Domaine** `packages/domain/src/cellar/operations.ts` : `transfer`, `blend`, `press`, `ferment`, `addition`, `inventory`.
+- **Domaine** `packages/domain/src/cellar/composition.ts` : composition par plantation, cépage, cru et millésime, en suivant la filiation.
+- **Interventions** :
+  - `completeIntervention` appelle les opérations et écrit les mouvements, les lots enfants et `lot_lineage` ;
+  - règles de forme dans `intervention-rules.ts` : conservation du volume à 0,5 % près, capacité des destinations (avertissement).
+- **Web** :
+  - formulaire de la forme `cellar` ;
+  - fiche contenant : composition, analyses, courbe de fermentation, boutons d'opération préremplis.
+- **Règles** CG-9 (pompe, presse) et CG-10 (enrichissement, SO₂ pendant les fermentations).
+- **Documentation** : début de `docs/chai.md`.
+- **Tests** :
+  - domaine : prélèvement au prorata dans une cuve à plusieurs lots, assemblage, pressurage (filiation), pertes ;
+  - intégration : chaîne vendange → pressurage → fermentation → soutirage → assemblage, avec la composition vérifiée à chaque étape ;
+  - web : formulaire d'un soutirage.
+
+### VI11 — Distillation et eaux-de-vie (taille L)
+
+**But** : US-V7.
+
+- **Catalogue** : forme `distillation` (`first_heating`, `second_heating`) ; `spirit_casking` et `spirit_reduction` dans `cellar`.
+- **Domaine** :
+  - `cellar/operations.ts` : `distill` (filiation au prorata de l'alcool pur, fractions recyclées) et `reduce` ;
+  - `cellar/age-account.ts` : compte d'âge, avec la règle prise dans `certification-refs` et `ageAccountOverride` ;
+  - `cellar/balance.ts` : bilan de campagne de distillation.
+- **API** : `GET /cellar/stock?groupBy=age_account|container|place`.
+- **Web** :
+  - formulaire de chauffe : alambic, charge, fractions, destinations ;
+  - page **Distillation** : chauffes par alambic, bilan, alerte du 31 mars ;
+  - page **Eaux-de-vie** : hl AP par compte d'âge, contenant et emplacement, à une date ;
+  - inventaire d'un fût (part des anges).
+- **Règles** : CG-11 à CG-16.
+- **Tests** :
+  - domaine : première chauffe puis bonne chauffe avec recyclage des têtes et des secondes sur 10 chauffes (alcool pur conservé, filiation), réduction (TAV), compte d'âge aux bornes du 31 mars et du 1ᵉʳ avril et pour un assemblage ;
+  - intégration : chaîne complète jusqu'à l'entonnage et l'inventaire, avec hl AP et compte d'âge vérifiés ;
+  - web et e2e : saisie d'une chauffe.
+
+### VI12 — Tableau de conformité Cognac (taille M)
+
+**But** : rassembler les avertissements CG-1 à 16 en un seul écran.
+
+- **API** `GET /vine/compliance?campaign=` : l'état de chaque règle (respectée, avertissement, non évaluable), avec un lien vers ce qui l'a déclenchée.
+- **Web** : onglet **Conformité Cognac** dans `features/certification/`, à côté de HVE et AB.
+- **Échéances** : un rappel des dates d'affectation, de libération de la réserve et de revendication (§4.11 des besoins). Les documents eux-mêmes ne sont pas produits.
+- **Tests** : une ferme synthétique avec une infraction par règle donne autant d'avertissements, et aucune saisie n'est bloquée.
+
+### VI13 — Mobile et MCP (taille M)
+
+**But** : NF-5 et NF-6.
+
+- **Synchro mobile** (`contracts/sync.ts`) : blocs `reception` et `options`, `plantingIds`, liste des contenants. Ticket saisi hors ligne, lots créés à la synchro.
+- **MCP et API externe** :
+  - lectures `plantations`, `chai` et `receptions` ;
+  - `proposer_intervention` accepte les formes `cellar` et `distillation`, et la vendange avec réception ;
+  - droits par module : la vigne est rangée dans le module des parcelles, le chai dans celui des stocks.
+- **OpenAPI** mise à jour.
+- **Tests** : synchro idempotente d'un ticket ; une proposition MCP de réception, validée par le responsable, crée bien le lot.
+
+### VI14 — Recette sur les données pilotes et documentation (taille S)
+
+- **Recette locale complète** sur les données pilotes : import, assistant, une campagne fictive de travaux, une vendange, la vinification, la distillation et l'entonnage. Les résultats sont notés dans « Réalisé », en chiffres agrégés et sans identifiant.
+- **Ferme de dev** (Dokploy) : import des données pilotes pour la démonstration à Fabien, s'il est d'accord.
+- **Documentation** : fin de `docs/vigne.md` et `docs/chai.md` ; lignes du README (tableau Documentation, État du projet) ; `docs/specifications-metier.md` (règles RG-VITI) ; `docs/requirements.md` (FR-VITI-1 à 4 : ce qui est fait, ce qui reste à faire, comme les déclarations).
+- **Points ouverts** : Q7 à Q15 et les déclarations aux Douanes, reportés dans `claudedocs/points_ouverts.md`.
+
+## 4. Points de contrôle
+
+| Après | Vérification |
+|---|---|
+| VI1 | Migration rejouable de zéro (`db:reset`) ; RLS testée sur les nouvelles tables |
+| VI3 | Imports DAPLOS, Geofolia et TelePAC grandes cultures inchangés ; rapports par campagne relus (liste dans « Réalisé ») |
+| VI5 | Données pilotes en local : 246 plantations, 87,81 ha, 1,97 ha de jeunes vignes ; part des rattachements automatiques notée |
+| VI8 | Contenus de la ferme de démo identiques avant et après le passage au calcul en volume |
+| VI9 | Le registre de réception et le récapitulatif de vendange tombent juste sur un cas calculé à la main |
+| VI11 | Hl AP conservés sur toute la chaîne (somme des entrées = sorties + pertes) ; compte d'âge validé avec Fabien |
+| VI14 | Recette complète en local, puis démonstration sur la ferme de dev ; `git grep` des identifiants pilotes vide ; documentation relue |
+
+## 5. Risques
+
+| Risque | Parade |
+|---|---|
+| L'API Carto ne répond pas, ou a changé | Cache, mock en CI ; une référence non résolue reste orpheline et l'utilisateur la rattache à la main |
+| Codes PAC de la vigne mal connus (Q7) | Table de secours avec sa source ; un code inconnu devient une grande culture et l'aperçu l'avertit |
+| Le passage au calcul en volume casse les contenus existants (VI8) | Lot séparé, test de non-régression écrit d'abord, migration de données vérifiée sur la démo |
+| La filiation coûte cher à calculer sur plusieurs années de distillation | Composition calculée à la demande, profondeur plafonnée, cache par contenant et par jour ; mesure de performance en VI11 |
+| Les rapports par campagne confondent la saison viticole et la campagne civile | Relecture en VI3, corrections ou issues |
+| Le compte d'âge est mal appliqué (Q2) | Règle dans `certification-refs`, override par lot, validation avec Fabien avant la recette |
+| Données pilotes publiées par erreur | Fichiers hors du dépôt, fixtures synthétiques, `git grep` des identifiants avant chaque push |
+| Lots VI9 à VI11 trop gros pour une seule PR | Découpage possible en sous-lots `a` et `b` (domaine et API, puis web), avec une PR chacun |
+
+## 6. Réalisé
+
+### VI1 — Socle plantations (05/12/2026)
+
+- **Migration 0090** :
+  - `vine_plantings` et `vine_planting_versions` : RLS `farm_isolation`, politique `activity_scope` sur les versions (par la parcelle de rattachement), EXCLUDE sur `valid`, CHECK du format de la référence cadastrale et des champs ;
+  - `cadastral_parcels_cache`, sans RLS.
+- **Référentiel** `certification-refs/src/appellations/` : type `AppellationRules`, `COGNAC_2022` (CG-5, entrée en production), `appellationOfProduct`. `REFS_VERSION` passe à `2026-12-05.1`.
+- **Contrats** `packages/contracts/src/vine.ts` : plantation, création, patch daté, résumé de parcelle.
+- **Domaine** `packages/domain/src/vine/` :
+  - `cvi.ts` : `normalizeCadastralRef`, `parseFrenchDecimal`, `parsePlantingCampaign`, `parsePlantedOn`, `parseSpacingCm`, `cviDiff` ;
+  - `planting.ts` : `plantingDensity`, `theoreticalPlants`, `firstProductionCampaign`, `isProductive`, `vineCampaignOf`, `parcelSummary`.
+- **Dépôt** `apps/api/src/repos/vine-plantings.ts` : `listPlantings` (à une date), `createPlanting` et `createPlantingIn`, `patchPlanting` et `patchPlantingIn` (nouvelle version datée, audit), `movePlanting`, `grubPlanting` (total ou partiel), `parcelVineSummary`.
+- **Tests** :
+  - `packages/domain/test/vine.test.ts` : 19 tests (références avec section sur 1 ou 2 lettres, préfixe et Corse, `9999`, réimport, densité, entrée en production avant et après le 31 juillet, override, campagne viticole aux bornes à l'heure de Paris, résumé) ;
+  - `apps/api/test/vine-plantings.integration.test.ts` : 9 tests (création, doublon refusé, surgreffage daté avec historique et audit, date d'effet antérieure refusée, déplacement, arrachage partiel puis total, résumé à la campagne viticole, RLS, chevauchement refusé, référence mal formée refusée) ;
+  - la couverture `activity_scope` passe.
+- **Écarts à la conception** :
+  - le résumé de parcelle est calculé dans le domaine (`parcelSummary`) et non par une vue SQL : l'entrée en production dépend des règles d'appellation, qui sont du code ;
+  - `cadastral_parcels_cache` est écrit directement par `fourmy_app`, comme `ign_tiles`, sans fonction `SECURITY DEFINER` : ce sont des données publiques ;
+  - une date d'effet égale au début de la version en place la remplace (correction le jour même), au lieu de créer une version vide ;
+  - la campagne viticole d'une date se calcule par `vineCampaignOf` (début de saison réglable, 1ᵉʳ novembre par défaut). Le réglage par activité (`season_start`) arrive en VI3.

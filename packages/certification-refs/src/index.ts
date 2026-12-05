@@ -24,6 +24,8 @@ export * from "./agronomy/return-intervals.js";
 export * from "./agronomy/thousand-grain-weight.js";
 export * from "./work/machinery-rates.js";
 export * from "./economics/eu-market-codes.js";
+export * from "./appellations/types.js";
+export * from "./appellations/cognac-2022.js";
 
 /** Version des référentiels, gardée avec chaque calcul de contrôle. */
-export const REFS_VERSION = "2026-11-21.1";
+export const REFS_VERSION = "2026-12-05.1";
