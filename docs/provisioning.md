@@ -115,7 +115,40 @@ Exemple et réel ne se mélangent jamais : dans une ferme `sample`, l'applicatio
 (`POST /farms/{id}/imports/{run}/apply`) est refusée (`409`) tant que le titulaire n'est pas reparti à vide.
 Les fermes créées dans Fourmy, hors billing, sont `real`.
 
+## Export de la ferme (`fourmy-farm/1`)
+
+### `POST /accounts/{farm_id}/exports`
+
+→ `202 {"export_id"}` (en-tête `Location: /api/v1/provisioning/exports/{export_id}`).
+
+### `GET /exports/{export_id}`
+
+`{"export_id", "farm_id", "state", "error", "size", "sha256", "manifest": {"format", "schema", "counts"}}`.
+Une fois `done`, la réponse ajoute `download_url` et `download_expires_at` : lien signé, valable
+**24 h, à usage unique** (C-18), sans jeton Keycloak. Chaque lecture de l'export donne un nouveau
+lien et annule le précédent. Lien utilisé ou expiré : `410`. Le fichier est gardé 7 jours sur le
+volume `fourmy_exports` (`FOURMY_EXPORTS_DIR`), puis effacé ; `last_export_at` de `/usage` donne
+le dernier export réussi.
+
+### Format
+
+Archive `.tar.gz` (l'en-tête `x-content-sha256` et le champ `sha256` portent son empreinte) :
+
+- `manifest.json` : `format: "fourmy-farm/1"`, version de Fourmy, `schema` (dernière migration,
+  nombre, empreinte de la liste), ferme (`id`, `name`, `data_mode`), date, et pour chaque table
+  son fichier, son nombre de lignes, sa taille et son SHA-256 ; tables exclues ; colonnes vidées.
+- `tables/<table>.jsonl` : une ligne JSON par enregistrement, colonnes de la table telles qu'en
+  base (géométries en EWKT, dates ISO), triées par `id`.
+
+Les tables viennent du **catalogue de la base**, pas d'une liste en dur : toute table qui porte
+`farm_id`, et les tables rattachées en cascade à une table exportée (versions de parcelles,
+paramètres et périodes d'intervention…). Une nouvelle table de ferme est donc exportée sans
+retoucher le code. Restent hors de l'export : les référentiels partagés (`phyto_*`, Lexicon) et
+les tables propres à l'instance (comptes et adhésions, accès externes, intégrations aux secrets
+chiffrés, journaux, files, fichiers d'import, provisioning). `people.user_id` et
+`import_runs.file_id` sont vidés. Les positions GPS (hypertable) sont comprises : c'est
+l'essentiel du volume (GAEC JOULIN : 65 000 lignes, dont 63 000 positions, archive de 1 Mo).
+
 ### À venir (lot L5)
 
-`POST /accounts/{farm_id}/exports` et `GET /exports/{id}` (format `fourmy-farm/1`), `GET /imports/{id}`,
-`DELETE /accounts/{farm_id}`.
+`POST /accounts` avec `import`, `GET /imports/{id}`, `DELETE /accounts/{farm_id}`, export nocturne.

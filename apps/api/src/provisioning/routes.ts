@@ -5,6 +5,12 @@ import { isUuid } from "../context.js";
 import { accountState, accountUsage, patchAccount, provisionAccount, ProvisioningConflict } from "./accounts.js";
 import { checkProvisioningToken, provisioningConfig } from "./token.js";
 import { getJob, startJob } from "./jobs.js";
+import { hashToken, newDownloadToken, type ExportFile } from "./export.js";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { sql } from "drizzle-orm";
+import { publicOrigin } from "../auth.js";
 
 /**
  * API de provisioning appelée par billing (contrat commun v1, docs/provisioning.md).
@@ -23,6 +29,8 @@ const problem = (status: number, title: string, detail?: string) =>
 const requireBilling: MiddlewareHandler = async (c, next) => {
   const cfg = provisioningConfig();
   if (!cfg) return problem(404, "Not Found");
+  // Téléchargement d'un export : le lien signé tient lieu de jeton (C-18), vérifié par la route.
+  if (c.req.method === "GET" && /^\/api\/v1\/provisioning\/exports\/[^/]+\/download$/.test(c.req.path)) return next();
   const check = await checkProvisioningToken(cfg, c.req.header("authorization"));
   if (!check.ok) return problem(check.status, check.status === 401 ? "Non authentifié" : "Interdit", check.detail);
   await next();
@@ -128,4 +136,59 @@ provisioningRoutes.get("/jobs/:jobId", async (c) => {
   const jobId = c.req.param("jobId");
   const job = isUuid(jobId) ? await getJob(db(), jobId) : null;
   return job ? c.json(job) : problem(404, "Introuvable", "Opération inconnue.");
+});
+
+// Export complet de la ferme (C-10, C-11), format fourmy-farm/1.
+provisioningRoutes.post("/accounts/:farmId/exports", async (c) => {
+  const farmId = c.req.param("farmId");
+  if (!isUuid(farmId) || !(await accountState(db(), farmId))) return problem(404, "Introuvable", "Aucune ferme créée par billing sous cet identifiant.");
+  const exportId = await startJob(db(), farmId, "export");
+  return c.json({ export_id: exportId }, 202, { location: `/api/v1/provisioning/exports/${exportId}` });
+});
+
+/**
+ * État d'un export. Une fois prêt, chaque lecture donne un **nouveau** lien de téléchargement,
+ * valable 24 h et à usage unique (C-18) : le précédent ne sert plus.
+ */
+provisioningRoutes.get("/exports/:exportId", async (c) => {
+  const id = c.req.param("exportId");
+  const job = isUuid(id) ? await getJob(db(), id) : null;
+  if (!job || job.kind !== "export") return problem(404, "Introuvable", "Export inconnu.");
+  const file = job.result as ExportFile | null;
+  const body = {
+    export_id: job.job_id,
+    farm_id: job.farm_id,
+    state: job.state,
+    error: job.error,
+    size: file?.size ?? null,
+    sha256: file?.sha256 ?? null,
+    manifest: file ? { format: file.manifest.format, schema: file.manifest.schema, counts: file.manifest.counts } : null,
+  };
+  if (job.state !== "done" || !file) return c.json(body);
+  const { token, hash, expiresAt } = newDownloadToken();
+  await db().execute(sql`UPDATE provisioning_jobs SET download_hash = ${hash}, download_expires_at = ${expiresAt.toISOString()} WHERE id = ${id}`);
+  return c.json({ ...body, download_url: `${publicOrigin()}/api/v1/provisioning/exports/${id}/download?token=${token}`, download_expires_at: expiresAt.toISOString() });
+});
+
+provisioningRoutes.get("/exports/:exportId/download", async (c) => {
+  const id = c.req.param("exportId");
+  const token = c.req.query("token") ?? "";
+  if (!isUuid(id) || !/^[\w-]{43}$/.test(token)) return problem(404, "Introuvable", "Lien de téléchargement invalide.");
+  // Usage unique : le haché est effacé dans la même requête qui le vérifie.
+  const [row] = (await db().execute(sql`
+    UPDATE provisioning_jobs SET download_hash = NULL, download_expires_at = NULL
+    WHERE id = ${id} AND kind = 'export' AND state = 'done' AND download_hash = ${hashToken(token)} AND download_expires_at > now()
+    RETURNING result`)) as unknown as { result: ExportFile }[];
+  if (!row) return problem(410, "Lien expiré", "Lien de téléchargement expiré ou déjà utilisé : relisez l'export pour en obtenir un nouveau.");
+  const size = await stat(row.result.path).then((s) => s.size).catch(() => null);
+  if (size === null) return problem(410, "Export effacé", "Le fichier de cet export n'est plus disponible : demandez un nouvel export.");
+  return new Response(Readable.toWeb(createReadStream(row.result.path)) as ReadableStream, {
+    headers: {
+      "content-type": "application/gzip",
+      "content-length": String(size),
+      "content-disposition": `attachment; filename="fourmy-farm-${row.result.manifest.farm.id}.tar.gz"`,
+      "x-content-sha256": row.result.sha256,
+      "cache-control": "no-store",
+    },
+  });
 });

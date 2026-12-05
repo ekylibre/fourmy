@@ -3,6 +3,8 @@ import { sql } from "drizzle-orm";
 import type { Database } from "@fourmy/db";
 import { fetchBundle, type DemoBundle } from "../demo/bundle.js";
 import { clearFarm, loadSample } from "./sample.js";
+import { exportsDir, purgeExports, writeFarmExport } from "./export.js";
+import { join } from "node:path";
 
 /**
  * Opérations longues du provisioning (contrat : `202` puis ressource à interroger) : jeu
@@ -38,6 +40,10 @@ const handlers: Partial<Record<JobKind, Handler>> = {
   sample_clear: async (sql, farmId, params) => {
     await clearFarm(sql, farmId, params.mode === "real" ? "real" : "empty");
     return { cleared: true };
+  },
+  export: async (sql, farmId) => {
+    await purgeExports();
+    return writeFarmExport(sql, farmId, join(exportsDir(), farmId));
   },
 };
 

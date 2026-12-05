@@ -51,6 +51,8 @@ x-api-env: &api-env
   # Reprise d'Ekylibre depuis l'assistant : bases jetables restaurées par le worker sur le même serveur.
   EKYLIBRE_SOURCES_URL: postgres://fourmy:${POSTGRES_PASSWORD:?requis}@db:5432/
   FOURMY_EKYLIBRE_UPLOADS_DIR: /var/lib/fourmy/ekylibre-uploads
+  # Exports de ferme (provisioning, fourmy-farm/1), gardés 7 jours.
+  FOURMY_EXPORTS_DIR: /var/lib/fourmy/exports
   SIRENE_API_KEY: ${SIRENE_API_KEY:-}
   SIRENE_API_URL: ${SIRENE_API_URL:-https://api.insee.fr/api-sirene/4}
   FOURMY_LEXICON_PACKAGES_URL: ${FOURMY_LEXICON_PACKAGES_URL:-}
@@ -74,6 +76,7 @@ x-app-volumes: &app-volumes
   - fourmy_ign_cache:/var/cache/fourmy/ign
   - fourmy_agrirouter_files:/var/cache/fourmy/agrirouter
   - fourmy_ekylibre_uploads:/var/lib/fourmy/ekylibre-uploads
+  - fourmy_exports:/var/lib/fourmy/exports
 
 services:
   db:
@@ -190,6 +193,7 @@ volumes:
   fourmy_ign_cache:
   fourmy_agrirouter_files:
   fourmy_ekylibre_uploads:
+  fourmy_exports:
   # Nom fixe, rempli à part (docker/osrm/prepare.sh) ; créé vide s'il manque, l'OSRM attend alors.
   fourmy_osrm:
     name: ${OSRM_VOLUME:-fourmy_osrm}

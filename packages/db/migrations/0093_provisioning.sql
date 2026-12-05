@@ -37,6 +37,9 @@ CREATE TABLE provisioning_jobs (
   params       jsonb NOT NULL DEFAULT '{}',
   result       jsonb,
   error        text,
+  -- Export : lien de téléchargement signé (C-18), haché ; vidé à l'usage (usage unique).
+  download_hash        text,
+  download_expires_at  timestamptz,
   created_at   timestamptz NOT NULL DEFAULT now(),
   started_at   timestamptz,
   finished_at  timestamptz

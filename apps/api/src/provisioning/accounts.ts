@@ -179,6 +179,12 @@ async function storageBytes(db: Database, farmId: string): Promise<number> {
   return bytes;
 }
 
+/** Dernier export réussi de la ferme (demandé par billing ou nocturne). */
+async function lastExportAt(db: Database, farmId: string): Promise<string | null> {
+  const [r] = await rows<{ at: Date | null }>(db, sql`SELECT max(finished_at) AS at FROM provisioning_jobs WHERE farm_id = ${farmId} AND kind = 'export' AND state = 'done'`);
+  return r?.at ? new Date(r.at).toISOString() : null;
+}
+
 /** Usage agrégé (M4), sans libellé ni montant (R4). */
 export async function accountUsage(db: Database, farmId: string): Promise<AccountUsage> {
   const [s] = await rows<{ last_login_at: Date | null; d7: number; d30: number }>(
@@ -201,6 +207,6 @@ export async function accountUsage(db: Database, farmId: string): Promise<Accoun
     active_users_30d: s?.d30 ?? 0,
     counters: c!,
     storage_bytes: await storageBytes(db, farmId),
-    last_export_at: null,
+    last_export_at: await lastExportAt(db, farmId),
   };
 }

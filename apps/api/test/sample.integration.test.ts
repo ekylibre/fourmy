@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +11,7 @@ import { createApp } from "../src/app.js";
 import { readBundle, type DemoBundle } from "../src/demo/bundle.js";
 import { jobDeps, pendingJobs } from "../src/provisioning/jobs.js";
 import { remapFixture, uuidv5 } from "../src/provisioning/sample.js";
+import { purgeExports } from "../src/provisioning/export.js";
 import { provisioningDeps } from "../src/provisioning/token.js";
 import { upsertLocalUser } from "../src/users.js";
 import { db } from "../src/db.js";
@@ -45,6 +47,22 @@ function makeBundleDir(): string {
   ].join("\n"));
   return dir;
 }
+
+describe("unité : exports", () => {
+  it("efface les exports de plus de 7 jours, garde les récents", async () => {
+    const root = mkdtempSync(join(tmpdir(), "fourmy-purge-"));
+    mkdirSync(join(root, "ferme"));
+    const old = join(root, "ferme", "ancien.tar.gz");
+    const recent = join(root, "ferme", "recent.tar.gz");
+    writeFileSync(old, "x");
+    writeFileSync(recent, "x");
+    const eightDays = (Date.now() - 8 * 24 * 3_600_000) / 1000;
+    utimesSync(old, eightDays, eightDays);
+    expect(await purgeExports(root)).toBe(1);
+    expect([existsSync(old), existsSync(recent)]).toEqual([false, true]);
+    rmSync(root, { recursive: true, force: true });
+  });
+});
 
 describe("unité : renumérotation du jeu", () => {
   it("UUID v5 conforme (vecteur RFC 9562, espace DNS)", () => {
@@ -102,6 +120,7 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
 
   beforeAll(async () => {
     process.env.FOURMY_OIDC_ISSUER = ISSUER;
+    process.env.FOURMY_EXPORTS_DIR = mkdtempSync(join(tmpdir(), "fourmy-exports-test-"));
     const pair = await generateKeyPair("RS256");
     key = pair.privateKey;
     const jwk: JWK = { ...(await exportJWK(pair.publicKey)), kid: "k1", alg: "RS256", use: "sig" };
@@ -113,8 +132,11 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
 
   afterAll(async () => {
     provisioningDeps.keys = null;
+    const exportsDir = process.env.FOURMY_EXPORTS_DIR;
     process.env = saved;
+    if (exportsDir) process.env.FOURMY_EXPORTS_DIR = exportsDir;
     rmSync(dir, { recursive: true, force: true });
+    if (process.env.FOURMY_EXPORTS_DIR) rmSync(process.env.FOURMY_EXPORTS_DIR, { recursive: true, force: true });
     for (const id of farms) await sql`DELETE FROM farms WHERE id = ${id}`;
     if (emails.length) await sql`DELETE FROM users WHERE email IN ${sql(emails)}`;
     await sql.end();
@@ -201,6 +223,62 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
     });
     expect(identity.status, await identity.clone().text()).toBe(200);
     expect(await mode(f.farmId)).toBe("real");
+  });
+
+  it("export fourmy-farm/1 : tables de la ferme seules, comptes conformes, lien à usage unique", async () => {
+    const f = await provisioned();
+    expect((await sample(f.farmId, "load")).job?.state).toBe("done");
+    const res = await billing("POST", `/accounts/${f.farmId}/exports`);
+    expect(res.status).toBe(202);
+    const { export_id } = (await res.json()) as { export_id: string };
+    expect(res.headers.get("location")).toBe(`/api/v1/provisioning/exports/${export_id}`);
+    await Promise.all([...pendingJobs]);
+    const state = (await (await billing("GET", `/exports/${export_id}`)).json()) as {
+      state: string; error: string | null; sha256: string; download_url: string; manifest: { format: string; counts: Record<string, number> };
+    };
+    expect(state).toMatchObject({ state: "done", error: null, manifest: { format: "fourmy-farm/1" } });
+
+    // Lien signé : sans jeton Keycloak, une seule fois.
+    const path = new URL(state.download_url).pathname + new URL(state.download_url).search;
+    const dl = await app.request(path);
+    expect(dl.status).toBe(200);
+    const gz = Buffer.from(await dl.arrayBuffer());
+    expect(createHash("sha256").update(gz).digest("hex")).toBe(state.sha256);
+    expect((await app.request(path)).status).toBe(410);
+    expect((await app.request(path.replace(/token=[^&]+/, "token=" + "x".repeat(43)))).status).toBe(410);
+
+    // Contenu : manifeste, une ligne JSON par enregistrement, uniquement la ferme.
+    const files = new Map<string, Buffer>();
+    const tar = gunzipSync(gz);
+    for (let o = 0; o + 512 <= tar.length; ) {
+      const h = tar.subarray(o, o + 512);
+      if (h.every((b) => b === 0)) break;
+      const name = h.subarray(0, 100).toString("utf8").replace(/\0.*$/s, "");
+      const size = parseInt(h.subarray(124, 136).toString("utf8").replace(/\0.*$/s, "").trim(), 8);
+      files.set(name, tar.subarray(o + 512, o + 512 + size));
+      o += 512 + Math.ceil(size / 512) * 512;
+    }
+    const manifest = JSON.parse(files.get("manifest.json")!.toString()) as { farm: { id: string }; tables: { name: string; path: string; rows: number }[]; nullified: string[] };
+    expect(manifest.farm.id).toBe(f.farmId);
+    const names = manifest.tables.map((t) => t.name);
+    expect(names).toContain("land_parcels");
+    expect(names).toContain("intervention_parameters"); // table fille, sans farm_id
+    expect(names.some((n) => n.startsWith("phyto_") || ["memberships", "users", "provisioning_accounts", "integrations"].includes(n))).toBe(false);
+    expect(manifest.nullified).toContain("people.user_id");
+    for (const t of manifest.tables) {
+      const lines = files.get(t.path)!.toString().split("\n").filter(Boolean);
+      expect(lines.length, t.name).toBe(t.rows);
+      for (const l of lines) {
+        const row = JSON.parse(l) as Record<string, unknown>;
+        if ("farm_id" in row) expect(row.farm_id, t.name).toBe(f.farmId);
+      }
+    }
+    const parcels = (await sql`SELECT count(*)::int AS n FROM land_parcels WHERE farm_id = ${f.farmId}`)[0]!.n;
+    expect(manifest.tables.find((t) => t.name === "land_parcels")!.rows).toBe(parcels);
+    expect(files.get("tables/people.jsonl")!.toString()).not.toContain(f.userId);
+
+    const usage = (await (await billing("GET", `/accounts/${f.farmId}/usage`)).json()) as { last_export_at: string | null };
+    expect(usage.last_export_at).not.toBeNull();
   });
 
   it("refuse un jeu qui viserait des lignes hors de lui-même", () => {
