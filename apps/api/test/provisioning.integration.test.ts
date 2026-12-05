@@ -142,6 +142,18 @@ describe.skipIf(!url)("provisioning par billing (intégration)", () => {
     expect((await call("PATCH", `/accounts/${body.farm_id}`, {})).status).toBe(400);
   });
 
+  it("le worker laisse de côté une ferme suspendue, et la reprend à la réactivation", async () => {
+    const body = account();
+    expect((await call("POST", "/accounts", body)).status).toBe(201);
+    await sql`INSERT INTO activities (id, farm_id, name, family) VALUES (${crypto.randomUUID()}, ${body.farm_id}, 'Vigne', 'vine_farming')`;
+    const vineFarms = async () => (await sql`SELECT farm_id FROM fourmy_vine_farms()`).map((r) => r.farm_id as string);
+    expect(await vineFarms()).toContain(body.farm_id);
+    await call("PATCH", `/accounts/${body.farm_id}`, { status: "suspended" });
+    expect(await vineFarms()).not.toContain(body.farm_id);
+    await call("PATCH", `/accounts/${body.farm_id}`, { status: "active" });
+    expect(await vineFarms()).toContain(body.farm_id);
+  });
+
   it("donne l'usage agrégé de la ferme", async () => {
     const body = account();
     expect((await call("POST", "/accounts", body)).status).toBe(201);

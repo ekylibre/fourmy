@@ -68,7 +68,8 @@ ou `404` si la ferme n'a pas été créée par billing.
 ### `PATCH /accounts/{farm_id}`
 
 Accepte `{"status"?, "options"?, "quotas"?}`, au moins un champ, et renvoie l'état. Une
-ferme `suspended` refuse tout accès à ses membres (`403` sur `/api/v1/farms/{id}/…`), sans
+ferme `suspended` refuse tout accès à ses membres (`403` sur `/api/v1/farms/{id}/…`) et le worker
+la laisse de côté (synchronisations, calculs, courriels d'alerte ; migration 0094), sans
 rien perdre : `active` le rend.
 
 ### `GET /accounts/{farm_id}/usage`
