@@ -24,7 +24,7 @@ import { saveOnboarding } from "../repos/farms.js";
 import { z } from "zod";
 
 const onboardingWrite = z
-  .object({ step: z.enum(["farm", "files", "preview", "matching", "settings", "import", "done"]).optional(), completed: z.boolean().optional() })
+  .object({ step: z.enum(["farm", "files", "preview", "matching", "vine", "settings", "import", "done"]).optional(), completed: z.boolean().optional() })
   .strict();
 import { BadRequest, domainCtx, problem, uuidParam } from "./helpers.js";
 

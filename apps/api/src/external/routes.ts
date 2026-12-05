@@ -199,6 +199,7 @@ export const CLOSED_ROUTES: Readonly<Record<string, string>> = {
   "/integrations": "intégration",
   "/imports": "imports",
   "/imports/:id": "imports",
+  "/imports/:id/vine-map": "imports",
   "/members": "membres",
   "/accesses": "gestion des accès externes",
   "/accesses/:id/log": "gestion des accès externes",

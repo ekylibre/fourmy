@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ImportPreview as Preview, ImportRunView } from "@fourmy/contracts";
 import { api, ApiError, farmPath } from "../../app/api";
 import { procedureLabel } from "../../app/labels";
+import { VineMatching } from "./VineMatching";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 
@@ -83,7 +84,9 @@ export function ImportPreview({
         </Text>
       )}
 
-      {r && (
+      {/* CVI (lot VI5) : rattachement des parcelles cadastrales ; l'assistant le détaille à son étape « Vigne ». */}
+      {r?.vine && <VineMatching farmId={farmId} run={run} editable={editable} compact={!actions} onChange={refresh} />}
+      {r && !r.vine && (
         <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
           <Stat label="Parcelles" value={r.parcels.create + r.parcels.link} hint={createLink(r.parcels)} />
           <Stat label="Cultures" value={r.productions.create + r.productions.link} hint={createLink(r.productions)} />

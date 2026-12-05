@@ -133,17 +133,36 @@ describe.skipIf(!url)("import CVI : rattachement et écriture (intégration)", (
     expect(run.preview.warnings.map((w: { message: string }) => w.message).join("\n")).toMatch(/inconnue\(s\) du cadastre[\s\S]*ambigu[\s\S]*sans plantation de ce CVI/);
   });
 
-  it("le choix de l'utilisateur l'emporte : AB 7 rattachée à l'autre parcelle candidate", async () => {
+  it("le choix de l'utilisateur l'emporte : AB 7 rattachée à l'autre parcelle candidate, C 102 et D 300 regroupées", async () => {
     const [run] = await sql`SELECT id FROM import_runs WHERE farm_id = ${farm.farmId} AND status = 'analyzed'`;
     const res = await app.request(`/api/v1/farms/${farm.farmId}/imports/${run!.id}/decisions`, {
       method: "PUT",
       headers: farm.headers,
-      body: JSON.stringify({ vine: { parcels: { "16999012AB0007": { action: "attach", landParcelId: P.p3 } } } }),
+      body: JSON.stringify({
+        vine: {
+          parcels: {
+            "16999012AB0007": { action: "attach", landParcelId: P.p3 },
+            // Regroupées : même nom, une seule parcelle créée.
+            "179990000C0102": { action: "create", name: "Le Puits" },
+            "169990000D0300": { action: "create", name: "Le Puits" },
+          },
+        },
+      }),
     });
     expect(res.status, await res.clone().text()).toBe(200);
     const view = await res.json();
-    const ab = view.preview.reconciliation.vine.parcels.find((p: { idu: string }) => p.idu === "16999012AB0007");
-    expect(ab).toMatchObject({ action: "attach", landParcelId: P.p3, name: "Est" });
+    const byIdu = Object.fromEntries(view.preview.reconciliation.vine.parcels.map((p: { idu: string }) => [p.idu, p]));
+    expect(byIdu["16999012AB0007"]).toMatchObject({ action: "attach", landParcelId: P.p3, name: "Est" });
+    expect(byIdu["169990000D0300"]).toMatchObject({ action: "create", name: "Le Puits" });
+  });
+
+  it("carte du rapprochement : formes cadastrales connues et parcelles de la ferme", async () => {
+    const [run] = await sql`SELECT id FROM import_runs WHERE farm_id = ${farm.farmId} AND status = 'analyzed'`;
+    const map = await (await app.request(`/api/v1/farms/${farm.farmId}/imports/${run!.id}/vine-map`, { headers: farm.headers })).json();
+    expect(map.cadastral.map((f: { properties: { idu: string } }) => f.properties.idu).sort()).toEqual(Object.keys(cadastre).sort());
+    expect(map.cadastral.find((f: { properties: { idu: string } }) => f.properties.idu === "16999012AB0007").properties).toMatchObject({ status: "ambiguous", landParcelId: P.p3 });
+    expect(map.cadastral[0].geometry.type).toBe("MultiPolygon");
+    expect(map.parcels.map((f: { properties: { name: string } }) => f.properties.name)).toEqual(["Est", "Grande pièce", "Ouest", "Vigne hors CVI"]);
   });
 
   it("écriture : parcelles orphelines créées sur la forme cadastrale, références cadastre, plantations, productions", { timeout: 60_000 }, async () => {
@@ -152,11 +171,11 @@ describe.skipIf(!url)("import CVI : rattachement et écriture (intégration)", (
     const done = await apply(run!.id).finally(() => vi.unstubAllGlobals());
     expect(done.status, JSON.stringify(done.report)).toBe("completed");
     expect(done.report.vine).toMatchObject({
-      parcels: { created: 3, attached: 2, detached: 1 },
+      parcels: { created: 2, attached: 2, detached: 1 },
       cadastreRefs: 5,
       plantings: { created: 12, updated: 0, grubbed: 0, missing: 0 },
       activities: { created: 0 },
-      productions: { created: 5 },
+      productions: { created: 4 },
     });
     const [farmRow] = await sql`SELECT cvi, siret FROM farms WHERE id = ${farm.farmId}`;
     expect(farmRow).toEqual({ cvi: "9999900001", siret: "00000000000018" });
@@ -164,7 +183,12 @@ describe.skipIf(!url)("import CVI : rattachement et écriture (intégration)", (
     const created = await sql`
       SELECT lp.name, round(v.area_m2) AS area FROM land_parcels lp JOIN land_parcel_versions v ON v.land_parcel_id = lp.id
       WHERE lp.farm_id = ${farm.farmId} AND lp.id <> ALL(${Object.values(P)}) ORDER BY 1`;
-    expect(created.map((c) => c.name)).toEqual(["La Butte", "Le Puits", "Les Grands Champs"]);
+    expect(created.map((c) => c.name)).toEqual(["Le Puits", "Les Grands Champs"]);
+    // « Le Puits » : union des deux parcelles cadastrales regroupées.
+    const [{ n: puits }] = await sql`
+      SELECT count(*)::int AS n FROM vine_planting_versions v JOIN land_parcels lp ON lp.id = v.land_parcel_id
+      WHERE lp.farm_id = ${farm.farmId} AND lp.name = 'Le Puits' AND v.valid @> now()`;
+    expect(puits).toBeGreaterThanOrEqual(2);
     const refs = await sql`SELECT ref, attrs->>'source' AS source FROM parcel_references WHERE farm_id = ${farm.farmId} AND kind = 'cadastre' ORDER BY ref`;
     expect(refs.filter((r) => r.source === "cvi")).toHaveLength(5);
 
@@ -180,7 +204,7 @@ describe.skipIf(!url)("import CVI : rattachement et écriture (intégration)", (
     const prods = await sql`
       SELECT p.land_parcel_id, a.name, p.cycle FROM productions p JOIN activities a ON a.id = p.activity_id
       WHERE p.farm_id = ${farm.farmId} AND p.nature = 'vine' AND p.attrs->>'source' = 'cvi'`;
-    expect(prods).toHaveLength(5);
+    expect(prods).toHaveLength(4);
     expect(prods.every((p) => p.name === "Vigne" && p.cycle === "perennial")).toBe(true);
   });
 
@@ -239,7 +263,7 @@ describe.skipIf(!url)("import CVI : rattachement et écriture (intégration)", (
     const left = (await plantings()).map((p) => p.key);
     // A 1 n° 1 (surgreffée), ZB 45 n° 2 (arrachée) : modifiées par l'import suivant ; A 1 n° 4 : créée par lui.
     expect(left).toEqual(["17999-000-0A-0001#00001", "17999-000-0A-0001#00004", "17999-000-ZB-0045#00002"]);
-    // La parcelle créée pour ZB 45 reste (elle porte une plantation) ; celles de C 102 et D 300 partent.
+    // La parcelle créée pour ZB 45 reste (elle porte une plantation) ; celle de C 102 et D 300 part.
     const names = (await sql`SELECT name FROM land_parcels WHERE farm_id = ${farm.farmId} AND id <> ALL(${Object.values(P)}) ORDER BY 1`).map((r) => r.name);
     expect(names).toEqual(["Les Grands Champs"]);
   });

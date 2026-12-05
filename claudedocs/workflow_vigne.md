@@ -430,3 +430,26 @@ flowchart LR
   - géométrie par PostGIS (surfaces sur l'ellipsoïde) et non par turf ; le domaine reçoit les surfaces communes ;
   - pas de route `PUT /imports/:id/vine-choices` : les choix passent par `PUT /imports/:id/decisions` (section `vine`), comme les autres décisions d'import ;
   - les mises à jour d'un réimport ne sont pas défaites par une annulation (seules les créations le sont).
+
+### VI5 — Étape « Vigne » de l'assistant et Imports → CVI (05/12/2026)
+
+- **Composant** `apps/web/src/features/imports/VineMatching.tsx`, partagé par l'assistant et la page Imports :
+  - chiffres (plantations nouvelles, modifiées, inchangées ; surface ; parcelles cadastrales sûres et à vérifier ; rattachements et parcelles à créer) ;
+  - carte (`VineMatchMap.tsx`) : parcelles cadastrales colorées par statut, parcelles de la ferme en pointillés ; un clic choisit la parcelle cadastrale dans la liste ;
+  - liste « À vérifier » (ou « Toutes ») : pour chaque parcelle cadastrale, rattachement à une parcelle candidate (avec sa part de recouvrement) ou à une autre parcelle de la ferme, création (nom modifiable), regroupement dans une parcelle à créer, ou plantations sans parcelle ;
+  - dates d'arrachage des plantations absentes du CVI ; noms des activités à créer ; confirmation « ce CVI est bien celui de ma ferme » ;
+  - contrôles repliés : parcelles en vigne sans plantation du CVI, écarts de surface de plus de 10 %.
+  Chaque choix part dans `PUT /imports/:id/decisions` (section `vine`) et l'aperçu est recalculé.
+- **Assistant** : étape « Vigne » entre « Rapprochements » et « Paramétrage », dans la frise seulement si un CVI est déposé ; « Continuer » attend la confirmation d'un CVI d'une autre exploitation. Bloc « Chai » en attente de VI8. L'étape est gardée dans `farm_settings.onboarding` comme les autres (l'API accepte `vine`) ; les choix sont gardés dans les décisions de l'import, donc retrouvés à la reprise.
+- **Page Imports** : l'aperçu d'un CVI montre le même composant ; le rapport d'un CVI détaille plantations, parcelles et cultures de vigne.
+- **API** :
+  - `GET /imports/:id/vine-map` : formes cadastrales (cache) et parcelles actuelles de la ferme, pour la carte ;
+  - regroupement : les parcelles à créer qui portent le même nom forment une seule parcelle, sur l'union de leurs formes cadastrales, avec une seule culture de vigne.
+- **Tests** :
+  - `apps/api/test/file-imports-cvi.integration.test.ts` (8) : regroupement de deux orphelines et carte en plus ;
+  - `apps/web/test/vine-onboarding.test.tsx` (3) : étape visible ou non selon le dépôt d'un CVI, parcelle ambiguë rattachée à l'autre candidate, regroupement, date d'arrachage, clic sur la carte, page Imports ;
+  - `apps/web/e2e/vine-onboarding.spec.ts` : assistant de bout en bout sur le CVI synthétique (cadastre synthétique mis en cache), regroupement, import, 4 parcelles et 12 plantations en base. Il a fait trouver un défaut corrigé : regrouper dans le nom proposé d'une autre parcelle sans décision ne tenait pas (le serveur lui proposait un autre nom) ; le regroupement fige désormais le nom des deux.
+- **Point de contrôle sur les données pilotes** (en local, PAC 2025 importée, PAC 2026 et CVI déposés) : 246 plantations, 87,81 ha ; 157 parcelles cadastrales, 147 rattachées sûrement (94 %), 10 ambiguës, 0 orpheline restante hors 1 parcelle à créer, 0 référence introuvable ; étape affichée en moins de 10 s, sans erreur dans la page.
+- **Écarts au plan** :
+  - « séparer » n'est pas dans l'étape : une parcelle de la ferme porte plusieurs plantations sans être découpée, et la découpe reste dans la carte et l'assolement ; « regrouper » se fait par le nom de la parcelle à créer ;
+  - pas de réglages propres à l'étape dans `farm_settings.onboarding` : les décisions de l'import suffisent à la reprise.

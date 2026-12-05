@@ -98,6 +98,14 @@ export interface FileImportReport {
   warnings?: { level: string; message: string }[];
   error?: string;
   revert?: RevertReport;
+  /** CVI (lot VI4). */
+  vine?: {
+    parcels: { created: number; attached: number; detached: number };
+    cadastreRefs: number;
+    plantings: { created: number; updated: number; unchanged: number; grubbed: number; missing: number };
+    activities: { created: number };
+    productions: { created: number };
+  };
 }
 
 export interface RevertReport {
@@ -127,5 +135,6 @@ export const COUNT_LABELS: Record<string, string> = {
   article: "Articles",
   person: "Personnes",
   campaign: "Campagnes",
-  parcel_reference: "Références PAC",
+  parcel_reference: "Références PAC et cadastre",
+  vine_planting: "Plantations de vigne",
 };

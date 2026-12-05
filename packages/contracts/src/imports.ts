@@ -158,6 +158,19 @@ export const vineReconciliation = z.object({
 export type VineReconciliation = z.infer<typeof vineReconciliation>;
 
 /**
+ * Carte du rapprochement d'un CVI (lot VI5) : formes cadastrales des
+ * parcelles du CVI (statut et action en propriétés) et parcelles actuelles
+ * de la ferme, en GeoJSON WGS 84.
+ */
+const geoFeature = <P extends z.ZodTypeAny>(properties: P) =>
+  z.object({ type: z.literal("Feature"), geometry: z.object({ type: z.string(), coordinates: z.array(z.unknown()) }), properties });
+export const vineMapView = z.object({
+  cadastral: z.array(geoFeature(z.object({ idu: z.string(), label: z.string(), status: vineMatchStatus, action: vineParcelAction, landParcelId: uuid.nullable() }))),
+  parcels: z.array(geoFeature(z.object({ id: uuid, name: z.string() }))),
+});
+export type VineMapView = z.infer<typeof vineMapView>;
+
+/**
  * Aperçu d'un fichier analysé : ce que le fichier contient (comptes,
  * opérations) et les avertissements. `reconciliation` (création ou lien des
  * parcelles, activités proposées, articles rapprochés…) arrive avec le
