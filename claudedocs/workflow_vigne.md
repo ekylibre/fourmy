@@ -17,10 +17,11 @@
 | Migration | Contenu | Lot |
 |---|---|---|
 | 0090 | `vine_plantings`, `vine_planting_versions`, `cadastral_parcels_cache` | VI1 |
-| 0091 | `activities.season_start`, `farm_settings.vine`, fonction `fourmy_ensure_vine_productions` | VI3 |
-| 0092 | `interventions.options` | VI7 |
-| 0093 | `articles.kind` (`must`, `spirit`, `byproduct`), `stock_movements.pure_alcohol_l`, `mass_kg` et `measure`, cause `loss` | VI8 |
-| 0094 | Contenants (`kind`, `material`, `attrs`, `code`, `retired_on`), `cellar_analyses`, `interventions.reception` | VI8 (contenants), VI9 (le reste) |
+| 0091 | Format d'import `cvi` (contraintes de `import_files` et `import_runs`) | VI2 |
+| 0092 | `activities.season_start`, `farm_settings.vine`, fonction `fourmy_ensure_vine_productions` | VI3 |
+| 0093 | `interventions.options` | VI7 |
+| 0094 | `articles.kind` (`must`, `spirit`, `byproduct`), `stock_movements.pure_alcohol_l`, `mass_kg` et `measure`, cause `loss` | VI8 |
+| 0095 | Contenants (`kind`, `material`, `attrs`, `code`, `retired_on`), `cellar_analyses`, `interventions.reception` | VI8 (contenants), VI9 (le reste) |
 
   Si un lot a besoin d'une migration en plus, il prend le numéro libre suivant et met ce tableau à jour.
 - **Données pilotes** (NF-1) :
@@ -111,7 +112,7 @@ flowchart LR
   - la famille et la nature viennent de `lexicon_productions.family` (`vine_farming` → `vine`) ;
   - une table de secours des codes PAC de vigne vers `vine_farming` (Q7 : liste à vérifier dans la nomenclature 2026, avec sa source citée dans le code) ;
   - la précision et l'inter-rang vont dans `productions.attrs`.
-- **Migration 0091** :
+- **Migration 0092** :
   - `activities.season_start`, avec `11-01` par défaut pour `vine_farming` et `wine_making` (y compris les activités existantes) ;
   - `farm_settings.vine` ;
   - `fourmy_ensure_vine_productions(farm, year)` : reconduction des productions viticoles avec `started_on` et `stopped_on` tirés de `season_start` et `cycle = perennial`.
@@ -181,7 +182,7 @@ flowchart LR
   - les procédures vigne manquantes (conception §5.1), avec leurs libellés et leurs icônes ;
   - le champ `options` par procédure ;
   - `vine_watering` entre au catalogue, en cohérence avec `IRRIGATION_PROCEDURES`.
-- **Migration 0092** : `interventions.options`.
+- **Migration 0093** : `interventions.options`.
 - **Formulaire d'intervention** :
   - choix des options ;
   - restriction à certaines plantations (`attrs.plantingIds`), avec la surface travaillée recalculée ;
@@ -195,8 +196,8 @@ flowchart LR
 
 **But** : créer cuves et fûts, et des contenus justes en volume et en alcool pur.
 
-- **Migration 0093** : kinds d'articles, `pure_alcohol_l`, `mass_kg`, `measure`, cause `loss`.
-- **Migration 0094, partie contenants** : `kind` (`vat`, `cask`), `material`, `attrs`, `code`, `retired_on`.
+- **Migration 0094** : kinds d'articles, `pure_alcohol_l`, `mass_kg`, `measure`, cause `loss`.
+- **Migration 0095, partie contenants** : `kind` (`vat`, `cask`), `material`, `attrs`, `code`, `retired_on`.
 - **API** :
   - `POST`, `PATCH /containers` et réforme ;
   - `POST /containers/batch` (fûts en série) ;
@@ -211,7 +212,7 @@ flowchart LR
 
 **But** : US-V5.
 
-- **Migration 0094, suite** : `cellar_analyses`, `interventions.reception`.
+- **Migration 0095, suite** : `cellar_analyses`, `interventions.reception`.
 - **Domaine** `packages/domain/src/vine/reception.ts` :
   - répartition proposée au prorata des surfaces, et contrôle que la somme vaut 1 ;
   - masse et volume : mesuré, estimé, taux réel ;
@@ -350,3 +351,23 @@ flowchart LR
   - `cadastral_parcels_cache` est écrit directement par `fourmy_app`, comme `ign_tiles`, sans fonction `SECURITY DEFINER` : ce sont des données publiques ;
   - une date d'effet égale au début de la version en place la remplace (correction le jour même), au lieu de créer une version vide ;
   - la campagne viticole d'une date se calcule par `vineCampaignOf` (début de saison réglable, 1ᵉʳ novembre par défaut). Le réglage par activité (`season_start`) arrive en VI3.
+
+### VI2 — Lecteur CVI et cadastre par référence (05/12/2026)
+
+- **Migration 0091** : le format `cvi` est admis par `import_files` et `import_runs`. Elle prend le numéro prévu pour VI3, dont les migrations sont décalées d'un cran (tableau du §1).
+- **Lecteur** `packages/importers/src/cvi.ts` :
+  - colonnes lues par leur nom (sans accents ni casse), dans n'importe quel ordre ; UTF-8 avec ou sans BOM, sinon Windows-1252 ; CRLF ; champs entre guillemets ;
+  - une plantation par ligne (`ImportBundle.vinePlantings`), référence normalisée par le domaine, cru lu dans le libellé produit (`cruOfProduct`, domaine) ;
+  - avertissements, jamais bloquants : ligne illisible ou incomplète, doublon, plusieurs CVI ou SIRET, plantations au-delà de la contenance, écartements peu plausibles, année inconnue (`9999`, en info) ;
+  - `farm` donne le CVI (nouveau champ `cvi` de l'identité) et le SIRET ; la date d'export vient du nom du fichier du portail.
+- **Reconnaissance** : `detect.ts` reconnaît un CSV dont la première ligne porte les en-têtes de la fiche de compte.
+- **Aperçu** : `counts.vinePlantings` et `counts.vineAreaHa`. Tant que VI4 n'est pas livré, un avertissement bloquant empêche l'application : le CVI se dépose et s'analyse, rien n'est écrit.
+- **Web** : aide du CVI dans l'assistant, ordre d'import (après Geofolia et DAPLOS, avant TelePAC), `.csv` accepté au dépôt.
+- **IGN** : `fetchCadastralParcelByRef` (section sur 2 caractères, numéro sur 4 chiffres, `com_abs` pour un préfixe ; format vérifié sur l'API Carto).
+- **Cache** `apps/api/src/repos/cadastre-cache.ts` : `lookupCadastralParcels`, 180 jours, cache négatif de 7 jours, 5 appels simultanés au plus ; une erreur de l'IGN n'est pas mise en cache.
+- **Fixtures** : `packages/importers/test/fixtures/gen-vine-fixtures.mjs` produit `cvi-synthetique.csv` et `cadastre-synthetique.json` (communes INSEE 17999 et 16999 qui n'existent pas, parcelles en plein océan).
+- **Tests** : `packages/importers/test/cvi.test.ts` (12), `packages/geo-ign/test/cadastre-ref.test.ts` (3), `apps/api/test/cadastre-cache.integration.test.ts` (3), `apps/api/test/file-imports-cvi.integration.test.ts` (1).
+- **Essai local sur les données pilotes** (non commitées) : 246 plantations, 157 parcelles, 87,81 ha, 3 années inconnues, aucun autre avertissement ; l'IGN retrouve les 157 parcelles avec le même IDU, en 6 secondes ; 2 contenances diffèrent entre le CVI et le cadastre actuel (à signaler à l'import, VI4).
+- **Écarts au plan** :
+  - le générateur est un script `.mjs` à côté des fixtures, et le mock de l'API Carto est servi par les tests depuis `cadastre-synthetique.json`, sans paquet `packages/mocks` ;
+  - les géométries inventées sont en WGS 84 (format de l'API Carto), en mer au large de la côte atlantique.

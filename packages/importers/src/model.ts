@@ -9,7 +9,7 @@ import type { TreatmentPurpose } from "@fourmy/contracts";
  * dans l'API, par les clés source.
  */
 
-export const IMPORT_FORMATS = ["daplos", "geofolia", "telepac"] as const;
+export const IMPORT_FORMATS = ["daplos", "geofolia", "telepac", "cvi"] as const;
 export type ImportFormat = (typeof IMPORT_FORMATS)[number];
 
 export interface ImportBundle {
@@ -32,6 +32,8 @@ export interface ImportBundle {
   people: BundlePerson[];
   /** Un couple intervention × parcelle : l'unité commune aux formats. */
   workUnits: BundleWorkUnit[];
+  /** Plantations de vigne (CVI), une par ligne du fichier. */
+  vinePlantings: BundleVinePlanting[];
   /** Ce que le fichier contient et que Fourmy n'importe pas (volailles, aides…). */
   notImported: { kind: string; label: string; count: number }[];
   warnings: BundleWarning[];
@@ -51,6 +53,48 @@ export interface BundleFarm {
   name: string | null;
   email: string | null;
   address: BundleAddress | null;
+  /** Numéro CVI (casier viticole informatisé), 10 caractères. */
+  cvi?: string | null;
+}
+
+/**
+ * Une plantation du CVI (claudedocs/conception_vigne.md §4.1) : une ligne de
+ * la fiche de compte, la référence cadastrale déjà normalisée. Surfaces en m²,
+ * écartements en cm, dates ISO ; null quand le CVI ne dit rien.
+ */
+export interface BundleVinePlanting {
+  /** Numéro de ligne dans le fichier (en-tête = 1), pour les messages. */
+  line: number;
+  /** Référence cadastrale normalisée : 17999-000-ZB-0045. */
+  cadastralRef: string;
+  /** Identifiant cadastral de l'IGN : 17999000ZB0045. */
+  idu: string;
+  insee: string;
+  prefix: string;
+  section: string;
+  number: string;
+  /** Contenance de la parcelle cadastrale entière. */
+  cadastralAreaM2: number | null;
+  commune: string | null;
+  locality: string | null;
+  /** Numéro d'ordre de la plantation dans la parcelle (00001). */
+  orderNo: string;
+  areaM2: number;
+  plantedOn: string | null;
+  plantingCampaign: string | null;
+  varietyCode: string | null;
+  varietyLabel: string;
+  color: string | null;
+  rootstockCode: string | null;
+  rootstockLabel: string | null;
+  productCode: string | null;
+  productLabel: string | null;
+  cru: string | null;
+  plantSpacingCm: number | null;
+  rowSpacingCm: number | null;
+  motive: string | null;
+  /** Service gestionnaire des Douanes. */
+  office: string | null;
 }
 
 export interface BundleCrop {
@@ -228,6 +272,7 @@ export function emptyBundle(format: ImportFormat): ImportBundle {
     articles: [],
     people: [],
     workUnits: [],
+    vinePlantings: [],
     notImported: [],
     warnings: [],
   };

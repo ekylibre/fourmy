@@ -142,3 +142,43 @@ function sameValue(a: unknown, b: unknown): boolean {
   if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) < 1e-6;
   return (a ?? null) === (b ?? null);
 }
+
+// ---------------------------------------------------------------------------
+// Cru (Q15)
+// ---------------------------------------------------------------------------
+
+/**
+ * Dénominations géographiques complémentaires du Cognac (cahier des charges,
+ * chapitre H), de la plus longue à la plus courte pour que « Petite Fine
+ * Champagne » ne soit pas lue « Fine Champagne ».
+ */
+const CRUS = [
+  "Grande Fine Champagne",
+  "Petite Fine Champagne",
+  "Grande Champagne",
+  "Petite Champagne",
+  "Fine Champagne",
+  "Bois à terroirs",
+  "Bois ordinaires",
+  "Borderies",
+  "Fins Bois",
+  "Bons Bois",
+];
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/**
+ * Cru lu dans le libellé produit du CVI : le premier nommé. « Cognac Petite
+ * Champagne ou Petite Fine Champagne » → « Petite Champagne ». Null si le
+ * libellé n'en nomme aucun (Cognac sans cru, Pineau, vin).
+ */
+export function cruOfProduct(productLabel: string | null | undefined): string | null {
+  if (!productLabel) return null;
+  const label = fold(productLabel);
+  let best: { cru: string; at: number } | null = null;
+  for (const cru of CRUS) {
+    const at = label.indexOf(fold(cru));
+    if (at >= 0 && (!best || at < best.at)) best = { cru, at };
+  }
+  return best?.cru ?? null;
+}

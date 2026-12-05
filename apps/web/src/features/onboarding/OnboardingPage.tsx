@@ -22,12 +22,13 @@ import { OnboardingLayout, StepError, STEPS, type StepKey } from "./OnboardingLa
 type Kind = ImportFormat | "ekylibre";
 const kindOf = (r: ImportRunView): Kind => r.format ?? "ekylibre";
 /** Ordre d'affichage des fichiers (du plus général au plus détaillé). */
-const DISPLAY_ORDER: Kind[] = ["ekylibre", "telepac", "geofolia", "daplos"];
+const DISPLAY_ORDER: Kind[] = ["ekylibre", "telepac", "cvi", "geofolia", "daplos"];
 /**
  * Ordre d'import : la ferme Ekylibre, puis les parcelles culturales (Geofolia,
- * DAPLOS), le dossier PAC s'y rattachant ensuite (décision D2).
+ * DAPLOS), le CVI et le dossier PAC s'y rattachant ensuite (décision D2 ;
+ * claudedocs/conception_vigne.md §4.4).
  */
-const IMPORT_ORDER: Kind[] = ["ekylibre", "geofolia", "daplos", "telepac"];
+const IMPORT_ORDER: Kind[] = ["ekylibre", "geofolia", "daplos", "cvi", "telepac"];
 const by = (order: Kind[]) => (a: ImportRunView, b: ImportRunView) => order.indexOf(kindOf(a)) - order.indexOf(kindOf(b));
 const KIND_LABELS: Record<Kind, string> = { ...IMPORT_FORMAT_LABELS, ekylibre: "Sauvegarde Ekylibre (.zip)" };
 
@@ -51,6 +52,8 @@ const HELP: Record<Kind, string> = {
     "TelePAC → « Téléprocédures » → dossier PAC de la campagne → « Exporter le dossier » (fichier .xml). Il apporte vos îlots, parcelles PAC, haies et arbres déclarés.",
   geofolia:
     "Geofolia → Export → « Parcelles et Interventions complet » (archive .zip). Il apporte vos parcelles, cultures, interventions, produits et l'historique des cultures.",
+  cvi:
+    "Portail des Douanes → casier viticole (CVI) → « Données foncier – fiche de compte », export CSV. Il apporte vos plantations de vigne : cépage, porte-greffe, année, écartements, produit, parcelles cadastrales.",
   daplos:
     "Votre logiciel de traçabilité ou votre coopérative → export EDI DAPLOS (fichier .dap). Il complète Geofolia, ou le remplace si vous n'avez que lui.",
 };
@@ -83,7 +86,7 @@ function FilesStep({ farmId, runs }: { farmId: string; runs: ImportRunView[] }) 
       </Paper>
       <Paper p="md">
         <Group>
-          <FileButton multiple accept=".zip,.xml,.dap,.edi" onChange={(files) => files.length && upload.mutate(files)}>
+          <FileButton multiple accept=".zip,.xml,.dap,.edi,.csv" onChange={(files) => files.length && upload.mutate(files)}>
             {(props) => (
               <Button {...props} leftSection={<Upload size={16} />} loading={upload.isPending}>
                 Déposer des fichiers

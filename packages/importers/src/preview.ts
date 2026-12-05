@@ -40,7 +40,7 @@ export function buildPreview(analysis: FileAnalysis, ctx: PreviewContext): Impor
       exportedAt: null,
       campaigns: [],
       farm: { identity: { siret: null, pacage: null, name: null, email: null, address: null }, siretMatches: null },
-      counts: { parcels: 0, productions: 0, areaHa: 0, history: 0, articles: 0, people: 0, workUnits: 0, capIslets: 0, capParcels: 0, landscape: 0 },
+      counts: { parcels: 0, productions: 0, areaHa: 0, history: 0, articles: 0, people: 0, workUnits: 0, capIslets: 0, capParcels: 0, landscape: 0, vinePlantings: 0, vineAreaHa: 0 },
       operations: [],
       notImported: [],
       warnings,
@@ -49,6 +49,15 @@ export function buildPreview(analysis: FileAnalysis, ctx: PreviewContext): Impor
   }
 
   warnings.push(...bundle.warnings);
+  if (format === "cvi") {
+    // Lot VI2 : le CVI se lit et s'affiche ; son rattachement aux parcelles et
+    // son écriture arrivent avec le lot VI4 (claudedocs/workflow_vigne.md).
+    warnings.push({
+      level: "blocking",
+      message: "Le CVI est lu, mais l'import des plantations dans la ferme n'est pas encore disponible.",
+      ref: "cvi",
+    });
+  }
 
   const fileSiret = bundle.farm.siret;
   const siretMatches = fileSiret && ctx.farmSiret ? fileSiret === ctx.farmSiret : null;
@@ -95,6 +104,8 @@ export function buildPreview(analysis: FileAnalysis, ctx: PreviewContext): Impor
       capIslets: bundle.capRefs.filter((r) => r.kind === "islet").length,
       capParcels: bundle.capRefs.filter((r) => r.kind === "parcel").length,
       landscape: bundle.landscape.length,
+      vinePlantings: bundle.vinePlantings.length,
+      vineAreaHa: Math.round(bundle.vinePlantings.reduce((s, p) => s + p.areaM2, 0)) / 10_000,
     },
     operations: [...operations.values()].sort((a, b) => b.done + b.planned - (a.done + a.planned)),
     notImported: bundle.notImported,

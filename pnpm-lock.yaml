@@ -489,6 +489,9 @@ importers:
       '@fourmy/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@fourmy/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@fourmy/isoxml':
         specifier: workspace:*
         version: link:../isoxml
