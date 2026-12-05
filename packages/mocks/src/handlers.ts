@@ -90,6 +90,8 @@ const demoFarmProfile = () => ({
 export const handlers = [
   // Instance ordinaire : pas de démo chargée (bandeau et carte « Démo » absents).
   http.get("*/api/v1/demo", () => new HttpResponse(null, { status: 404 })),
+  // Hors recette (APP_ENVIRONMENT absent) : pas de bandeau « Recette ».
+  http.get("*/api/v1/environment", () => new HttpResponse(null, { status: 404 })),
   http.get("*/api/auth/get-session", () => HttpResponse.json(signedIn ? demoSession() : null)),
   http.post("*/api/auth/sign-in/email", async ({ request }) => {
     const body = (await request.json()) as { password?: string };

@@ -55,6 +55,7 @@ l'API partagent la même origine : cookies de session sans CORS.
 | `EKYLIBRE_SOURCES_URL` | non | serveur des bases Ekylibre restaurées pour les imports depuis l'interface |
 | `FOURMY_IGN_CACHE_MAX_GB` | non | quota du cache des tuiles IGN, 20 Go par défaut (worker) ; au-delà, les tuiles les moins lues hors des zones des fermes sont supprimées d'abord |
 | `FOURMY_IGN_PRELOAD_CONCURRENCY` | non | requêtes simultanées vers l'IGN pendant un préchargement, 8 par défaut (worker) |
+| `APP_ENVIRONMENT` | plateforme Ekylibre | `staging` (recette) ou `production`, sur l'hébergement d'Ekylibre seulement ; absente : installation libre, rien ne change. `staging` affiche le bandeau « Recette » et exige un `FOURMY_SMTP_FROM` en `@ekylibre-dev.com` ; `production` refuse cette adresse. Toute autre valeur, ou un expéditeur incohérent, **arrête l'API et le worker** au démarrage (`apps/api/src/environment.ts`) |
 
 Aucun secret dans le dépôt : ils sont générés directement dans Dokploy.
 
@@ -188,6 +189,23 @@ ajouter une se fait en relançant `prepare.sh` avec la liste complète. Relancer
 le script met aussi la carte à jour. Vérification : le journal du service
 commence par `OSRM : graphe aquitaine pays-de-la-loire` ; sinon il affiche
 `pas de graphe` et attend. Le volume n'a pas besoin de sauvegarde.
+
+## Plateforme Ekylibre (Eyona) : recette et production
+
+L'hébergement d'Ekylibre sur Eyona utilise `docker/compose.stack.yml` (Dokploy, type *Compose*,
+mode *Stack*), le même fichier pour la recette (`fourmy.ekylibre-dev.com`) et la production :
+
+- **images** déjà construites, `FOURMY_API_IMAGE` et `FOURMY_WEB_IMAGE` (applications Dokploy
+  `fourmy-api-image` et `fourmy-web-image`, cibles `api` et `web`), étiquetées par version ;
+- **tout sur un nœud** (`STAGING_NODE`, défaut `ek-node01`) sauf `fourmy-web`, seul service sur
+  `dokploy-network` ; domaine déclaré dans Dokploy vers `fourmy-web`, port 80 ;
+- **variables obligatoires** : `APP_ENVIRONMENT`, `PUBLIC_URL`, `POSTGRES_PASSWORD`,
+  `BETTER_AUTH_SECRET`, `FOURMY_SECRETS_KEY`, `FOURMY_SMTP_FROM` ; secrets dans Infisical
+  (`/fourmy`) ;
+- **e-mails** par le relais d'Eyona (`smtp-out05.eyona.com`, port 25, sans authentification) ;
+- **OSRM** : volume `OSRM_VOLUME` (défaut `fourmy_osrm`) à remplir sur le nœud avec
+  `docker/osrm/prepare.sh` ; vide, le service attend ;
+- **sauvegarde** : la base est prise chaque nuit par `ek-backup` (pg_dumpall).
 
 ## Démo publique (demo.fourmy.org)
 

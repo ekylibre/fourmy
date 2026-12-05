@@ -17,6 +17,7 @@ import { openApiDocument } from "./external/openapi.js";
 import { narrowRegistration } from "./external/registration.js";
 import { demoRoutes } from "./demo/routes.js";
 import { demoInfo, isDemo } from "./demo/service.js";
+import { appEnvironment } from "./environment.js";
 import { altchaEnabled, createDemoChallenge, verifyDemoPayload } from "./demo/altcha.js";
 
 /**
@@ -75,6 +76,10 @@ export function createApp() {
     // `altcha` : la page de connexion doit calculer la preuve de travail (secret configuré).
     return info ? c.json({ ...info, altcha: altchaEnabled() }, 200, { "cache-control": "public, max-age=300" }) : c.notFound();
   });
+  // Bandeau « Recette » de l'interface (APP_ENVIRONMENT=staging) : public ; 404 hors recette.
+  app.get("/api/v1/environment", (c) =>
+    appEnvironment() === "staging" ? c.json({ name: "staging" }, 200, { "cache-control": "public, max-age=300" }) : c.notFound(),
+  );
   // Défi ALTCHA de la page de connexion de la démo : public, jamais en cache ; 404 hors démo.
   app.get("/api/v1/demo/altcha", async (c) =>
     altchaEnabled() ? c.json(await createDemoChallenge(), 200, { "cache-control": "no-store" }) : c.notFound(),

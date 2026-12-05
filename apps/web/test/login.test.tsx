@@ -1,9 +1,23 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { MOCK_WRONG_PASSWORD } from "@fourmy/mocks";
+import { server } from "./setup";
 import { FARM, renderApp } from "./render";
 
 describe("connexion et choix de la ferme", () => {
+  it("recette (APP_ENVIRONMENT=staging) : annonce l'environnement de test", async () => {
+    server.use(http.get("*/api/v1/environment", () => HttpResponse.json({ name: "staging" })));
+    renderApp("/login", { signedIn: false });
+    expect(await screen.findByRole("note")).toHaveTextContent("Environnement de test d'Ekylibre");
+  });
+
+  it("hors recette : pas d'annonce", async () => {
+    renderApp("/login", { signedIn: false });
+    expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
+    expect(screen.queryByText(/Environnement de test/)).not.toBeInTheDocument();
+  });
+
   it("redirige vers la connexion sans session", async () => {
     const { router } = renderApp("/farms", { signedIn: false });
     expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();

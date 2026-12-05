@@ -1,0 +1,197 @@
+# Fourmy hébergé par Ekylibre sur Eyona : stack Swarm pour Dokploy (type Compose, mode « Stack »).
+# Sert la recette (projet Dokploy « fourmy », environnement staging, fourmy.ekylibre-dev.com), puis
+# la production avec le même fichier : seules les variables changent (conception du staging, C-2).
+#
+# Différences avec compose.deploy.yml (docker compose) :
+#   - pas de ``build`` : images construites une fois par les applications Dokploy « fourmy-api-image »
+#     et « fourmy-web-image » (cibles api et web du Dockerfile), étiquetées par version (bin/promote),
+#     puis désignées ici par FOURMY_API_IMAGE et FOURMY_WEB_IMAGE ;
+#   - pas d'ordre de démarrage (Swarm ignore depends_on) : l'API migre la base au démarrage et Swarm
+#     la relance tant que la base ne répond pas ; le worker de même ;
+#   - tout sur un même nœud (STAGING_NODE, défaut ek-node01) : la base garde son volume local, l'API
+#     et le worker partagent les caches et les dépôts ;
+#   - seul ``fourmy-web`` est sur dokploy-network (Traefik) ; l'API et la base restent sur le réseau de
+#     la stack, où nginx joint l'API sous le nom ``api`` ;
+#   - APP_ENVIRONMENT (staging ou production) : vérifié au démarrage de l'API et du worker avec
+#     FOURMY_SMTP_FROM (apps/api/src/environment.ts), bandeau « Recette » en staging ;
+#   - e-mails par le relais d'Eyona (smtp-out05, port 25, sans authentification ni STARTTLS).
+#
+# Base : sauvegardée chaque nuit par ek-backup (pg_dumpall des images Postgres et TimescaleDB).
+# Routage (OSRM) : volume OSRM_VOLUME (défaut fourmy_osrm) à remplir une fois sur le nœud
+# (docker/osrm/prepare.sh) ; tant qu'il est vide, le service attend et l'API estime les trajets.
+# Secrets : Infisical, environnement staging (ou prod), dossiers /fourmy et /shared-staging ;
+# références ${{vault.infisical-staging.fourmy:BETTER_AUTH_SECRET}} dans l'onglet Environment.
+# Domaine : déclaré dans Dokploy (fourmy.ekylibre-dev.com → service fourmy-web, port 80, HTTPS).
+
+x-api-env: &api-env
+  DATABASE_URL: postgres://fourmy:${POSTGRES_PASSWORD:?requis}@db:5432/fourmy
+  NODE_ENV: production
+  APP_ENVIRONMENT: ${APP_ENVIRONMENT:?requis}
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?requis}
+  BETTER_AUTH_URL: ${PUBLIC_URL:?requise}
+  FOURMY_TRUSTED_ORIGINS: ${PUBLIC_URL:?requise}
+  FOURMY_MOBILE_ORIGINS: ${FOURMY_MOBILE_ORIGINS:-zeromobile://}
+  FOURMY_ALLOW_SIGNUP: "false"
+  # Chiffrement des secrets d'intégration (32 octets base64) : la perdre rend ces secrets illisibles.
+  FOURMY_SECRETS_KEY: ${FOURMY_SECRETS_KEY:?requise}
+  FOURMY_IFT_API_URL: ${FOURMY_IFT_API_URL:-https://ecoagri-pprd.api.agriculture.gouv.fr/ift/v5/api}
+  FOURMY_OSRM_URL: http://osrm:5000
+  FOURMY_SMTP_HOST: ${FOURMY_SMTP_HOST:-smtp-out05.eyona.com}
+  FOURMY_SMTP_PORT: ${FOURMY_SMTP_PORT:-25}
+  FOURMY_SMTP_FROM: ${FOURMY_SMTP_FROM:?requis}
+  FOURMY_CONTACT_TO: ${FOURMY_CONTACT_TO:-contact@fourmy.org}
+  # Traefik, puis nginx du service web.
+  FOURMY_TRUSTED_PROXY_HOPS: "2"
+  # IP du visiteur pour la limite de connexions de better-auth : Traefik et nginx sont sur les overlays 10.x.
+  FOURMY_TRUSTED_PROXIES: ${FOURMY_TRUSTED_PROXIES:-10.0.0.0/8}
+  # Reprise d'Ekylibre depuis l'assistant : bases jetables restaurées par le worker sur le même serveur.
+  EKYLIBRE_SOURCES_URL: postgres://fourmy:${POSTGRES_PASSWORD:?requis}@db:5432/
+  FOURMY_EKYLIBRE_UPLOADS_DIR: /var/lib/fourmy/ekylibre-uploads
+  SIRENE_API_KEY: ${SIRENE_API_KEY:-}
+  SIRENE_API_URL: ${SIRENE_API_URL:-https://api.insee.fr/api-sirene/4}
+  FOURMY_LEXICON_PACKAGES_URL: ${FOURMY_LEXICON_PACKAGES_URL:-}
+  FOURMY_LEXICON_API_KEY: ${FOURMY_LEXICON_API_KEY:-}
+  FOURMY_OAUTH_CLIENTS: ${FOURMY_OAUTH_CLIENTS:-}
+  AGRIROUTER_CLIENT_ID: ${AGRIROUTER_CLIENT_ID:-}
+  AGRIROUTER_CLIENT_SECRET: ${AGRIROUTER_CLIENT_SECRET:-}
+  AGRIROUTER_APPLICATION_ID: ${AGRIROUTER_APPLICATION_ID:-}
+  AGRIROUTER_SOFTWARE_VERSION_ID: ${AGRIROUTER_SOFTWARE_VERSION_ID:-}
+  AGRIROUTER_REDIRECT_URI: ${PUBLIC_URL:?requise}/agrirouter/callback
+  AGRIROUTER_ENVIRONMENT: ${AGRIROUTER_ENVIRONMENT:-production}
+  FOURMY_IGN_CACHE_MAX_GB: ${FOURMY_IGN_CACHE_MAX_GB:-10}
+  FOURMY_IGN_PRELOAD_CONCURRENCY: ${FOURMY_IGN_PRELOAD_CONCURRENCY:-4}
+
+x-node: &on-node
+  placement:
+    constraints:
+      - node.hostname == ${STAGING_NODE:-ek-node01}
+
+x-app-volumes: &app-volumes
+  - fourmy_ign_cache:/var/cache/fourmy/ign
+  - fourmy_agrirouter_files:/var/cache/fourmy/agrirouter
+  - fourmy_ekylibre_uploads:/var/lib/fourmy/ekylibre-uploads
+
+services:
+  db:
+    # Version épinglée : une montée de version de Postgres ou de Timescale se fait exprès.
+    image: timescale/timescaledb-ha:pg17.11-ts2.31.0
+    environment:
+      POSTGRES_USER: fourmy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?requis}
+      POSTGRES_DB: fourmy
+    volumes:
+      - fourmy_pgdata:/home/postgres/pgdata/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fourmy -d fourmy"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    deploy:
+      replicas: 1
+      <<: *on-node
+      restart_policy:
+        condition: any
+      resources:
+        limits:
+          memory: 4G
+    networks:
+      - fourmy
+
+  api:
+    image: ${FOURMY_API_IMAGE:?requise}
+    environment: *api-env
+    volumes: *app-volumes
+    deploy:
+      replicas: 1
+      <<: *on-node
+      update_config:
+        # Jamais deux API en même temps sur la même base (migrations au démarrage).
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 10s
+      resources:
+        limits:
+          memory: 2G
+    networks:
+      - fourmy
+
+  worker:
+    image: ${FOURMY_API_IMAGE:?requise}
+    command: ["node", "apps/api/dist/worker.js"]
+    environment: *api-env
+    healthcheck:
+      disable: true
+    volumes: *app-volumes
+    deploy:
+      replicas: 1
+      <<: *on-node
+      update_config:
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 10s
+      resources:
+        limits:
+          memory: 2G
+    networks:
+      - fourmy
+
+  # Même image et mêmes options que compose.deploy.yml : attend son graphe sans redémarrer en boucle.
+  osrm:
+    image: osrm/osrm-backend:v5.25.0
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ ! -f /data/map.osrm.mldgr ]; then
+          echo "OSRM : pas de graphe dans le volume (docker/osrm/prepare.sh), service en attente"
+          exec sleep infinity
+        fi
+        echo "OSRM : graphe $$(cat /data/region 2>/dev/null)"
+        exec osrm-routed --algorithm mld --max-matching-size 500 /data/map.osrm
+    volumes:
+      - fourmy_osrm:/data:ro
+    deploy:
+      replicas: 1
+      <<: *on-node
+      restart_policy:
+        condition: any
+        delay: 10s
+      resources:
+        limits:
+          memory: 3G
+    networks:
+      - fourmy
+
+  fourmy-web:
+    image: ${FOURMY_WEB_IMAGE:?requise}
+    deploy:
+      replicas: 1
+      update_config:
+        order: start-first
+      restart_policy:
+        condition: any
+      resources:
+        limits:
+          memory: 128M
+      placement:
+        constraints:
+          - node.role == worker
+    networks:
+      - fourmy
+      - dokploy-network
+
+volumes:
+  fourmy_pgdata:
+  fourmy_ign_cache:
+  fourmy_agrirouter_files:
+  fourmy_ekylibre_uploads:
+  # Nom fixe, rempli à part (docker/osrm/prepare.sh) ; créé vide s'il manque, l'OSRM attend alors.
+  fourmy_osrm:
+    name: ${OSRM_VOLUME:-fourmy_osrm}
+
+networks:
+  fourmy:
+    driver: overlay
+  dokploy-network:
+    external: true

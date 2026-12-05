@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/app.js";
+import { checkEnvironment, EnvironmentMismatch } from "../src/environment.js";
+
+/** APP_ENVIRONMENT : recette ou production, vérifié au démarrage (conception du staging, C-6). */
+describe("environnement de la plateforme", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("installation libre : variable absente ou vide", () => {
+    expect(checkEnvironment(undefined, "noreply@exemple.fr")).toBe("");
+    expect(checkEnvironment("  ", "noreply@exemple.fr")).toBe("");
+  });
+
+  it("recette avec un expéditeur de recette, avec ou sans nom affiché", () => {
+    expect(checkEnvironment("staging", "Fourmy <noreply@ekylibre-dev.com>")).toBe("staging");
+    expect(checkEnvironment(" Staging ", "noreply@EKYLIBRE-DEV.COM")).toBe("staging");
+  });
+
+  it("recette sans SMTP : rien à vérifier", () => {
+    expect(checkEnvironment("staging", undefined)).toBe("staging");
+  });
+
+  it("recette : un expéditeur de production est refusé", () => {
+    expect(() => checkEnvironment("staging", "noreply@ekylibre.farm")).toThrow(EnvironmentMismatch);
+  });
+
+  it("production : un expéditeur de recette est refusé", () => {
+    expect(() => checkEnvironment("production", "noreply@ekylibre-dev.com")).toThrow(/ne peut pas/);
+    expect(checkEnvironment("production", "noreply@ekylibre.farm")).toBe("production");
+  });
+
+  it.each(["prod", "stagging", "recette", "dev"])("valeur inconnue refusée : %s", (value) => {
+    expect(() => checkEnvironment(value, "")).toThrow(/inconnu/);
+  });
+
+  it("/api/v1/environment : public en recette", async () => {
+    vi.stubEnv("APP_ENVIRONMENT", "staging");
+    vi.stubEnv("FOURMY_SMTP_FROM", "noreply@ekylibre-dev.com");
+    const res = await createApp().request("/api/v1/environment");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ name: "staging" });
+  });
+
+  it("/api/v1/environment : 404 hors recette", async () => {
+    vi.stubEnv("APP_ENVIRONMENT", "");
+    expect((await createApp().request("/api/v1/environment")).status).toBe(404);
+    vi.stubEnv("APP_ENVIRONMENT", "production");
+    vi.stubEnv("FOURMY_SMTP_FROM", "noreply@ekylibre.farm");
+    expect((await createApp().request("/api/v1/environment")).status).toBe(404);
+  });
+});

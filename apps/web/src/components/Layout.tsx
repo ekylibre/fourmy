@@ -9,6 +9,7 @@ import type { AccessModule } from "@fourmy/contracts";
 import { moduleOpen, useFarm, type MyFarm } from "../app/farm";
 import { useAt } from "../app/at";
 import { useDemo } from "../app/demo";
+import { useIsStaging } from "../app/environment";
 import { useControlAvailability } from "../features/certification/controls";
 import { useProposals } from "../features/proposals/queries";
 import { Timeline } from "./Timeline";
@@ -116,6 +117,7 @@ export function isActivePath(current: string, path: string): boolean {
 export function Layout() {
   const farm = useFarm();
   const demo = useDemo().data;
+  const staging = useIsStaging();
   const [opened, { toggle, close }] = useDisclosure();
   const { day } = useAt();
   const availability = useControlAvailability(farm.id, Number(day.slice(0, 4))).data;
@@ -149,6 +151,13 @@ export function Layout() {
                 <Wordmark />
               </Link>
             </MBox>
+            {staging && (
+              <Tooltip label="Recette : environnement de test d'Ekylibre, séparé de la production" multiline w={280}>
+                <Badge color="brique" variant="filled" aria-label="Recette">
+                  Recette
+                </Badge>
+              </Tooltip>
+            )}
             {demo && (
               <Tooltip label={`Démonstration (jeu ${demo.version}, licence CC BY-SA 4.0) : données remises à zéro chaque nuit`} multiline w={280}>
                 <Badge color="orange" variant="light" aria-label="Démonstration">

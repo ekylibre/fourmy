@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { Wordmark } from "@fourmy/ui-lyvre";
 import { useDemo, type DemoLogin } from "../../app/demo";
+import { useIsStaging } from "../../app/environment";
 import { ALTCHA_REFUSED, DEV_EMAIL, sessionQuery, signIn } from "../../app/session";
 import { DemoAltcha, type DemoAltchaHandle } from "./DemoAltcha";
 
@@ -37,6 +38,7 @@ export function LoginPage() {
   const oauth = oauthResume(params);
   // Instance de démonstration : comptes de visiteur affichés, comme sur demo.lyvre.org.
   const demo = useDemo().data;
+  const staging = useIsStaging();
   const logins = demo?.logins ?? [];
   // Démo protégée par ALTCHA : preuve de travail calculée à l'ouverture, jointe à la connexion.
   const altcha = useRef<DemoAltchaHandle>(null);
@@ -108,6 +110,11 @@ export function LoginPage() {
             }}
           >
             <Stack>
+              {staging && (
+                <Alert color="brique" title="Recette" role="note">
+                  Environnement de test d'Ekylibre : vos données y restent séparées de la production.
+                </Alert>
+              )}
               <TextInput
                 label="E-mail"
                 type="email"

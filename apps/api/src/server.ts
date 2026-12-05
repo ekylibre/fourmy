@@ -2,7 +2,11 @@ import { serve } from "@hono/node-server";
 import { sql } from "drizzle-orm";
 import { createApp } from "./app.js";
 import { db } from "./db.js";
+import { assertEnvironmentOrExit } from "./environment.js";
 import { syncDeclaredClients } from "./external/declared-clients.js";
+
+// Recette ou production (APP_ENVIRONMENT) : cohérence vérifiée avant de servir quoi que ce soit.
+assertEnvironmentOrExit();
 
 const port = Number(process.env.PORT ?? 3000);
 serve({ fetch: createApp().fetch, port }, (info) =>
