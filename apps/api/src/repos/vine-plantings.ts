@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
 import type { DomainCtx } from "@fourmy/domain";
-import { firstProductionCampaign, parcelSummary, plantingDensity, vineCampaignOf, type ProductionStart } from "@fourmy/domain";
+import { evaluatePlantings, firstProductionCampaign, parcelSummary, plantingDensity, vineCampaignOf, type ProductionStart } from "@fourmy/domain";
 import { vineSettings, type VineParcelLayer, type VineParcelSheet, type VinePlanting, type VinePlantingAttributes, type VinePlantingCreate, type VinePlantingPatch, type VineSettings } from "@fourmy/contracts";
 import { BadRequest, NotFound } from "../routes/helpers.js";
 
@@ -126,7 +126,7 @@ const farmRuleOf = (s: VineSettings): FarmRule => ({ years: s.productionDelayYea
 
 // --- Lecture ---------------------------------------------------------------------
 
-async function plantingsAt(tx: Tx, at: string, landParcelId?: string): Promise<VinePlanting[]> {
+export async function plantingsAt(tx: Tx, at: string, landParcelId?: string): Promise<VinePlanting[]> {
   const rule = farmRuleOf(await vineSettingsOf(tx));
   const r = await rows<Row>(
     tx,
@@ -294,11 +294,17 @@ export async function parcelVineSummary(db: Database, farmId: string, landParcel
       tx,
       sql`SELECT sum(area_m2)::float8 AS area FROM parcel_references WHERE land_parcel_id = ${landParcelId} AND kind = 'cadastre' AND attrs->>'source' = 'cvi'`,
     );
+    // CG-1 et CG-2 : l'encépagement se juge sur toute la ferme ; on garde les constats de la
+    // parcelle et ceux de la ferme entière (part d'un cépage limité).
+    const farmPlantings = (await plantingsAt(tx, day)).filter((p) => p.status === "planted");
+    const appellation = evaluatePlantings(farmPlantings, campaign).filter((f) => !f.refs.parcelIds?.length || f.refs.parcelIds.includes(landParcelId));
     return {
       landParcelId,
       campaign,
       ...s,
       areas: { parcelM2: parcel?.area ?? null, pacM2: pac?.area ?? null, pacYear: pac?.year ?? null, cviM2: s.areaM2, cadastreM2: cad?.area ?? null },
+      // Sans plantation d'appellation sur la parcelle : rien à dire.
+      appellation: plantings.some((p) => p.appellation) ? appellation : [],
     };
   });
 }

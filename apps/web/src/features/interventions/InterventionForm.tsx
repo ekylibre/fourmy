@@ -62,7 +62,8 @@ import { withStart } from "./periods";
 import { bbchOptionLabel, useBbchStages } from "../reference/phyto-reference";
 import { CrewsEditor, CrewsSummary, PeriodsEditor, crewRowsOf, crewsBody, newCrew, toLocal, type CrewRow } from "./Crews";
 import { ComplianceSummary, TreatmentCheckView, useComplianceCheck, type ComplianceDraft } from "./CompliancePanel";
-import { CertificationCheckSection, useCertificationCheck } from "../certification/controls";
+import { AppellationCheckSection, CertificationCheckSection, useAppellationCheck, useCertificationCheck } from "../certification/controls";
+import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
 import type { Activity, InterventionWeather, MixtureDose } from "@fourmy/contracts";
 import type { FeatureCollection, Geometry } from "geojson";
 import { SprayingConditions, WeatherFields, type WeatherRequestDraft } from "../weather/Weather";
@@ -211,6 +212,8 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
   );
   // Entretien (lot K) : relevés, opérations du plan, nature, problème, atelier.
   const [maint, setMaint] = useState<MaintenanceDraft>(() => draftFrom(planned, initial));
+  // Vigne (lot VI7) : options de la procédure, yeux par pied, plantations travaillées.
+  const [vine, setVine] = useState<VineDraft>(() => vineDraft(planned));
   // Irrigation (lot AC) : dose d'eau et matériel.
   const [irrigation, setIrrigation] = useState<IrrigationDraft>(() =>
     planned?.irrigation ? irrigationDraft(planned.irrigation) : irrigationDraft(initial?.depthMm ? { depthMm: initial.depthMm } : null),
@@ -400,11 +403,13 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
             }))
           : parcels.map((id): InterventionTarget => {
               const extra = targetExtras.get(id);
+              // Plantations choisies (vigne) : la surface travaillée est la leur (recalculée par l'API).
+              const chosen = procedure?.category === "vine" ? vine.plantings[id] : undefined;
               return {
                 kind: "land_parcel",
                 id,
-                ...(extra?.workedAreaM2 ? { workedAreaM2: extra.workedAreaM2 } : {}),
-                ...(extra?.workingZone ? { workingZone: extra.workingZone } : {}),
+                ...(chosen?.ids.length ? { plantingIds: chosen.ids, workedAreaM2: chosen.areaM2 } : extra?.workedAreaM2 ? { workedAreaM2: extra.workedAreaM2 } : {}),
+                ...(extra?.workingZone && !chosen?.ids.length ? { workingZone: extra.workingZone } : {}),
               };
             }),
       inputs: quantity(inputs).map((r) => ({
@@ -432,6 +437,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
       staffing: inCrews ? "crews" : "free",
       crews: inCrews ? crewsBody(crews) : [],
       purposes,
+      ...vineBody(procedure, purposes, vine),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       ...(justification.trim() ? { justification: justification.trim() } : {}),
       ...(shape === "treatment" ? { bbch } : {}),
@@ -511,6 +517,8 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
     }
   }
   const certificationCheck = useCertificationCheck(farmId, certDraft);
+  // Règles Cognac (lot VI7) : avertissements, jamais bloquants.
+  const appellationCheck = useAppellationCheck(farmId, certDraft);
   const compliance = complianceCheck.result;
   const chooseUsage = (articleId: string, usageId: string | null) =>
     setUsageChoices((m) => {
@@ -812,6 +820,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
       <ComplianceSummary check={complianceCheck} />
       <FertilizationSummary check={fertilizationCheck} />
       <CertificationCheckSection check={certificationCheck} />
+      <AppellationCheckSection check={appellationCheck} />
     </Stack>
   );
 
@@ -1028,6 +1037,19 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
                   )}
                 </Stack>
               ))}
+
+            {procedure && shape !== "maintenance" && (
+              <VineFields
+                farmId={farmId}
+                day={(periods[0]?.startedAt ?? start).slice(0, 10)}
+                procedure={procedure}
+                purposes={purposes}
+                parcels={parcels}
+                parcelName={(id) => snapshot.landParcels.find((p) => p.id === id)?.name ?? "parcelle"}
+                value={vine}
+                onChange={setVine}
+              />
+            )}
 
             {code && isIrrigation(code) && (
               <>

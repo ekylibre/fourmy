@@ -206,6 +206,7 @@ export const handlers = [
       meanDensityPerHa: null,
       theoreticalPlants: null,
       areas: { parcelM2: null, pacM2: null, pacYear: null, cviM2: 0, cadastreM2: null },
+      appellation: [],
     }),
   ),
   http.get(`*${base}/farm/settings/vine`, () => HttpResponse.json({ rateKgPerHl: null, productionDelayYears: 2, plantedBy: "07-31", maxYield: {} })),

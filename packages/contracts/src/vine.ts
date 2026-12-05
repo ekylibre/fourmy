@@ -118,7 +118,14 @@ export const vineParcelAreas = z.object({
 export type VineParcelAreas = z.infer<typeof vineParcelAreas>;
 
 /** Résumé et trois surfaces d'une parcelle (fiche parcelle, onglet Plantations). */
-export const vineParcelSheet = vineParcelSummary.extend({ areas: vineParcelAreas });
+export const vineParcelSheet = vineParcelSummary.extend({
+  areas: vineParcelAreas,
+  /**
+   * Règles d'appellation des plantations (lot VI7) : cépages (CG-1, encépagement
+   * de la ferme), densité et écartement (CG-2). Avertissements seulement.
+   */
+  appellation: z.array(z.custom<import("./certification.js").ControlFinding>()).default([]),
+});
 export type VineParcelSheet = z.infer<typeof vineParcelSheet>;
 
 /** Couches de la carte (R-PLT-2) : par parcelle viticole, cépage dominant, âge moyen, produit dominant. */

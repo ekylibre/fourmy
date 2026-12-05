@@ -2,6 +2,7 @@ import { Alert, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/co
 import { useAt } from "../../app/at";
 import { useFarm } from "../../app/farm";
 import { ErrorAlert, Loading } from "../../components/states";
+import { FindingList } from "../certification/controls";
 import { PlantingsTable, ha } from "./PlantingsTable";
 import { useVineParcelSheet, useVinePlantings } from "./queries";
 
@@ -102,6 +103,14 @@ export function PlantingsTab({ parcelId }: { parcelId: string }) {
           </Table.Tbody>
         </Table>
       </Paper>
+      {s.appellation.some((f) => f.level !== "ok") && (
+        <Paper withBorder p="sm" aria-label="Appellation des plantations">
+          <Title order={5} mb="xs">
+            Cahier des charges de l'appellation
+          </Title>
+          <FindingList findings={s.appellation} />
+        </Paper>
+      )}
       <PlantingsTable farmId={farm.id} plantings={plantings.data!} day={day} editable={farm.role === "owner"} />
     </Stack>
   );

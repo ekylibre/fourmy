@@ -471,3 +471,19 @@ flowchart LR
 - **Écarts au plan** :
   - le début de saison n'est pas un réglage vigne : il reste celui des activités viticoles (1ᵉʳ novembre), affiché dans l'onglet ;
   - la carte lit les couches par `GET /vine/parcels` (une requête pour toute la ferme) plutôt que le résumé parcelle par parcelle.
+
+### VI7 — Interventions au vignoble (05/12/2026)
+
+- **Catalogue** (`contracts/src/procedures.ts`) : 19 procédures vigne ajoutées (§5.1), avec leurs icônes Agric déjà dessinées ; « Surgreffage » (`vine_grafting`) a son libellé propre à Fourmy, `procedure-labels.ts` restant généré depuis Ekylibre. Options métier par procédure (`options`, `optionsLabel`, `optionsWhenPurpose`) ; `vine_watering` et `vine_watering_with_fertilizing` dans `IRRIGATION_PROCEDURES`, reprises par les plans de fumure.
+- **Migration 0093** : `interventions.options text[]` (nullable, `'{}'` par défaut : les chargeurs de fixtures et de la démo insèrent des lignes complètes), `interventions.vine jsonb` (yeux par pied), `interventions.appellation_check jsonb`.
+- **API** (`repos/vine-interventions.ts`) : options contrôlées par le catalogue (400 si inconnues, ignorées sans le motif requis) ; yeux par pied réservés à la taille ; `targets[].plantingIds` vérifiées (en place sur la parcelle à la date) et surface travaillée recalculée ; constats d'appellation enregistrés avec l'intervention et renvoyés par `POST /control/check` (`appellation`) pour le formulaire.
+- **Règles** : `certification-refs/appellations/cognac-2022.ts` (conduite du vignoble, sources citées, mesure transitoire 2009-2040) et `domain/src/appellation/evaluate.ts` : CG-1, CG-2 (`evaluatePlantings`), CG-4, CG-5, CG-7 (`evaluateVineIntervention`), CG-3 (`evaluatePruning`) et CG-6 (`evaluateMissingPlants`) en calcul seul.
+- **Web** : champs vigne du formulaire (`VineFields.tsx`) : options en puces, yeux par pied, plantations travaillées par parcelle ; bloc « Appellation (Cognac) » dans le formulaire et la fiche ; options, yeux et plantations sur la fiche ; constats CG-1 et CG-2 dans l'onglet Plantations.
+- **Traitements sur vigne** : vérifié en local que les activités « Vigne Cognac » du CVI donnent la culture E-Phy « Vigne » (27001) et ses 50 stades BBCH `SP_27001_*` ; usages, IFT et ZNT suivent la culture `vitis`, et la surface des plantations ciblées sert au calcul de dose.
+- **Point de contrôle sur les données pilotes** (en local, ferme jetable supprimée ensuite) : 243 plantations en place au 01/06/2026, 4 cépages, aucun constat CG-1 ni CG-2 ; une taille à 12 yeux par pied ne déclenche pas CG-4.
+- **Tests** : `packages/contracts/test/procedures.test.ts` (3) ; `packages/domain/test/appellation.test.ts` (10) ; `apps/api/test/vine-interventions.integration.test.ts` (7) ; `apps/web/test/vine-interventions.test.tsx` (2) ; onglet Plantations complété.
+- **Écarts au plan** :
+  - constats rangés dans une colonne `appellation_check` (forme de `certification_check`) et non dans `compliance.appellation` : `compliance` est réécrit par le contrôle phyto ;
+  - CG-1 et CG-2 sont affichés dans l'onglet Plantations (résumé de la parcelle), pas encore à l'import du CVI ;
+  - `vine_watering_with_fertilizing` est une fertilisation (intrant engrais) avec le bloc irrigation, `vine_watering_installation` un travail sans dose d'eau ;
+  - les options ne passent pas encore par la synchronisation mobile (VI13).

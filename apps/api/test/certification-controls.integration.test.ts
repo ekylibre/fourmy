@@ -79,6 +79,6 @@ describe.skipIf(!url)("contrôles HVE et AB (intégration)", () => {
 
   it("saisie : pas de constat hors certification", async () => {
     const body = { procedure: "sowing", plannedAt: "2024-04-01T08:00:00Z", targets: [{ kind: "land_parcel", id: parcelId }], inputs: [] };
-    expect(await json("POST", "/control/check", body)).toEqual({ check: null });
+    expect(await json("POST", "/control/check", body)).toEqual({ check: null, appellation: null });
   });
 });

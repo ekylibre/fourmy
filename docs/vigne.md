@@ -84,6 +84,51 @@ La carte 2D propose, pour une ferme qui a des plantations, des couches
 restent grises. Le cépage affiché d'une parcelle vient des plantations,
 sinon des données reprises d'Ekylibre.
 
+## Interventions au vignoble
+
+Le catalogue des procédures couvre le travail de la vigne : taille et
+pré-taillage, épamprage, relevage, palissage, rognage, effeuillage,
+éclaircissage, entretien du sol et de l'inter-rang, désherbage chimique,
+protection contre le gel, surgreffage, plantation, complantation,
+arrachage, irrigation et fertirrigation, vendanges manuelle et mécanique.
+
+- **Options métier** : certaines procédures proposent un choix (plusieurs
+  valeurs possibles), gardé avec l'intervention : mode de taille (Guyot
+  simple ou double, cordon de Royat, gobelet, formation, finition), faces
+  effeuillées, écimage ou rognage, moyen de lutte contre le gel, **zone
+  désherbée** (rang, inter-rangs, tournières, en plein). Pour une
+  pulvérisation, la zone n'est proposée qu'avec le motif « Herbicide ».
+- **Taille** : nombre d'yeux francs laissés par pied (facultatif).
+- **Plantations travaillées** : sur une parcelle de vigne, on peut ne
+  retenir que certaines plantations ; la surface travaillée devient la
+  somme de leurs surfaces (doses, IFT, temps de travaux). Sans choix,
+  l'intervention porte sur toute la parcelle.
+- **Traitements** : une parcelle de vigne a la culture « Vigne » ; les
+  usages E-Phy, l'IFT, la ZNT et les stades BBCH de la vigne s'appliquent
+  comme pour les autres cultures.
+
+## Cahier des charges Cognac
+
+Les règles du cahier des charges de l'AOC Cognac (arrêté du 10 octobre
+2022) sont écrites comme des données citées
+(`packages/certification-refs/src/appellations/cognac-2022.ts`). Elles
+**avertissent sans jamais bloquer** et ne concernent que les plantations
+dont le produit est destiné au Cognac.
+
+| Règle | Contrôle | Où |
+| --- | --- | --- |
+| CG-1 | cépages admis ; folignan au plus 10 % de l'encépagement de la ferme | onglet Plantations |
+| CG-2 | au moins 2 200 pieds/ha, au plus 3,50 m entre rangs (vignes plantées avant le 21/09/2009 admises jusqu'à la récolte 2040) | onglet Plantations |
+| CG-3 | taille chaque année | calcul prêt, affiché par le tableau de conformité (VI12) |
+| CG-4 | au plus 80 000 yeux francs par hectare (yeux par pied × densité) | saisie d'une taille |
+| CG-5 | une jeune vigne pas encore en production ne vendange pas pour l'appellation | saisie d'une vendange |
+| CG-6 | pieds morts ou manquants : 20, 25 ou 35 % selon la densité | calcul prêt, comptage des pieds en VI9 |
+| CG-7 | désherbage chimique seulement sur le rang | désherbage chimique, pulvérisation herbicide |
+
+Dans le formulaire, les constats apparaissent dans le bloc « Appellation
+(Cognac) » pendant la saisie ; ils sont gardés avec l'intervention et
+affichés sur sa fiche.
+
 ## Réglages vigne (Ma ferme → Vigne)
 
 - taux de conversion kg de raisin par hl ;
@@ -105,5 +150,10 @@ viticoles ; il ne se change pas ici.
 | GET | `/vine/parcels?at=` | couches de la carte : par parcelle, cépage et produit dominants, âge moyen |
 | GET | `/vine/parcels/:id/summary?at=` | résumé et surfaces d'une parcelle |
 | GET, PUT | `/farm/settings/vine` | réglages vigne (PUT : responsable) |
+| POST | `/control/check` | brouillon d'intervention : constats de certification (`check`) et d'appellation (`appellation`) |
 
 Ces routes sont fermées aux accès externes.
+
+Les interventions acceptent `options` (valeurs du catalogue), `vine.budsPerPlant`
+(taille) et, par cible de parcelle, `plantingIds` ; elles renvoient
+`appellationCheck`.

@@ -34,7 +34,7 @@ import { LIGHTS, TrafficLight } from "../../components/TrafficLight";
 import { actionLabel, changeLines, interventionDay, STATUS, targetName, type Names } from "./presenters";
 import { ComplianceSection, IftSection } from "./RegulatorySections";
 import { NitrateCheckSection } from "../fertilization/FertilizationChecks";
-import { CertificationCheckSection } from "../certification/controls";
+import { AppellationCheckSection, CertificationCheckSection } from "../certification/controls";
 import { SprayingConditions, WeatherLine } from "../weather/Weather";
 import { irrigationVolumeM3 } from "./IrrigationFields";
 import { IRRIGATION_METHOD_LABELS, IRRIGATION_ORIGIN_LABELS, IRRIGATION_TRIGGER_LABELS, SOWING_TECHNIQUE_LABELS } from "@fourmy/contracts";
@@ -397,6 +397,23 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
               <strong>Stade :</strong> {i.bbch.label}
             </Text>
           )}
+          {/* Vigne (lot VI7) : options de la procédure, yeux par pied, plantations ciblées. */}
+          {!!i.options?.length && (
+            <Text size="sm">
+              <strong>{getProcedure(i.procedure).optionsLabel ?? "Options"} :</strong>{" "}
+              {i.options.map((o) => getProcedure(i.procedure).options.find((x) => x.value === o)?.label ?? o).join(", ")}
+            </Text>
+          )}
+          {i.vine?.budsPerPlant && (
+            <Text size="sm">
+              <strong>Yeux francs par pied :</strong> {i.vine.budsPerPlant}
+            </Text>
+          )}
+          {i.targets.some((t) => t.plantingIds?.length) && (
+            <Text size="sm">
+              <strong>Plantations travaillées :</strong> {i.targets.reduce((n, t) => n + (t.plantingIds?.length ?? 0), 0)} (surface : leur somme)
+            </Text>
+          )}
           {i.notes && (
             <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
               <strong>Notes :</strong> {i.notes}
@@ -585,6 +602,7 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
             <ComplianceSection farmId={farm.id} intervention={i} />
             <NitrateCheckSection check={i.nitrateCheck} />
             <CertificationCheckSection check={i.certificationCheck} stored />
+            <AppellationCheckSection check={i.appellationCheck} stored />
             <IftSection farmId={farm.id} intervention={i} names={names} />
             <HistoryPanel intervention={i} names={names} />
           </Stack>

@@ -87,6 +87,15 @@ const summary: VineParcelSheet = {
   meanDensityPerHa: 3333.3,
   theoreticalPlants: 2333,
   areas: { parcelM2: 12000, pacM2: 7100, pacYear: 2026, cviM2: 7000, cadastreM2: 12000 },
+  appellation: [
+    {
+      ruleId: "cognac.CG-2",
+      level: "warning",
+      message: "Cognac : COLOMBARD B (0,2 ha) : écartement de 3,6 m entre rangs (au plus 3,5 m).",
+      refs: { parcelIds: [PARCEL] },
+      source: "Cahier des charges",
+    },
+  ],
 };
 
 const vineActivity = { id: "00000000-0000-7000-8000-0000000000d1", name: "Vigne", family: "vine_farming", reference: "vine", color: "#7B2D8E" };
@@ -141,6 +150,8 @@ describe("vigne : plantations, réglages et carte", () => {
     expect(within(areas).getByText("Vigne déclarée à la PAC 2026")).toBeInTheDocument();
     expect(within(areas).getByText("1 % d'écart")).toBeInTheDocument(); // PAC
     expect(within(areas).getAllByText("42 % d'écart")).toHaveLength(2); // cadastre entier et dessin
+    // Règles Cognac des plantations (lot VI7) : avertissement affiché.
+    expect(within(screen.getByLabelText("Appellation des plantations")).getByText(/écartement de 3,6 m/)).toBeInTheDocument();
 
     const table = screen.getByRole("table", { name: "Plantations" });
     expect(within(table).getByText("jeune → 2027")).toBeInTheDocument();

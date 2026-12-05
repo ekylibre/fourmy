@@ -56,6 +56,11 @@ export const interventionTarget = z.object({
   workedAreaM2: z.number().positive().optional(),
   /** Zone de travail (ex. tirée de la trace GPS). */
   workingZone: geoJsonGeometry.optional(),
+  /**
+   * Vigne (lot VI7, R-INT-3) : plantations de la parcelle travaillées ; la
+   * surface travaillée devient la somme de leurs surfaces.
+   */
+  plantingIds: z.array(uuid).min(1).max(500).optional(),
 });
 export type InterventionTarget = z.infer<typeof interventionTarget>;
 
@@ -222,6 +227,10 @@ export const sowingBlock = z.object({ technique: sowingTechnique });
 export const periodPrecision = z.enum(["time", "day"]);
 export type PeriodPrecision = z.infer<typeof periodPrecision>;
 
+/** Vigne (lot VI7) : charge en bourgeons saisie à la taille. */
+export const vineBlock = z.object({ budsPerPlant: z.number().int().min(1).max(100).nullable().optional() });
+export type VineBlock = z.infer<typeof vineBlock>;
+
 /** Corps commun de saisie (planification ou réalisation). */
 const interventionBody = z.object({
   procedure: z.string().min(1),
@@ -236,6 +245,10 @@ const interventionBody = z.object({
   tools: z.array(interventionTool).default([]),
   doers: z.array(interventionDoer).default([]),
   purposes: z.array(treatmentPurpose).default([]),
+  /** Options métier de la procédure (catalogue : mode de taille, zone désherbée…). */
+  options: z.array(z.string().max(40)).max(20).optional(),
+  /** Vigne : yeux francs laissés par pied à la taille (CG-4). */
+  vine: vineBlock.optional(),
   notes: z.string().trim().max(2000).optional(),
   /** Justification d'un traitement ou d'un apport (Agriculture biologique, annexe II partie I 1.10.2). */
   justification: z.string().trim().max(2000).optional(),
@@ -338,6 +351,10 @@ export const intervention = z
     /** Somme des périodes de chaque attelage, ou des périodes en mode libre (secondes). */
     workDurationS: z.number().nullable().optional(),
     purposes: z.array(treatmentPurpose),
+    /** Options métier de la procédure (lot VI7) ; absent : aucune. */
+    options: z.array(z.string()).optional(),
+    /** Vigne : yeux francs par pied à la taille. */
+    vine: vineBlock.nullable().optional(),
     notes: z.string().nullable(),
     /** Stade BBCH du traitement (registre réglementaire) et son libellé. */
     bbch: z.object({ code: z.string(), label: z.string() }).nullable().optional(),
@@ -354,6 +371,8 @@ export const intervention = z
     nitrateCheck: z.custom<import("../fertilization.js").NitrateCheckRecord>().nullable().optional(),
     /** Contrôles HVE et AB à l'enregistrement (parcelles certifiées), motif d'un passage outre. */
     certificationCheck: z.custom<import("../certification.js").CertificationCheck>().nullable().optional(),
+    /** Constats des règles d'appellation (Cognac, lot VI7) : avertissements, jamais bloquants. */
+    appellationCheck: z.custom<import("../certification.js").CertificationCheck>().nullable().optional(),
     justification: z.string().nullable().optional(),
     /** IFT (traitements réalisés). */
     ift: iftResult.nullable().optional(),

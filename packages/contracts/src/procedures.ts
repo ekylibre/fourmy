@@ -18,6 +18,10 @@ export type ProcedureCategory = z.infer<typeof procedureCategory>;
 export const articleKind = z.enum(["phyto", "fertilizer", "seed", "harvest", "wine", "part", "fluid", "other"]);
 export type ArticleKind = z.infer<typeof articleKind>;
 
+/** Option métier d'une procédure (R-INT-2) : mode de taille, zone désherbée… */
+export const procedureOption = z.object({ value: z.string(), label: z.string() });
+export type ProcedureOption = z.infer<typeof procedureOption>;
+
 export const procedureDefinition = z.object({
   code: z.string(),
   label: z.string(),
@@ -31,6 +35,12 @@ export const procedureDefinition = z.object({
   legacy: z.boolean().default(false),
   /** Icône Agric (procedure-icons.ts) ; à défaut, celle de la forme. */
   icon: z.string(),
+  /** Options métier (choix multiple, facultatif), gardées dans `interventions.options`. */
+  options: z.array(procedureOption).default([]),
+  /** Intitulé du choix des options. */
+  optionsLabel: z.string().nullable().default(null),
+  /** Options proposées seulement avec ce motif de traitement (zone d'un herbicide). */
+  optionsWhenPurpose: z.string().nullable().default(null),
 });
 export type ProcedureDefinition = z.infer<typeof procedureDefinition>;
 
@@ -138,6 +148,26 @@ const DEFINITIONS: Def[] = [
   ["vine_complanting", "sowing", "vine", ["seed", "other"]],
   ["manual_vine_harvest", "harvest", "vine", [], ["harvest"]],
   ["mecanical_vine_harvest", "harvest", "vine", [], ["harvest"]], // orthographe d'Ekylibre conservée
+  // --- Vigne : compléments (lot VI7, claudedocs/conception_vigne.md §5.1) ---
+  ["vine_pre_pruning", "work", "vine"],
+  ["vine_leaves_removing", "work", "vine"],
+  ["vine_grapes_removing", "work", "vine"],
+  ["vine_pulling", "work", "vine"],
+  ["vine_layering", "work", "vine"],
+  ["vine_uncompacting", "work", "vine"],
+  ["vine_trellising_maintenance", "work", "vine", WORK_SUPPLIES],
+  ["vine_wire_tension", "work", "vine"],
+  ["vine_trellising_destruction", "work", "vine"],
+  ["vine_sleeves_net_protecting", "work", "vine", WORK_SUPPLIES],
+  ["vine_frost_protecting", "work", "vine", WORK_SUPPLIES],
+  ["earth_work", "work", "vine"],
+  ["vine_chemical_weeding", "treatment", "vine", ["phyto"]],
+  ["vine_capsuls_dispersing", "treatment", "vine", ["phyto"]],
+  ["vine_leaves_fertilizing", "fertilization", "vine", ["fertilizer", "phyto"]],
+  ["vine_grafting", "sowing", "vine", ["other"]],
+  ["vine_watering", "work", "vine"],
+  ["vine_watering_with_fertilizing", "fertilization", "vine", ["fertilizer"]],
+  ["vine_watering_installation", "work", "vine", WORK_SUPPLIES],
   // --- Matériel et bâtiments ---
   ["equipment_maintenance", "maintenance", "equipment", MAINTENANCE_SUPPLIES],
   ["installation_maintenance", "maintenance", "equipment", MAINTENANCE_SUPPLIES],
@@ -145,17 +175,77 @@ const DEFINITIONS: Def[] = [
   ["equipment_cleaning", "work", "equipment", ["other"]],
 ];
 
+/** Zones d'un désherbage chimique (CG-7 : seul le rang est admis en Cognac). */
+const WEEDING_ZONES: ProcedureOption[] = [
+  { value: "under_row", label: "Rang (cavaillon)" },
+  { value: "inter_row", label: "Inter-rangs" },
+  { value: "headland", label: "Tournières" },
+  { value: "total", label: "En plein" },
+];
+
+/** Options métier par procédure (R-INT-2) : intitulé, valeurs, motif requis. */
+const OPTIONS: Record<string, { label: string; values: ProcedureOption[]; whenPurpose?: string }> = {
+  vine_pruning: {
+    label: "Mode de taille",
+    values: [
+      { value: "guyot_simple", label: "Guyot simple" },
+      { value: "guyot_double", label: "Guyot double" },
+      { value: "cordon", label: "Cordon de Royat" },
+      { value: "gobelet", label: "Gobelet" },
+      { value: "formation", label: "Taille de formation" },
+      { value: "finishing", label: "Finition" },
+    ],
+  },
+  vine_leaves_removing: {
+    label: "Faces",
+    values: [
+      { value: "one_side", label: "Une face" },
+      { value: "both_sides", label: "Deux faces" },
+    ],
+  },
+  vine_trimming: {
+    label: "Travail",
+    values: [
+      { value: "topping", label: "Écimage" },
+      { value: "sides", label: "Rognage des faces" },
+    ],
+  },
+  vine_frost_protecting: {
+    label: "Moyen",
+    values: [
+      { value: "candles", label: "Bougies" },
+      { value: "wind_machine", label: "Tour antigel" },
+      { value: "sprinkling", label: "Aspersion" },
+      { value: "heaters", label: "Chaufferettes" },
+    ],
+  },
+  vine_chemical_weeding: { label: "Zone désherbée", values: WEEDING_ZONES },
+  vine_spraying_without_fertilizing: { label: "Zone désherbée", values: WEEDING_ZONES, whenPurpose: "herbicide" },
+  vine_spraying_with_fertilizing: { label: "Zone désherbée", values: WEEDING_ZONES, whenPurpose: "herbicide" },
+};
+
+/** Taille : nombre d'yeux francs par pied saisissable (CG-4). */
+export const PRUNING_PROCEDURES = ["vine_pruning", "vine_pre_pruning"] as const;
+export const isPruning = (code: string): boolean => (PRUNING_PROCEDURES as readonly string[]).includes(code);
+
+/** Procédures propres à Fourmy, absentes d'Ekylibre (procedure-labels.ts est généré). */
+const FOURMY_LABELS: Record<string, string> = { vine_grafting: "Surgreffage" };
+const labelOf = (code: string) => FOURMY_LABELS[code] ?? PROCEDURE_LABELS[code] ?? humanize(code);
+
 const humanize = (code: string) => code.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
 export const PROCEDURES: ProcedureDefinition[] = DEFINITIONS.map(([code, shape, category, inputKinds = [], outputKinds = []]) => ({
   code,
-  label: PROCEDURE_LABELS[code] ?? humanize(code),
+  label: labelOf(code),
   shape,
   category,
   inputKinds,
   outputKinds,
   legacy: false,
   icon: procedureIcon(code, shape),
+  options: OPTIONS[code]?.values ?? [],
+  optionsLabel: OPTIONS[code]?.label ?? null,
+  optionsWhenPurpose: OPTIONS[code]?.whenPurpose ?? null,
 }));
 
 const BY_CODE = new Map(PROCEDURES.map((p) => [p.code, p]));
@@ -169,13 +259,16 @@ export function getProcedure(code: string): ProcedureDefinition {
   return (
     BY_CODE.get(code) ?? {
       code,
-      label: PROCEDURE_LABELS[code] ?? humanize(code),
+      label: labelOf(code),
       shape: "work",
       category: "general",
       inputKinds: ["phyto", "fertilizer", "seed", "other"],
       outputKinds: [],
       legacy: true,
       icon: procedureIcon(code, "work"),
+      options: [],
+      optionsLabel: null,
+      optionsWhenPurpose: null,
     }
   );
 }
@@ -187,7 +280,7 @@ export { PROCEDURE_LABELS };
  * (bloc `irrigation` de l'intervention) alimente le bilan hydrique des
  * parcelles ciblées.
  */
-export const IRRIGATION_PROCEDURES = ["watering", "plant_watering", "vine_watering"] as const;
+export const IRRIGATION_PROCEDURES = ["watering", "plant_watering", "vine_watering", "vine_watering_with_fertilizing"] as const;
 export const isIrrigation = (code: string): boolean => (IRRIGATION_PROCEDURES as readonly string[]).includes(code);
 
 /** Réponse de GET /procedures : catalogue + usage et suggestions de la ferme (3 dernières années). */
