@@ -16,7 +16,7 @@ import { importDeps } from "../src/provisioning/import.js";
 import { provisioningDeps } from "../src/provisioning/token.js";
 import { upsertLocalUser } from "../src/users.js";
 import { db } from "../src/db.js";
-import { signIn, TEST_PASSWORD } from "./helpers.js";
+import { holdDemoFarmLock, signIn, TEST_PASSWORD } from "./helpers.js";
 
 /**
  * Jeu d'exemple dans une ferme cliente (C-12, C-13, R6 ; docs/provisioning.md) sur la
@@ -119,7 +119,11 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
   }
   const mode = async (farmId: string) => (await sql`SELECT data_mode FROM farms WHERE id = ${farmId}`)[0]?.data_mode;
 
+  let releaseDemoFarm: (() => Promise<void>) | null = null;
+
   beforeAll(async () => {
+    // La ferme de démo ne doit pas être rechargée par un autre fichier pendant ces vérifications.
+    releaseDemoFarm = await holdDemoFarmLock(url!);
     process.env.FOURMY_OIDC_ISSUER = ISSUER;
     process.env.FOURMY_EXPORTS_DIR = mkdtempSync(join(tmpdir(), "fourmy-exports-test-"));
     const pair = await generateKeyPair("RS256");
@@ -129,9 +133,10 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
     dir = makeBundleDir();
     bundle = await readBundle(dir, "test");
     jobDeps.bundle = async () => bundle;
-  });
+  }, 600_000);   // attend la fin de demo-load.integration.test.ts s'il tient la ferme de démo
 
   afterAll(async () => {
+    await releaseDemoFarm?.();
     provisioningDeps.keys = null;
     const exportsDir = process.env.FOURMY_EXPORTS_DIR;
     process.env = saved;
