@@ -116,13 +116,18 @@ export function effectiveMovements(movements: StockMovement[]): StockMovement[] 
   for (const m of movements) {
     const key = [m.lotId, m.placeId ?? "", m.containerId ?? "", m.unit, new Date(m.occurredAt).toISOString()].join("|");
     const seen = net.get(key);
-    if (seen) seen.quantity += m.quantity;
-    else net.set(key, { ...m, cause: "intervention" });
+    if (seen) {
+      seen.quantity += m.quantity;
+      // Alcool pur et masse : sommés comme le volume ; inconnus d'un côté, inconnus au total.
+      seen.pureAlcoholL = seen.pureAlcoholL == null || m.pureAlcoholL == null ? null : seen.pureAlcoholL + m.pureAlcoholL;
+      seen.massKg = seen.massKg == null || m.massKg == null ? null : seen.massKg + m.massKg;
+    } else net.set(key, { ...m, cause: "intervention" });
   }
   // Arrondi au millionième : les sommes de flottants laissent des résidus.
+  const r6 = (x: number | null | undefined) => (x == null ? x : Math.round(x * 1e6) / 1e6);
   return [...net.values()]
-    .map((m) => ({ ...m, quantity: Math.round(m.quantity * 1e6) / 1e6 }))
-    .filter((m) => m.quantity !== 0);
+    .map((m) => ({ ...m, quantity: r6(m.quantity)!, pureAlcoholL: r6(m.pureAlcoholL), massKg: r6(m.massKg) }))
+    .filter((m) => m.quantity !== 0 || (m.pureAlcoholL ?? 0) !== 0);
 }
 
 /** Une intervention annulée ne se modifie plus. */

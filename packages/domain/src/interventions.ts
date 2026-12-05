@@ -115,6 +115,9 @@ export function planCorrection(
     unit: m.unit,
     occurredAt: m.occurredAt,
     cause: "adjustment",
+    // Alcool pur et masse contre-passés avec le volume (chai, lot VI10).
+    ...(m.pureAlcoholL !== null && m.pureAlcoholL !== undefined ? { pureAlcoholL: -m.pureAlcoholL } : {}),
+    ...(m.massKg !== null && m.massKg !== undefined ? { massKg: -m.massKg } : {}),
     interventionId,
     createdAt: ctx.now,
   }));

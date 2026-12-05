@@ -183,6 +183,36 @@ export const interventionsResponse = z.object({
         })
         .nullable()
         .optional(),
+      /** Opération de chai (lot VI10). */
+      cellar: z
+        .object({
+          at: z.string().nullable(),
+          sources: z.array(
+            z.object({
+              containerId: z.string(),
+              volumeL: z.number().nullable().optional(),
+            }),
+          ),
+          destinations: z.array(
+            z.object({
+              containerId: z.string(),
+              volumeL: z.number(),
+              lotId: z.string().nullable().optional(),
+            }),
+          ),
+          lossL: z.number().nullable(),
+          measured: z.array(
+            z.object({
+              containerId: z.string(),
+              volumeL: z.number(),
+              abv: z.number().optional(),
+            }),
+          ),
+          containers: z.array(z.string()),
+          fermentedLotIds: z.array(z.string()).optional(),
+        })
+        .nullable()
+        .optional(),
       /** Constats des règles d'appellation (Cognac), avertissements seulement. */
       appellationCheck: z
         .object({
@@ -656,6 +686,36 @@ export const interventionsOneResponse = z.object({
         }),
       ),
       analysis: z.record(z.string(), z.union([z.number(), z.string()])),
+    })
+    .nullable()
+    .optional(),
+  /** Opération de chai (lot VI10). */
+  cellar: z
+    .object({
+      at: z.string().nullable(),
+      sources: z.array(
+        z.object({
+          containerId: z.string(),
+          volumeL: z.number().nullable().optional(),
+        }),
+      ),
+      destinations: z.array(
+        z.object({
+          containerId: z.string(),
+          volumeL: z.number(),
+          lotId: z.string().nullable().optional(),
+        }),
+      ),
+      lossL: z.number().nullable(),
+      measured: z.array(
+        z.object({
+          containerId: z.string(),
+          volumeL: z.number(),
+          abv: z.number().optional(),
+        }),
+      ),
+      containers: z.array(z.string()),
+      fermentedLotIds: z.array(z.string()).optional(),
     })
     .nullable()
     .optional(),
@@ -1147,8 +1207,9 @@ export const proceduresResponse = z.object({
         "work",
         "treatment",
         "harvest",
+        "cellar",
       ]),
-      category: z.enum(["equipment", "vine", "crops", "general"]),
+      category: z.enum(["equipment", "vine", "crops", "cellar", "general"]),
       inputKinds: z.array(
         z.enum([
           "other",

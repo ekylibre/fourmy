@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { harvestReceptionWrite } from "../cellar.js";
+import { cellarOperationWrite, harvestReceptionWrite } from "../cellar.js";
 import { uuid, farmId, isoDateTime, geoJsonGeometry, auditFields } from "../primitives.js";
 import { treatmentPurpose } from "../procedures.js";
 import { complianceResult, complianceWrite, iftResult, interventionWeather } from "../phyto.js";
@@ -257,6 +257,8 @@ const interventionBody = z.object({
   vine: vineBlock.optional(),
   /** Vendange (lot VI9) : ticket de réception, cuves de destination, analyse. */
   reception: z.lazy(() => harvestReceptionWrite).optional(),
+    /** Opération de chai (forme `cellar`, lot VI10). */
+    cellar: z.lazy(() => cellarOperationWrite).optional(),
   notes: z.string().trim().max(2000).optional(),
   /** Justification d'un traitement ou d'un apport (Agriculture biologique, annexe II partie I 1.10.2). */
   justification: z.string().trim().max(2000).optional(),
@@ -364,6 +366,8 @@ export const intervention = z
     /** Vigne : yeux francs par pied à la taille. */
     vine: vineBlock.nullable().optional(),
     reception: z.custom<import("../cellar.js").HarvestReception>().nullable().optional(),
+    /** Opération de chai (lot VI10). */
+    cellar: z.custom<import("../cellar.js").CellarOperation>().nullable().optional(),
     notes: z.string().nullable(),
     /** Stade BBCH du traitement (registre réglementaire) et son libellé. */
     bbch: z.object({ code: z.string(), label: z.string() }).nullable().optional(),

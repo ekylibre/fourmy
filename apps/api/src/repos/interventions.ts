@@ -61,6 +61,7 @@ import { buildTrackDraft, linkTrackSessions } from "./track-sessions.js";
 import { attachSowingToCovers } from "./cover-crops.js";
 import { recordAppellationCheck, resolvePlantingTargets, writeVine, type VineBody } from "./vine-interventions.js";
 import { applyReceptionStock, prepareReceptionTargets, writeReception, type ReceptionBody } from "./vine-reception.js";
+import { applyCellarStock, prepareCellarTargets, writeCellar, type CellarBody } from "./cellar-operations.js";
 
 /**
  * Interventions (docs/interventions.md). L'API parle la forme structurée
@@ -187,6 +188,7 @@ function toIntervention(r: Record<string, unknown>): Intervention {
     certificationCheck: (r.certification_check as Intervention["certificationCheck"]) ?? null,
     appellationCheck: (r.appellation_check as Intervention["appellationCheck"]) ?? null,
     reception: (r.reception as Intervention["reception"]) ?? null,
+    cellar: (r.cellar as Intervention["cellar"]) ?? null,
     options: (r.options as string[] | null) ?? [],
     vine: (r.vine as Intervention["vine"]) ?? null,
     justification: (r.justification as string | null) ?? null,
@@ -246,7 +248,7 @@ async function readInterventions(tx: Tx, where: SQL, limit = 1000): Promise<Inte
     sql`
       SELECT i.id, i.farm_id, i.procedure, i.status, i.started_at, i.stopped_at, i.origin, i.client_id, i.staffing,
              fourmy_intervention_scope_share(i.id) AS scope_share,
-             i.purposes, i.notes, i.bbch, (SELECT st.label FROM ref_bbch_stages st WHERE st.code = i.bbch) AS bbch_label, i.compliance, i.nitrate_check, i.certification_check, i.appellation_check, i.options, i.vine, i.reception, i.justification, i.ift, i.weather, i.maintenance, i.irrigation,
+             i.purposes, i.notes, i.bbch, (SELECT st.label FROM ref_bbch_stages st WHERE st.code = i.bbch) AS bbch_label, i.compliance, i.nitrate_check, i.certification_check, i.appellation_check, i.options, i.vine, i.reception, i.cellar, i.justification, i.ift, i.weather, i.maintenance, i.irrigation,
              i.sowing, i.period_precision, i.affects_stock, i.created_at, i.updated_at,
              (SELECT coalesce(json_agg(json_build_object('equipment_id', m.equipment_id, 'value', m.value, 'correction', m.correction,
                                                          'correction_reason', m.correction_reason)), '[]')
@@ -408,6 +410,8 @@ const TABLE_OF: Record<TargetKind, "land_parcels" | "equipments" | "places" | "c
 };
 
 async function validate(tx: Tx, procedureCode: string, raw: Body, mode: "plan" | "complete", origin?: DomainCtx["origin"]) {
+  // Chai (lot VI10) : les contenants de l'opération deviennent les cibles.
+  prepareCellarTargets(procedureCode, raw as unknown as CellarBody);
   const crewErrors = crewRules(raw, await crewNames(tx, raw));
   if (crewErrors.length) throw new DomainError(crewErrors.join(" "));
   if (raw.bbch) {
@@ -891,6 +895,7 @@ export async function planInTx(
   await writeSowing(tx, id, body);
   await writeVine(tx, id, input.procedure, body);
   const receptionWarnings = await writeReception(tx, id, input.procedure, input as unknown as ReceptionBody);
+  await writeCellar(tx, id, input.procedure, input as unknown as CellarBody);
   await recordCompliance(tx, ctx, id, body, "plan");
   await audit(tx, farmId, ctx, id, "planned", { procedure: input.procedure });
   await outbox(tx, farmId, buildEvent(ctx, farmId, "intervention.planned", { interventionId: id }));
@@ -1047,6 +1052,7 @@ async function applyCompletion(
   await writeSowing(tx, interventionId, input);
   await writeVine(tx, interventionId, procedure, input);
   const receptionWarnings = await writeReception(tx, interventionId, procedure, raw as unknown as ReceptionBody);
+  await writeCellar(tx, interventionId, procedure, raw as unknown as CellarBody);
   await recordCompliance(tx, ctx, interventionId, { ...input, procedure }, "done");
   // Contenu (re)écrit : l'IFT sera recalculé (worker, ou à la demande depuis la fiche).
   await tx.execute(sql`UPDATE interventions SET ift = NULL WHERE id = ${interventionId}`);
@@ -1119,6 +1125,8 @@ async function applyCompletion(
   await insertMovements(tx, farmId, interventionId, plan.movements);
   // Vendange avec ticket : lots de vendange dans les cuves, analyse copiée (lot VI9).
   if (affectsStock) await applyReceptionStock(tx, farmId, ctx, interventionId);
+  // Opération de chai : mouvements, lots de moût et filiation (lot VI10).
+  if (affectsStock) warnings.push(...(await applyCellarStock(tx, farmId, ctx, interventionId, procedure, stoppedAt!)));
   await tx.execute(sql`
     UPDATE interventions SET status = 'done', procedure = ${procedure},
       started_at = ${startedAt}::timestamptz, stopped_at = ${stoppedAt}::timestamptz,
@@ -1141,9 +1149,9 @@ function seedCrossesDimension(entered: string, articleUnit: string, grainsPerDos
 async function insertMovements(tx: Tx, farmId: string, interventionId: string, movements: StockMovement[]) {
   for (const m of movements) {
     await tx.execute(sql`
-      INSERT INTO stock_movements (id, farm_id, lot_id, place_id, container_id, quantity, unit, occurred_at, cause, intervention_id)
+      INSERT INTO stock_movements (id, farm_id, lot_id, place_id, container_id, quantity, unit, occurred_at, cause, intervention_id, pure_alcohol_l, mass_kg)
       VALUES (${m.id}, ${farmId}, ${m.lotId}, ${m.placeId}, ${m.containerId}, ${m.quantity}, ${m.unit},
-              ${m.occurredAt}::timestamptz, ${m.cause}, ${interventionId})`);
+              ${m.occurredAt}::timestamptz, ${m.cause}, ${interventionId}, ${m.pureAlcoholL ?? null}, ${m.massKg ?? null})`);
   }
 }
 
@@ -1163,7 +1171,8 @@ async function reverseMovements(tx: Tx, farmId: string, ctx: DomainCtx, interven
       tx,
       sql`SELECT id, farm_id AS "farmId", lot_id AS "lotId", place_id AS "placeId", container_id AS "containerId",
                  quantity::float8 AS quantity, unit, occurred_at AS "occurredAt", cause,
-                 intervention_id AS "interventionId", created_at AS "createdAt"
+                 intervention_id AS "interventionId", created_at AS "createdAt",
+                 pure_alcohol_l::float8 AS "pureAlcoholL", mass_kg::float8 AS "massKg"
           FROM stock_movements WHERE intervention_id = ${interventionId}`,
     )
   ).map((m) => ({ ...m, occurredAt: iso(m.occurredAt)!, createdAt: iso(m.createdAt)! }));
@@ -1232,6 +1241,7 @@ export async function updateIntervention(
       await writeSowing(tx, interventionId, input);
       await writeVine(tx, interventionId, input.procedure, input);
       warnings.push(...(await writeReception(tx, interventionId, input.procedure, raw as unknown as ReceptionBody)));
+      await writeCellar(tx, interventionId, input.procedure, raw as unknown as CellarBody);
       await recordCompliance(tx, ctx, interventionId, input, "plan");
       await tx.execute(sql`
         UPDATE interventions SET procedure = ${input.procedure},

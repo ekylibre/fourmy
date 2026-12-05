@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IRRIGATION_PROCEDURES, PROCEDURE_LABELS, PROCEDURES, getProcedure, isPruning } from "../src/index.js";
+import { FOURMY_LABELS, IRRIGATION_PROCEDURES, PROCEDURE_LABELS, PROCEDURES, getProcedure, isPruning } from "../src/index.js";
 
 /** Catalogue des procédures (lot VI7, claudedocs/conception_vigne.md §5.1). */
 describe("catalogue des procédures", () => {
@@ -7,7 +7,8 @@ describe("catalogue des procédures", () => {
     const codes = PROCEDURES.map((p) => p.code);
     expect(codes.filter((c, i) => codes.indexOf(c) !== i)).toEqual([]);
     // Libellé officiel d'Ekylibre, ou propre à Fourmy (surgreffage) : jamais le code « humanisé ».
-    for (const p of PROCEDURES) expect(PROCEDURE_LABELS[p.code] ?? (p.code === "vine_grafting" ? p.label : undefined), p.code).toBeDefined();
+    // Procédures propres à Fourmy (surgreffage, chai) : libellé Fourmy.
+    for (const p of PROCEDURES) expect(PROCEDURE_LABELS[p.code] ?? FOURMY_LABELS[p.code], p.code).toBeDefined();
     expect(getProcedure("vine_grafting").label).toBe("Surgreffage");
   });
 

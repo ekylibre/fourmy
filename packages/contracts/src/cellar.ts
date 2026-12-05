@@ -11,29 +11,101 @@ import { isoDateTime, uuid } from "./primitives.js";
 // plausible. Hors plage : avertissement, jamais de refus.
 // ---------------------------------------------------------------------------
 
-type NumberIndicator = { kind: "number"; label: string; unit: string | null; min: number; max: number };
-type Indicator = NumberIndicator | { kind: "health"; label: string; unit: null } | { kind: "text"; label: string; unit: null };
+type NumberIndicator = {
+  kind: "number";
+  label: string;
+  unit: string | null;
+  min: number;
+  max: number;
+};
+type Indicator =
+  | NumberIndicator
+  | { kind: "health"; label: string; unit: null }
+  | { kind: "text"; label: string; unit: null };
 
 export const ANALYSIS_INDICATORS = {
-  potential_abv: { kind: "number", label: "TAV probable", unit: "% vol", min: 3, max: 20 },
+  potential_abv: {
+    kind: "number",
+    label: "TAV probable",
+    unit: "% vol",
+    min: 3,
+    max: 20,
+  },
   abv: { kind: "number", label: "TAV", unit: "% vol", min: 0, max: 90 },
   density: { kind: "number", label: "Densité", unit: null, min: 0.9, max: 1.2 },
-  temperature_c: { kind: "number", label: "Température", unit: "°C", min: -5, max: 45 },
+  temperature_c: {
+    kind: "number",
+    label: "Température",
+    unit: "°C",
+    min: -5,
+    max: 45,
+  },
   ph: { kind: "number", label: "pH", unit: null, min: 2.5, max: 4.5 },
-  total_acidity: { kind: "number", label: "Acidité totale", unit: "g H₂SO₄/l", min: 1, max: 20 },
-  volatile_acidity: { kind: "number", label: "Acidité volatile", unit: "meq/l", min: 0, max: 30 },
-  malic_acid: { kind: "number", label: "Acide malique", unit: "g/l", min: 0, max: 15 },
+  total_acidity: {
+    kind: "number",
+    label: "Acidité totale",
+    unit: "g H₂SO₄/l",
+    min: 1,
+    max: 20,
+  },
+  volatile_acidity: {
+    kind: "number",
+    label: "Acidité volatile",
+    unit: "meq/l",
+    min: 0,
+    max: 30,
+  },
+  malic_acid: {
+    kind: "number",
+    label: "Acide malique",
+    unit: "g/l",
+    min: 0,
+    max: 15,
+  },
   sugar: { kind: "number", label: "Sucres", unit: "g/l", min: 0, max: 350 },
-  yan: { kind: "number", label: "Azote assimilable", unit: "mg/l", min: 0, max: 600 },
-  so2_free: { kind: "number", label: "SO₂ libre", unit: "mg/l", min: 0, max: 100 },
-  so2_total: { kind: "number", label: "SO₂ total", unit: "mg/l", min: 0, max: 400 },
-  berry_weight: { kind: "number", label: "Poids de 100 baies", unit: "g", min: 50, max: 400 },
+  yan: {
+    kind: "number",
+    label: "Azote assimilable",
+    unit: "mg/l",
+    min: 0,
+    max: 600,
+  },
+  so2_free: {
+    kind: "number",
+    label: "SO₂ libre",
+    unit: "mg/l",
+    min: 0,
+    max: 100,
+  },
+  so2_total: {
+    kind: "number",
+    label: "SO₂ total",
+    unit: "mg/l",
+    min: 0,
+    max: 400,
+  },
+  berry_weight: {
+    kind: "number",
+    label: "Poids de 100 baies",
+    unit: "g",
+    min: 50,
+    max: 400,
+  },
   health_status: { kind: "health", label: "État sanitaire", unit: null },
   tasting: { kind: "text", label: "Dégustation", unit: null },
 } as const satisfies Record<string, Indicator>;
 export type AnalysisIndicator = keyof typeof ANALYSIS_INDICATORS;
-export const analysisIndicator = z.enum(Object.keys(ANALYSIS_INDICATORS) as [AnalysisIndicator, ...AnalysisIndicator[]]);
-export const HEALTH_STATUS_LABELS = { healthy: "Sain", minor: "Atteinte légère", major: "Atteinte forte" } as const;
+export const analysisIndicator = z.enum(
+  Object.keys(ANALYSIS_INDICATORS) as [
+    AnalysisIndicator,
+    ...AnalysisIndicator[],
+  ],
+);
+export const HEALTH_STATUS_LABELS = {
+  healthy: "Sain",
+  minor: "Atteinte légère",
+  major: "Atteinte forte",
+} as const;
 
 /** Valeurs d'une analyse : nombre, état sanitaire ou texte selon l'indicateur. */
 export const analysisValues = z
@@ -41,27 +113,70 @@ export const analysisValues = z
   .superRefine((values, ctx) => {
     for (const [key, v] of Object.entries(values)) {
       const def = (ANALYSIS_INDICATORS as Record<string, Indicator>)[key];
-      if (!def) ctx.addIssue({ code: "custom", path: [key], message: `Indicateur inconnu : ${key}` });
-      else if (def.kind === "number" && (typeof v !== "number" || !Number.isFinite(v))) ctx.addIssue({ code: "custom", path: [key], message: `${def.label} : un nombre.` });
-      else if (def.kind === "health" && !(typeof v === "string" && v in HEALTH_STATUS_LABELS)) ctx.addIssue({ code: "custom", path: [key], message: `${def.label} : healthy, minor ou major.` });
-      else if (def.kind === "text" && typeof v !== "string") ctx.addIssue({ code: "custom", path: [key], message: `${def.label} : un texte.` });
+      if (!def)
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `Indicateur inconnu : ${key}`,
+        });
+      else if (
+        def.kind === "number" &&
+        (typeof v !== "number" || !Number.isFinite(v))
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${def.label} : un nombre.`,
+        });
+      else if (
+        def.kind === "health" &&
+        !(typeof v === "string" && v in HEALTH_STATUS_LABELS)
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${def.label} : healthy, minor ou major.`,
+        });
+      else if (def.kind === "text" && typeof v !== "string")
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${def.label} : un texte.`,
+        });
     }
   });
-export type AnalysisValues = Partial<Record<AnalysisIndicator, number | string>>;
+export type AnalysisValues = Partial<
+  Record<AnalysisIndicator, number | string>
+>;
 
 /** Valeurs hors de leur plage plausible : avertissements (sans refus). */
-export function analysisWarnings(values: Record<string, number | string>): string[] {
+export function analysisWarnings(
+  values: Record<string, number | string>,
+): string[] {
   const out: string[] = [];
   for (const [key, v] of Object.entries(values)) {
     const def = (ANALYSIS_INDICATORS as Record<string, Indicator>)[key];
-    if (def?.kind === "number" && typeof v === "number" && (v < def.min || v > def.max)) {
-      out.push(`${def.label} de ${v.toLocaleString("fr-FR")}${def.unit ? ` ${def.unit}` : ""} : hors de la plage habituelle (${def.min} à ${def.max}).`);
+    if (
+      def?.kind === "number" &&
+      typeof v === "number" &&
+      (v < def.min || v > def.max)
+    ) {
+      out.push(
+        `${def.label} de ${v.toLocaleString("fr-FR")}${def.unit ? ` ${def.unit}` : ""} : hors de la plage habituelle (${def.min} à ${def.max}).`,
+      );
     }
   }
   return out;
 }
 
-export const cellarAnalysisKind = z.enum(["maturity", "harvest", "must", "fermentation", "wine", "spirit"]);
+export const cellarAnalysisKind = z.enum([
+  "maturity",
+  "harvest",
+  "must",
+  "fermentation",
+  "wine",
+  "spirit",
+]);
 export type CellarAnalysisKind = z.infer<typeof cellarAnalysisKind>;
 export const CELLAR_ANALYSIS_KIND_LABELS: Record<CellarAnalysisKind, string> = {
   maturity: "Maturité",
@@ -81,10 +196,15 @@ export const cellarAnalysisWrite = z
     interventionId: uuid.nullable().optional(),
     /** Contrôle de maturité au vignoble (R-INT-6). */
     landParcelId: uuid.nullable().optional(),
-    values: analysisValues.refine((v) => Object.keys(v).length > 0, { message: "Au moins une valeur." }),
+    values: analysisValues.refine((v) => Object.keys(v).length > 0, {
+      message: "Au moins une valeur.",
+    }),
     lab: z.string().trim().max(120).nullable().optional(),
   })
-  .refine((a) => a.kind !== "maturity" || !!a.landParcelId, { message: "Un contrôle de maturité porte sur une parcelle.", path: ["landParcelId"] });
+  .refine((a) => a.kind !== "maturity" || !!a.landParcelId, {
+    message: "Un contrôle de maturité porte sur une parcelle.",
+    path: ["landParcelId"],
+  });
 export type CellarAnalysisWrite = z.infer<typeof cellarAnalysisWrite>;
 
 export const cellarAnalysis = z.object({
@@ -105,8 +225,12 @@ export type CellarAnalysis = z.infer<typeof cellarAnalysis>;
 // ---------------------------------------------------------------------------
 
 /** Procédures de vendange qui peuvent porter un ticket de réception. */
-export const HARVEST_RECEPTION_PROCEDURES = ["manual_vine_harvest", "mecanical_vine_harvest"] as const;
-export const isHarvestReception = (procedure: string) => (HARVEST_RECEPTION_PROCEDURES as readonly string[]).includes(procedure);
+export const HARVEST_RECEPTION_PROCEDURES = [
+  "manual_vine_harvest",
+  "mecanical_vine_harvest",
+] as const;
+export const isHarvestReception = (procedure: string) =>
+  (HARVEST_RECEPTION_PROCEDURES as readonly string[]).includes(procedure);
 
 export const harvestDestination = z.object({
   containerId: uuid,
@@ -129,21 +253,46 @@ export const harvestReceptionWrite = z
     /** Taux retenu (kg de raisin par hl) ; par défaut le réglage de la ferme. */
     rateKgPerHl: z.number().positive().max(1000).optional(),
     harvestMode: z.enum(["manual", "mechanical"]).optional(),
-    transport: z.object({ vehicle: z.string().trim().max(60).optional(), durationMin: z.number().int().min(0).max(1440).optional(), dock: z.string().trim().max(30).optional() }).optional(),
+    transport: z
+      .object({
+        vehicle: z.string().trim().max(60).optional(),
+        durationMin: z.number().int().min(0).max(1440).optional(),
+        dock: z.string().trim().max(30).optional(),
+      })
+      .optional(),
     lastLoad: z.boolean().optional(),
     /** Article de vendange des lots créés ; par défaut l'article « Vendange » de la ferme. */
     articleId: uuid.optional(),
     destinations: z.array(harvestDestination).max(20).default([]),
     /** Pressoir (matériel) : programme et heure de début. */
-    press: z.object({ equipmentId: uuid, program: z.string().trim().max(60).optional(), startedAt: isoDateTime.optional() }).optional(),
-    analysis: analysisValues.refine((v) => typeof v.potential_abv === "number", { message: "Le TAV probable est obligatoire.", path: ["potential_abv"] }),
+    press: z
+      .object({
+        equipmentId: uuid,
+        program: z.string().trim().max(60).optional(),
+        startedAt: isoDateTime.optional(),
+      })
+      .optional(),
+    analysis: analysisValues.refine(
+      (v) => typeof v.potential_abv === "number",
+      { message: "Le TAV probable est obligatoire.", path: ["potential_abv"] },
+    ),
     notes: z.string().trim().max(2000).optional(),
   })
-  .refine((r) => r.massKg !== undefined || r.volumeHl !== undefined || r.destinations.length > 0, { message: "Poids ou volume : au moins l'un des deux.", path: ["massKg"] });
+  .refine(
+    (r) =>
+      r.massKg !== undefined ||
+      r.volumeHl !== undefined ||
+      r.destinations.length > 0,
+    { message: "Poids ou volume : au moins l'un des deux.", path: ["massKg"] },
+  );
 export type HarvestReceptionWrite = z.input<typeof harvestReceptionWrite>;
 
 /** Origine d'un lot de vendange : plantation (ou parcelle sans plantation) et sa part. */
-export const harvestOrigin = z.object({ landParcelId: uuid, plantingId: uuid.nullable(), share: z.number().min(0).max(1) });
+export const harvestOrigin = z.object({
+  landParcelId: uuid,
+  plantingId: uuid.nullable(),
+  share: z.number().min(0).max(1),
+});
 export type HarvestOrigin = z.infer<typeof harvestOrigin>;
 
 /** Ticket tel qu'enregistré : quantités complétées, origines et lots. */
@@ -156,12 +305,24 @@ export const harvestReception = z.object({
   estimated: z.enum(["mass", "volume"]).nullable(),
   rateKgPerHl: z.number().nullable(),
   harvestMode: z.enum(["manual", "mechanical"]),
-  transport: z.object({ vehicle: z.string().optional(), durationMin: z.number().optional(), dock: z.string().optional() }).nullable(),
+  transport: z
+    .object({
+      vehicle: z.string().optional(),
+      durationMin: z.number().optional(),
+      dock: z.string().optional(),
+    })
+    .nullable(),
   lastLoad: z.boolean(),
   articleId: uuid.nullable(),
   origins: z.array(harvestOrigin),
   destinations: z.array(harvestDestination.extend({ lotId: uuid.nullable() })),
-  press: z.object({ equipmentId: uuid, program: z.string().optional(), startedAt: z.string().optional() }).nullable(),
+  press: z
+    .object({
+      equipmentId: uuid,
+      program: z.string().optional(),
+      startedAt: z.string().optional(),
+    })
+    .nullable(),
   analysis: z.record(z.string(), z.union([z.number(), z.string()])),
   notes: z.string().nullable(),
 });
@@ -172,9 +333,13 @@ export const harvestReceptionRow = harvestReception.extend({
   interventionId: uuid,
   procedure: z.string(),
   status: z.string(),
-  parcels: z.array(z.object({ landParcelId: uuid, name: z.string(), share: z.number() })),
+  parcels: z.array(
+    z.object({ landParcelId: uuid, name: z.string(), share: z.number() }),
+  ),
   varieties: z.array(z.string()),
-  containers: z.array(z.object({ containerId: uuid, name: z.string(), volumeHl: z.number() })),
+  containers: z.array(
+    z.object({ containerId: uuid, name: z.string(), volumeHl: z.number() }),
+  ),
 });
 export type HarvestReceptionRow = z.infer<typeof harvestReceptionRow>;
 
@@ -217,6 +382,115 @@ export const harvestSummary = z.object({
       message: z.string().nullable(),
     }),
   ),
-  totals: z.object({ receptions: z.number().int(), massKg: z.number(), volumeHl: z.number(), hl10: z.number().nullable(), hlPureAlcohol: z.number().nullable() }),
+  totals: z.object({
+    receptions: z.number().int(),
+    massKg: z.number(),
+    volumeHl: z.number(),
+    hl10: z.number().nullable(),
+    hlPureAlcohol: z.number().nullable(),
+  }),
 });
 export type HarvestSummary = z.infer<typeof harvestSummary>;
+
+// ---------------------------------------------------------------------------
+// Opérations de chai (lot VI10, §3.4 et §5.4) : vinification
+// ---------------------------------------------------------------------------
+
+/** Opération du domaine par procédure de la forme `cellar`. */
+export const CELLAR_OPERATIONS = {
+  grape_pressing: "press",
+  must_settling: "transfer",
+  fermentation: "ferment",
+  partial_wine_transfer: "transfer",
+  complete_wine_transfer: "transfer",
+  wine_blending: "transfer",
+  enological_addition: "addition",
+  cellar_inventory: "inventory",
+  bulk_delivery: "delivery",
+} as const satisfies Record<string, string>;
+export type CellarOperationKind =
+  (typeof CELLAR_OPERATIONS)[keyof typeof CELLAR_OPERATIONS];
+export const cellarOperationOf = (
+  procedure: string,
+): CellarOperationKind | null =>
+  (CELLAR_OPERATIONS as Record<string, CellarOperationKind>)[procedure] ?? null;
+
+/** Contenant source : un volume prélevé (l), ou tout son contenu sans volume. */
+export const cellarSource = z.object({
+  containerId: uuid,
+  volumeL: z.number().positive().max(10_000_000).optional(),
+});
+export const cellarDestination = z.object({
+  containerId: uuid,
+  volumeL: z.number().positive().max(10_000_000),
+});
+/** Inventaire : volume mesuré (l) et, au besoin, TAV mesuré. */
+export const cellarMeasure = z.object({
+  containerId: uuid,
+  volumeL: z.number().min(0).max(10_000_000),
+  abv: z.number().min(0).max(100).optional(),
+});
+
+/**
+ * Opération saisie (bloc `cellar` d'une intervention de chai). Les pertes
+ * (lies, bourbes, évaporation) valent par défaut la différence entre le
+ * volume prélevé et celui des destinations ; saisies, elles doivent s'y
+ * accorder à 0,5 % près.
+ */
+export const cellarOperationWrite = z.object({
+  /** Instant de l'opération ; par défaut la fin de l'intervention. */
+  at: isoDateTime.optional(),
+  sources: z.array(cellarSource).max(20).default([]),
+  destinations: z.array(cellarDestination).max(20).default([]),
+  lossL: z.number().min(0).max(10_000_000).optional(),
+  /** Pressurage : masse de marc (kg), pour mémoire. */
+  pomaceKg: z.number().min(0).max(10_000_000).optional(),
+  measured: z.array(cellarMeasure).max(50).default([]),
+  /** Contenants traités sans mouvement de volume (fermentation, ajout). */
+  containers: z.array(uuid).max(50).default([]),
+  analysis: analysisValues.optional(),
+});
+export type CellarOperationWrite = z.input<typeof cellarOperationWrite>;
+
+/** Opération enregistrée : volumes résolus, lots créés (pressurage), lots passés en vin (fermentation). */
+export const cellarOperation = z.object({
+  at: isoDateTime.nullable(),
+  sources: z.array(
+    cellarSource.extend({ volumeL: z.number().nullable().optional() }),
+  ),
+  destinations: z.array(
+    cellarDestination.extend({ lotId: uuid.nullable().optional() }),
+  ),
+  lossL: z.number().nullable(),
+  pomaceKg: z.number().nullable().optional(),
+  measured: z.array(cellarMeasure),
+  containers: z.array(uuid),
+  analysis: z
+    .record(z.string(), z.union([z.number(), z.string()]))
+    .nullable()
+    .optional(),
+  /** Lots passés du stade moût au stade vin. */
+  fermentedLotIds: z.array(uuid).optional(),
+});
+export type CellarOperation = z.infer<typeof cellarOperation>;
+
+/** Composition d'un contenu, remontée jusqu'aux lots de vendange (GET /containers/:id/composition). */
+export const compositionPart = z.object({
+  key: z.string(),
+  label: z.string(),
+  share: z.number(),
+  volumeL: z.number(),
+});
+export type CompositionPart = z.infer<typeof compositionPart>;
+export const containerComposition = z.object({
+  containerId: uuid,
+  at: isoDateTime,
+  volumeL: z.number(),
+  byVariety: z.array(compositionPart),
+  byCru: z.array(compositionPart),
+  byVintage: z.array(compositionPart),
+  byParcel: z.array(compositionPart),
+  /** Part dont l'origine viticole n'est pas connue (achat, reprise, lot sans origine). */
+  unknownShare: z.number(),
+});
+export type ContainerComposition = z.infer<typeof containerComposition>;

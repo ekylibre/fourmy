@@ -208,6 +208,7 @@ export const CLOSED_ROUTES: Readonly<Record<string, string>> = {
   "/harvest-receptions": "vigne",
   "/vine/harvest-summary": "vigne",
   "/cellar/analyses": "vigne",
+  "/containers/:id/composition": "vigne",
   "/farm/data": "jeu d'exemple (bandeau de l'interface)",
   "/members": "membres",
   "/accesses": "gestion des accès externes",

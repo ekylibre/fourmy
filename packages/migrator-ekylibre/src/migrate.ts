@@ -1,4 +1,5 @@
 import postgres, { type Sql } from "postgres";
+import { procedureAlias } from "@fourmy/contracts";
 import { applySeedUnitRewrite, signedQuantity, buildEvent, proposeComposition, type DomainCtx } from "@fourmy/domain";
 import { idsFor, uuidv5 } from "./ids.js";
 import * as x from "./extract.js";
@@ -718,7 +719,7 @@ export async function migrate(opts: MigrateOptions): Promise<Report> {
 
           await tx`
             INSERT INTO interventions (id, farm_id, procedure, status, started_at, stopped_at, origin, staffing)
-            VALUES (${iid}, ${farmId}, ${it.procedure_name}, ${status},
+            VALUES (${iid}, ${farmId}, ${procedureAlias(it.procedure_name)}, ${status},
                     ${iso(it.started_at)}, ${stoppedAt}, 'migration', ${plan.staffing})
             ON CONFLICT (id) DO UPDATE SET procedure = excluded.procedure, status = excluded.status,
               started_at = excluded.started_at, stopped_at = excluded.stopped_at, staffing = excluded.staffing, updated_at = now()`;

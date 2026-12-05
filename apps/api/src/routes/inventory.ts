@@ -14,6 +14,7 @@ import {
   retireContainer,
 } from "../repos/containers.js";
 import { stockAt } from "../repos/stock.js";
+import { containerCompositionAt } from "../repos/cellar-operations.js";
 import { snapshotAt } from "../repos/snapshot.js";
 import { atOrNow, domainCtx, problem, uuidParam } from "./helpers.js";
 
@@ -64,6 +65,8 @@ export const inventoryRoutes = new Hono<Env>()
   .get("/containers/:id/contents", async (c) =>
     c.json(await containerContentsAt(db(), c.get("farmId"), uuidParam(c, "id"), atOrNow(c))),
   )
+  // Composition d'un contenu jusqu'aux plantations : cépage, cru, millésime, parcelle (lot VI10).
+  .get("/containers/:id/composition", async (c) => c.json(await containerCompositionAt(db(), c.get("farmId"), uuidParam(c, "id"), atOrNow(c))))
   .patch("/containers/:id/placement", requireOwner, async (c) => {
     const parsed = containerPlacementWrite.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);

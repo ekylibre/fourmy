@@ -16,7 +16,9 @@ import { DomainError } from "../time.js";
  */
 
 /** Litres d'un mouvement, ou null s'il n'est pas exprimé en volume. */
-export function movementLiters(m: Pick<StockMovement, "quantity" | "unit">): number | null {
+export function movementLiters(
+  m: Pick<StockMovement, "quantity" | "unit">,
+): number | null {
   const s = unitScale(m.unit);
   return s?.dim === "volume" ? m.quantity * s.factor : null;
 }
@@ -33,34 +35,61 @@ const EPSILON_L = 1e-6;
 const round = (x: number, d = 3) => Math.round(x * 10 ** d) / 10 ** d;
 
 /** Contenu d'un contenant à la date `at` : volume, alcool pur, TAV et lots. */
-export function containerContents(containerId: string, movements: StockMovement[], at: string): ContainerContents & { lots: ContentLot[] } {
+export function containerContents(
+  containerId: string,
+  movements: StockMovement[],
+  at: string,
+): ContainerContents & { lots: ContentLot[] } {
   const inContainer = movements
     .filter((m) => m.containerId === containerId && m.occurredAt <= at)
     .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
 
   let ignored = 0;
-  const byLot = new Map<string, { volumeL: number; pureAlcoholL: number; apKnown: boolean }>();
-  const counted: { occurredAt: string; quantityL: number; cause: string }[] = [];
+  const byLot = new Map<
+    string,
+    { volumeL: number; pureAlcoholL: number; apKnown: boolean }
+  >();
+  const counted: { occurredAt: string; quantityL: number; cause: string }[] =
+    [];
   for (const m of inContainer) {
     const liters = movementLiters(m);
     if (liters === null) {
       ignored++;
       continue;
     }
-    const lot = byLot.get(m.lotId) ?? { volumeL: 0, pureAlcoholL: 0, apKnown: true };
+    const lot = byLot.get(m.lotId) ?? {
+      volumeL: 0,
+      pureAlcoholL: 0,
+      apKnown: true,
+    };
     lot.volumeL += liters;
-    if (m.pureAlcoholL === null || m.pureAlcoholL === undefined) lot.apKnown = false;
+    if (m.pureAlcoholL === null || m.pureAlcoholL === undefined)
+      lot.apKnown = false;
     else lot.pureAlcoholL += m.pureAlcoholL;
     byLot.set(m.lotId, lot);
-    counted.push({ occurredAt: m.occurredAt, quantityL: liters, cause: m.cause });
+    counted.push({
+      occurredAt: m.occurredAt,
+      quantityL: liters,
+      cause: m.cause,
+    });
   }
 
   const lots: ContentLot[] = [...byLot.entries()]
     .filter(([, l]) => l.volumeL > EPSILON_L)
-    .map(([lotId, l]) => ({ lotId, volumeL: round(l.volumeL), pureAlcoholL: l.apKnown ? round(l.pureAlcoholL) : null }));
+    .map(([lotId, l]) => ({
+      lotId,
+      volumeL: round(l.volumeL),
+      pureAlcoholL: l.apKnown ? round(l.pureAlcoholL) : null,
+    }));
   const volumeL = round(lots.reduce((s, l) => s + l.volumeL, 0));
-  const pureAlcoholL = lots.length && lots.every((l) => l.pureAlcoholL !== null) ? round(lots.reduce((s, l) => s + l.pureAlcoholL!, 0)) : null;
-  const abv = pureAlcoholL !== null && volumeL > 0 ? round((pureAlcoholL / volumeL) * 100, 2) : null;
+  const pureAlcoholL =
+    lots.length && lots.every((l) => l.pureAlcoholL !== null)
+      ? round(lots.reduce((s, l) => s + l.pureAlcoholL!, 0))
+      : null;
+  const abv =
+    pureAlcoholL !== null && volumeL > 0
+      ? round((pureAlcoholL / volumeL) * 100, 2)
+      : null;
 
   return {
     containerId,
@@ -69,7 +98,14 @@ export function containerContents(containerId: string, movements: StockMovement[
     pureAlcoholL,
     abv,
     ignoredMovements: ignored,
-    composition: lots.map((l) => ({ lotId: l.lotId, lotCode: l.lotId, share: volumeL > 0 ? l.volumeL / volumeL : 0, volumeL: l.volumeL, pureAlcoholL: l.pureAlcoholL, attrs: undefined })),
+    composition: lots.map((l) => ({
+      lotId: l.lotId,
+      lotCode: l.lotId,
+      share: volumeL > 0 ? l.volumeL / volumeL : 0,
+      volumeL: l.volumeL,
+      pureAlcoholL: l.pureAlcoholL,
+      attrs: undefined,
+    })),
     lastMovements: counted.slice(-5).reverse(),
     lots,
   };
@@ -89,9 +125,13 @@ export interface Withdrawal {
  * juste. Plus que le contenu : refusé.
  */
 export function withdraw(lots: ContentLot[], volumeL: number): Withdrawal[] {
-  if (!(volumeL > 0)) throw new DomainError("Volume à soutirer : un nombre de litres positif.");
+  if (!(volumeL > 0))
+    throw new DomainError("Volume à soutirer : un nombre de litres positif.");
   const total = lots.reduce((s, l) => s + l.volumeL, 0);
-  if (volumeL > total + 1e-3) throw new DomainError(`Soutirage de ${round(volumeL)} l : le contenant n'en contient que ${round(total)}.`);
+  if (volumeL > total + 1e-3)
+    throw new DomainError(
+      `Soutirage de ${round(volumeL)} l : le contenant n'en contient que ${round(total)}.`,
+    );
   const take = Math.min(volumeL, total);
   const out: Withdrawal[] = [];
   let left = take;
@@ -100,7 +140,12 @@ export function withdraw(lots: ContentLot[], volumeL: number): Withdrawal[] {
     const q = last ? left : round((take * l.volumeL) / total);
     left = round(left - q);
     const ratio = l.volumeL > 0 ? q / l.volumeL : 0;
-    out.push({ lotId: l.lotId, quantityL: -q, pureAlcoholL: l.pureAlcoholL === null ? null : -round(l.pureAlcoholL * ratio) });
+    out.push({
+      lotId: l.lotId,
+      quantityL: -q,
+      pureAlcoholL:
+        l.pureAlcoholL === null ? null : -round(l.pureAlcoholL * ratio),
+    });
   });
   return out.filter((w) => w.quantityL !== 0);
 }
