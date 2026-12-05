@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Tx } from "@fourmy/db";
-import type { ImportDecisions, ImportWarning, VineReconciliation, VinePlantingAttributes } from "@fourmy/contracts";
+import type { ImportDecisions, ImportWarning, VineMapView, VineReconciliation, VinePlantingAttributes } from "@fourmy/contracts";
 import {
   areaGap,
   buildEvent,
@@ -357,8 +357,13 @@ export async function prepareVineImport(
   );
   const currentOf = new Map(current.map((c) => [c.land_parcel_id, c]));
   const groupAreas = new Map<string, Map<VineProductGroup, number>>();
+  // Parcelles à créer regroupées sous un même nom : une seule parcelle, donc une seule production
+  // (clé : la première parcelle cadastrale du groupe).
+  const firstOfName = new Map<string, string>();
+  for (const p of planParcels) if (p.action === "create" && !firstOfName.has(p.name!.toLowerCase())) firstOfName.set(p.name!.toLowerCase(), p.idu);
   for (const i of incoming) {
-    const key = i.landParcelId ?? (planOf.get(i.source.idu)!.action === "create" ? `new:${i.source.idu}` : null);
+    const plan = planOf.get(i.source.idu)!;
+    const key = i.landParcelId ?? (plan.action === "create" ? `new:${firstOfName.get(plan.name!.toLowerCase())}` : null);
     if (!key) continue;
     const g = groupAreas.get(key) ?? new Map<VineProductGroup, number>();
     const group = productGroupOf(i.productLabel);
@@ -452,23 +457,32 @@ export async function applyVineImport(tx: Tx, farmId: string, ctx: DomainCtx, ru
   if (plan.farmCvi.file && !plan.farmCvi.farm) await tx.execute(sql`UPDATE farms SET cvi = ${plan.farmCvi.file} WHERE id = ${farmId} AND cvi IS NULL`);
   if (bundle.farm.siret) await tx.execute(sql`UPDATE farms SET siret = ${bundle.farm.siret} WHERE id = ${farmId} AND siret IS NULL`);
 
-  // Parcelles orphelines : créées sur la forme cadastrale.
+  // Parcelles orphelines : créées sur la forme cadastrale. Celles qui portent le même nom
+  // (regroupées par l'utilisateur) forment une seule parcelle, sur l'union de leurs formes.
   const parcelOf = new Map<string, string | null>();
-  for (const p of plan.parcels) {
-    if (p.action === "create") {
-      const id = ctx.newId();
-      await tx.execute(sql`INSERT INTO land_parcels (id, farm_id, name) VALUES (${id}, ${farmId}, ${p.name})`);
-      await tx.execute(sql`
-        INSERT INTO land_parcel_versions (id, land_parcel_id, shape, area_m2, valid)
-        SELECT ${ctx.newId()}, ${id}, ST_Multi(ST_CollectionExtract(ST_MakeValid(shape), 3)), ST_Area(shape::geography), tstzrange(${ctx.now}::timestamptz, NULL)
-        FROM cadastral_parcels_cache WHERE idu = ${p.idu}`);
-      await link("vine.parcel", p.idu, "land_parcel", id, true);
-      parcelOf.set(p.idu, id);
-      report.parcels.created++;
-    } else {
-      parcelOf.set(p.idu, p.landParcelId);
-      report.parcels[p.action === "attach" ? "attached" : "detached"]++;
+  const groups = new Map<string, ParcelPlan[]>();
+  for (const p of plan.parcels.filter((x) => x.action === "create")) {
+    const key = p.name!.trim().toLowerCase();
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  for (const members of groups.values()) {
+    const id = ctx.newId();
+    const idus = members.map((m) => m.idu);
+    await tx.execute(sql`INSERT INTO land_parcels (id, farm_id, name) VALUES (${id}, ${farmId}, ${members[0]!.name})`);
+    await tx.execute(sql`
+      INSERT INTO land_parcel_versions (id, land_parcel_id, shape, area_m2, valid)
+      SELECT ${ctx.newId()}, ${id}, g, ST_Area(g::geography), tstzrange(${ctx.now}::timestamptz, NULL)
+      FROM (SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Union(ST_MakeValid(shape))), 3)) AS g
+            FROM cadastral_parcels_cache WHERE idu = ANY(${list(idus)}::text[]) AND shape IS NOT NULL) u`);
+    for (const m of members) {
+      await link("vine.parcel", m.idu, "land_parcel", id, true);
+      parcelOf.set(m.idu, id);
     }
+    report.parcels.created++;
+  }
+  for (const p of plan.parcels.filter((x) => x.action !== "create")) {
+    parcelOf.set(p.idu, p.landParcelId);
+    report.parcels[p.action === "attach" ? "attached" : "detached"]++;
   }
 
   // Références cadastre de la parcelle (source « cvi » : gardées par le rafraîchissement IGN).
@@ -572,4 +586,37 @@ export async function applyVineImport(tx: Tx, farmId: string, ctx: DomainCtx, ru
     INSERT INTO outbox_events (id, farm_id, type, payload)
     VALUES (${event.id}, ${farmId}, ${event.type}, ${JSON.stringify(event)}::jsonb)`);
   return report;
+}
+
+/**
+ * Carte du rapprochement d'un CVI (lot VI5) : formes cadastrales des parcelles
+ * de l'aperçu, avec leur statut et l'action prévue, et parcelles actuelles de
+ * la ferme. Les formes viennent du cache cadastral rempli par l'aperçu.
+ */
+export async function vineMap(tx: Tx, runId: string): Promise<VineMapView> {
+  const [run] = await rows<{ preview: { reconciliation?: { vine?: VineReconciliation | null } | null } | null }>(
+    tx,
+    sql`SELECT preview FROM import_runs WHERE id = ${runId} AND format = 'cvi'`,
+  );
+  const vine = run?.preview?.reconciliation?.vine;
+  if (!vine) return { cadastral: [], parcels: [] };
+  const byIdu = new Map(vine.parcels.map((p) => [p.idu, p]));
+  const shapes = await rows<{ idu: string; geometry: VineMapView["cadastral"][number]["geometry"] }>(
+    tx,
+    sql`SELECT idu, ST_AsGeoJSON(shape, 7)::json AS geometry FROM cadastral_parcels_cache
+        WHERE idu = ANY(${list([...byIdu.keys()])}::text[]) AND shape IS NOT NULL`,
+  );
+  const parcels = await rows<{ id: string; name: string; geometry: VineMapView["parcels"][number]["geometry"] }>(
+    tx,
+    sql`SELECT lp.id, lp.name, ST_AsGeoJSON(v.shape, 7)::json AS geometry
+        FROM land_parcels lp JOIN land_parcel_versions v ON v.land_parcel_id = lp.id AND v.valid @> now()
+        WHERE v.shape IS NOT NULL ORDER BY lp.name`,
+  );
+  return {
+    cadastral: shapes.map((s) => {
+      const p = byIdu.get(s.idu)!;
+      return { type: "Feature" as const, geometry: s.geometry, properties: { idu: s.idu, label: p.label, status: p.status, action: p.action, landParcelId: p.landParcelId } };
+    }),
+    parcels: parcels.map((p) => ({ type: "Feature" as const, geometry: p.geometry, properties: { id: p.id, name: p.name } })),
+  };
 }

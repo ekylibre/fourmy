@@ -16,6 +16,7 @@ import { ImportPreview } from "../imports/ImportPreview";
 import { ImportReport } from "../imports/ImportReport";
 import { ekylibrePhase, isEkylibreBackup, RUN_STATUS_LABELS, sourceLabel, uploadImportFile } from "../imports/fileImport";
 import { EkylibreBackupUpload } from "../imports/EkylibreBackupUpload";
+import { VineMatching } from "../imports/VineMatching";
 import { OnboardingLayout, StepError, STEPS, type StepKey } from "./OnboardingLayout";
 
 /** Sorte de fichier : un format d'export, ou une sauvegarde Ekylibre. */
@@ -463,7 +464,10 @@ export function OnboardingPage() {
   const analyzed = list.filter((r) => r.status === "analyzed").sort(by(DISPLAY_ORDER));
   // Sauvegarde Ekylibre en cours de restauration : l'aperçu attend.
   const restoring = list.some((r) => isEkylibreBackup(r) && r.status === "running");
-  const common = { step: step as StepKey, farmName: farm.name };
+  // CVI déposé (lot VI5) : l'étape « Vigne » s'ajoute après les rapprochements.
+  const cvi = analyzed.find((r) => r.format === "cvi");
+  const vine = !!cvi || step === "vine";
+  const common = { step: step as StepKey, farmName: farm.name, vine };
 
   switch (step) {
     case "farm":
@@ -525,12 +529,47 @@ export function OnboardingPage() {
           title="Rapprochements"
           intro="Nommez vos activités comme vous en avez l'habitude ; choisissez les personnes à reprendre. Le reste se règle plus tard dans Fourmy."
           onBack={() => go("preview")}
-          onSkip={() => go("settings")}
-          next={<Button onClick={() => go("settings")}>Continuer</Button>}
+          onSkip={() => go(vine ? "vine" : "settings")}
+          next={<Button onClick={() => go(vine ? "vine" : "settings")}>Continuer</Button>}
         >
-          {analyzed.map((r) => (
-            <RunMatching key={r.id} farmId={farm.id} run={r} />
-          ))}
+          {/* Le CVI a son étape (« Vigne »). */}
+          {analyzed
+            .filter((r) => r.format !== "cvi")
+            .map((r) => (
+              <RunMatching key={r.id} farmId={farm.id} run={r} />
+            ))}
+        </OnboardingLayout>
+      );
+    case "vine":
+      return (
+        <OnboardingLayout
+          {...common}
+          title="Vigne"
+          intro="Vos plantations du CVI et les parcelles qui les portent. Fourmy rattache seul les parcelles cadastrales couvertes par une de vos parcelles ; vérifiez les autres sur la carte. Rien n'est écrit avant l'étape « Import »."
+          onBack={() => go("matching")}
+          next={
+            <Button onClick={() => go("settings")} disabled={!!cvi?.preview?.warnings.some((w) => w.level === "blocking")}>
+              Continuer
+            </Button>
+          }
+        >
+          {loadError}
+          {saveError}
+          {cvi ? (
+            <Paper p="md">
+              <VineMatching farmId={farm.id} run={cvi} onChange={() => void runs.refetch()} />
+            </Paper>
+          ) : (
+            !runs.isLoading && <Alert color="ardoise">Aucun CVI à importer : vous pouvez continuer.</Alert>
+          )}
+          <Paper p="md" aria-label="Chai">
+            <Title order={3} mb={4}>
+              Chai
+            </Title>
+            <Text size="sm" c="dimmed">
+              Cuves, fûts et alambic se décriront ici dans une prochaine version. Vous pourrez les ajouter plus tard depuis le chai de la ferme.
+            </Text>
+          </Paper>
         </OnboardingLayout>
       );
     case "settings":
@@ -539,7 +578,7 @@ export function OnboardingPage() {
           {...common}
           title="Paramétrage"
           intro="Les réglages courants, que vous pourrez reprendre à tout moment dans « Ma ferme ». Les liens du bas s'ouvrent dans un nouvel onglet : l'assistant vous attend ici."
-          onBack={() => go(analyzed.length ? "matching" : "files")}
+          onBack={() => go(vine ? "vine" : analyzed.length ? "matching" : "files")}
           next={<Button onClick={() => go(analyzed.length ? "import" : "done")}>{analyzed.length ? "Continuer" : "Terminer"}</Button>}
         >
           <SiteAndIgn />

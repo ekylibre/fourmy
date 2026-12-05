@@ -8,6 +8,8 @@ import { db } from "../db.js";
 import { startImport, ImportsNotConfigured } from "../repos/imports.js";
 import { analyzeUpload, applyRun, discardRun, getRun, listRuns, saveDecisions } from "../repos/file-imports.js";
 import { revertRun } from "../repos/import-revert.js";
+import { vineMap } from "../repos/vine-import.js";
+import { withFarm } from "@fourmy/db";
 import { EKYLIBRE_MAX_BYTES, EKYLIBRE_SOURCE_PREFIX, EkylibreUploadsNotConfigured, queueEkylibreMigration, receiveEkylibreBackup, TooLarge } from "../repos/ekylibre-uploads.js";
 import { BadRequest, problem, uuidParam } from "./helpers.js";
 
@@ -54,6 +56,8 @@ export const importRoutes = new Hono<Env>()
   )
   .get("/imports", async (c) => c.json({ items: await listRuns(db(), c.get("farmId")) }))
   .get("/imports/:id", async (c) => c.json(await getRun(db(), c.get("farmId"), uuidParam(c, "id"))))
+  // CVI (lot VI5) : formes cadastrales du rapprochement et parcelles de la ferme, pour la carte.
+  .get("/imports/:id/vine-map", async (c) => c.json(await withFarm(db(), c.get("farmId"), (tx) => vineMap(tx, uuidParam(c, "id")))))
   .put("/imports/:id/decisions", requireOwner, async (c) => {
     const parsed = importDecisions.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);

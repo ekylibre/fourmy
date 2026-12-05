@@ -67,7 +67,7 @@ export async function createFarm(db: Database, userId: string, body: FarmCreate)
   return { id };
 }
 
-export type OnboardingStep = "farm" | "files" | "preview" | "matching" | "settings" | "import" | "done";
+export type OnboardingStep = "farm" | "files" | "preview" | "matching" | "vine" | "settings" | "import" | "done";
 
 /** Étape courante de l'assistant, ou sa fin (`completedAt`). */
 export async function saveOnboarding(db: Database, farmId: string, body: { step?: OnboardingStep; completed?: boolean }) {
