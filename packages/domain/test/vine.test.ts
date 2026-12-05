@@ -12,6 +12,7 @@ import {
   plantingDensity,
   theoreticalPlants,
   vineCampaignOf,
+  seasonBounds,
   type SummaryPlanting,
 } from "../src/index.js";
 
@@ -129,6 +130,15 @@ describe("campagne viticole (V10)", () => {
     expect(vineCampaignOf("2026-10-31T23:30:00Z")).toBe(2027); // 1ᵉʳ novembre, 0 h 30 à Paris
     expect(vineCampaignOf("2026-12-15T10:00:00Z")).toBe(2027);
     expect(vineCampaignOf("2026-03-01T10:00:00Z")).toBe(2026);
+  });
+  it("saison civile : la campagne est l'année même", () => {
+    expect(vineCampaignOf("2026-12-15T10:00:00Z", "01-01")).toBe(2026);
+    expect(vineCampaignOf("2026-01-01T10:00:00Z", "01-01")).toBe(2026);
+  });
+  it("bornes d'une campagne", () => {
+    expect(seasonBounds(2026)).toEqual({ startsOn: "2025-11-01", stopsOn: "2026-10-31" });
+    expect(seasonBounds(2026, null)).toEqual({ startsOn: "2026-01-01", stopsOn: "2026-12-31" });
+    expect(seasonBounds(2024, "03-01")).toEqual({ startsOn: "2023-03-01", stopsOn: "2024-02-29" });
   });
 });
 

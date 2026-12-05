@@ -3,6 +3,7 @@ import { withFarm, type Database, type Tx } from "@fourmy/db";
 import { DomainError } from "@fourmy/domain";
 import type { Activity, ActivityFamily, ActivityParcelsWrite, ActivityWrite, ReferenceProduction } from "@fourmy/contracts";
 import { BadRequest, Conflict, NotFound } from "../routes/helpers.js";
+import { ensureVineProductions } from "./vine-season.js";
 
 /**
  * Activités de la ferme (lot C des retours du 08/11/2026) : liste avec les
@@ -203,6 +204,8 @@ export async function setActivityParcels(db: Database, farmId: string, id: strin
       WHERE lp.id = ANY(${ids}::uuid[])
         AND NOT EXISTS (SELECT 1 FROM productions p WHERE p.land_parcel_id = lp.id AND p.campaign_id = ${campaign.id} AND p.activity_id = ${id})`);
     await tx.execute(sql`UPDATE activities SET deduced = false, updated_at = now() WHERE id = ${id}`);
+    // Vigne (lot VI3) : dates de la saison viticole et cycle pérenne des productions ajoutées.
+    if (nature === "vine") await ensureVineProductions(tx, farmId, body.year, false);
     return (await select(tx, body.year, id))[0]!;
   });
 }

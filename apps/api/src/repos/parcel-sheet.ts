@@ -7,6 +7,7 @@ import { DomainError } from "@fourmy/domain";
 import { NotFound } from "../routes/helpers.js";
 import { createParcel } from "./parcels.js";
 import { natureOf, pictureUrl } from "./activities.js";
+import { ensureVineProductions } from "./vine-season.js";
 
 /**
  * Parcelles (lot H des retours du 08/11/2026) : identification d'un point
@@ -100,6 +101,7 @@ export async function createParcelFromMap(db: Database, farmId: string, ctx: Dom
       }
       await tx.execute(sql`INSERT INTO productions (id, farm_id, campaign_id, land_parcel_id, nature, cultivation, activity_id)
                            VALUES (${ctx.newId()}, ${farmId}, ${campaign.id}, ${id}, ${nature}, ${a.cultivation}, ${body.activityId})`);
+      if (nature === "vine") await ensureVineProductions(tx, farmId, body.year, false);
     });
   }
   return { id };

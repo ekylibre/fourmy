@@ -31,6 +31,17 @@ describe("lecteur TelePAC", () => {
     expect(bundle.parcels.every((p) => p.sourceIds["telepac.parcel"]?.startsWith("2026:"))).toBe(true);
   });
 
+  it("vigne : précision de la culture et inter-rang (lot VI3)", () => {
+    const xml = new TextDecoder("latin1").decode(fixture).replace(
+      /(<culture-principale[^>]*)>(\s*)<code-culture>MIS<\/code-culture>\s*<precision>\d+<\/precision>/,
+      '$1 inter-rang="004">$2<code-culture>VRC</code-culture><precision>001</precision>',
+    );
+    const b = readTelepac(Uint8Array.from(xml, (c) => c.charCodeAt(0)), "Dossier-PAC-2026.xml");
+    const vine = b.parcels.find((p) => p.crop.capCode === "VRC")!;
+    expect(vine.crop).toMatchObject({ capPrecision: "001", capInterRow: "004" });
+    expect(b.capRefs.find((r) => r.kind === "parcel" && r.capCode === "VRC")!.attrs).toMatchObject({ precision: "001", interRow: "004" });
+    expect(bundle.parcels.find((p) => p.crop.capCode === "MIS")!.crop).toMatchObject({ capPrecision: "002", capInterRow: null });
+  });
   it("SNA et ZDH : type, largeur, surface ; arbres isolés en points", () => {
     expect(bundle.landscape).toHaveLength(135);
     const byKind = bundle.landscape.reduce<Record<string, number>>((acc, l) => ((acc[String(l.attrs.kind)] = (acc[String(l.attrs.kind)] ?? 0) + 1), acc), {});

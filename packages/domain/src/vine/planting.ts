@@ -61,7 +61,21 @@ export function firstProductionCampaign(p: ProductionStartInput, farmRule: Pick<
 export function vineCampaignOf(at: string, seasonStart = "11-01"): number {
   const day = parisDay(at);
   const year = Number(day.slice(0, 4));
-  return day.slice(5) >= seasonStart ? year + 1 : year;
+  // Saison civile (1er janvier) : la campagne est l'année même.
+  return seasonStart !== "01-01" && day.slice(5) >= seasonStart ? year + 1 : year;
+}
+
+/**
+ * Bornes de la campagne `year` pour un début de saison (« MM-JJ ») : début en
+ * N-1 sauf saison civile, fin la veille du début suivant. Miroir de
+ * `fourmy_season_bounds` (migration 0092).
+ */
+export function seasonBounds(year: number, seasonStart: string | null = "11-01"): { startsOn: string; stopsOn: string } {
+  const s = seasonStart ?? "01-01";
+  const startYear = s === "01-01" ? year : year - 1;
+  const start = new Date(`${startYear}-${s}T00:00:00Z`);
+  const stop = new Date(Date.UTC(start.getUTCFullYear() + 1, start.getUTCMonth(), start.getUTCDate() - 1));
+  return { startsOn: start.toISOString().slice(0, 10), stopsOn: stop.toISOString().slice(0, 10) };
 }
 
 /** Une plantation produit-elle à la campagne (année de vendange) donnée ? */

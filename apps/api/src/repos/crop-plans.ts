@@ -25,6 +25,7 @@ import { Conflict, NotFound } from "../routes/helpers.js";
 import { natureOf, pictureUrl } from "./activities.js";
 import { getCertificationSettings } from "./certification-controls.js";
 import { speciesLineage } from "./certification-ab.js";
+import { ensureVineProductions } from "./vine-season.js";
 
 /**
  * Assolement prévisionnel, lot AS2a (claudedocs/conception_assolement.md §3,
@@ -755,7 +756,7 @@ async function applyOperation(tx: Tx, farmId: string, planId: string, sources: s
     await tx.execute(sql`INSERT INTO land_parcels (id, farm_id, name) VALUES (${id}, ${farmId}, ${piece.name})`);
     await tx.execute(sql`INSERT INTO land_parcel_versions (id, land_parcel_id, shape, area_m2, pac_islet, viti, valid)
       SELECT ${crypto.randomUUID()}, ${id}, g, ST_Area(g::geography), ${ref?.pac_islet ?? null}, ${ref?.viti ? JSON.stringify(ref.viti) : null}::jsonb, tstzrange(${eff}, NULL)
-      FROM (SELECT ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${geo}), 4326))) AS g) x`);
+      FROM (SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${geo}), 4326)), 3)) AS g) x`);
     // Filiation : part de la surface du morceau venue de chaque parcelle d'origine.
     await tx.execute(sql`INSERT INTO land_parcel_lineage (child_id, parent_id, farm_id, kind, effective_at, share, plan_id)
       SELECT ${id}, v.land_parcel_id, ${farmId}, ${kind}, ${eff},
@@ -881,6 +882,10 @@ async function applyChanges(tx: Tx, farmId: string, year: number, changes: CropP
           sown_on = excluded.sown_on, destroyed_on = excluded.destroyed_on, updated_at = now()`);
     }
   }
+
+  // Vigne (lot VI3) : productions de vigne sans dates → saison viticole ; pas de reconduction
+  // (une vigne retirée du plan ne revient pas).
+  await ensureVineProductions(tx, farmId, year, false);
 
   // Instantané : clés définitives des nouvelles parcelles, productions créées.
   const real = (key: string) => (keyMap.has(key) ? (`p:${keyMap.get(key)}` as const) : (key as `p:${string}`));
