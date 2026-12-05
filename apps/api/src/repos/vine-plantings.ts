@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
 import type { DomainCtx } from "@fourmy/domain";
 import { firstProductionCampaign, parcelSummary, plantingDensity, vineCampaignOf, type ProductionStart } from "@fourmy/domain";
-import type { VineParcelSummary, VinePlanting, VinePlantingAttributes, VinePlantingCreate, VinePlantingPatch } from "@fourmy/contracts";
+import { vineSettings, type VineParcelLayer, type VineParcelSheet, type VinePlanting, type VinePlantingAttributes, type VinePlantingCreate, type VinePlantingPatch, type VineSettings } from "@fourmy/contracts";
 import { BadRequest, NotFound } from "../routes/helpers.js";
 
 /**
@@ -75,9 +75,12 @@ function attributes(r: Row): VinePlantingAttributes {
 
 const iso = (v: string | Date | null): string | null => (v === null ? null : new Date(v).toISOString());
 
-function toPlanting(r: Row): VinePlanting {
+/** Règle d'entrée en production de la ferme (réglages vigne). */
+type FarmRule = { years: number; plantedBy: string };
+
+function toPlanting(r: Row, rule?: FarmRule): VinePlanting {
   const a = attributes(r);
-  const start = firstProductionCampaign(a);
+  const start = firstProductionCampaign(a, rule);
   return {
     ...a,
     id: r.id,
@@ -94,17 +97,59 @@ function toPlanting(r: Row): VinePlanting {
   };
 }
 
+// --- Réglages viticoles (lot VI6) -----------------------------------------------
+
+/** Réglages viticoles de la ferme (`farm_settings.vine`), valeurs par défaut comprises. */
+export async function vineSettingsOf(tx: Pick<Tx, "execute">): Promise<VineSettings> {
+  const [r] = (await tx.execute(sql`SELECT vine FROM farm_settings`)) as unknown as { vine: unknown }[];
+  const parsed = vineSettings.safeParse(r?.vine ?? {});
+  return parsed.success ? parsed.data : vineSettings.parse({});
+}
+
+export function getVineSettings(db: Database, farmId: string): Promise<VineSettings> {
+  return withFarm(db, farmId, vineSettingsOf);
+}
+
+export function putVineSettings(db: Database, farmId: string, ctx: DomainCtx, body: VineSettings): Promise<VineSettings> {
+  return withFarm(db, farmId, async (tx) => {
+    await tx.execute(sql`
+      INSERT INTO farm_settings (farm_id, vine) VALUES (${farmId}, ${JSON.stringify(body)}::jsonb)
+      ON CONFLICT (farm_id) DO UPDATE SET vine = excluded.vine, updated_at = now()`);
+    await tx.execute(sql`
+      INSERT INTO audit_log (id, farm_id, actor, origin, entity, entity_id, action, diff)
+      VALUES (${ctx.newId()}, ${farmId}, ${ctx.actor}, ${ctx.origin}, 'farm_settings', ${farmId}, 'vine', ${JSON.stringify(body)}::jsonb)`);
+    return body;
+  });
+}
+
+const farmRuleOf = (s: VineSettings): FarmRule => ({ years: s.productionDelayYears, plantedBy: s.plantedBy });
+
+// --- Lecture ---------------------------------------------------------------------
+
+async function plantingsAt(tx: Tx, at: string, landParcelId?: string): Promise<VinePlanting[]> {
+  const rule = farmRuleOf(await vineSettingsOf(tx));
+  const r = await rows<Row>(
+    tx,
+    sql`${SELECT} WHERE v.valid @> ${at}::timestamptz
+        ${landParcelId ? sql`AND v.land_parcel_id = ${landParcelId}` : sql``}
+        ORDER BY p.cadastral_ref, p.order_no`,
+  );
+  return r.map((x) => toPlanting(x, rule));
+}
+
 /** Plantations à une date (par défaut, maintenant), éventuellement d'une seule parcelle. */
 export async function listPlantings(db: Database, farmId: string, opts: { at?: string; landParcelId?: string } = {}): Promise<VinePlanting[]> {
   const at = opts.at ?? new Date().toISOString();
+  return withFarm(db, farmId, (tx) => plantingsAt(tx, at, opts.landParcelId));
+}
+
+/** Historique d'une plantation : toutes ses versions, de la plus récente à la plus ancienne (R-PLT-3). */
+export async function plantingHistory(db: Database, farmId: string, id: string): Promise<VinePlanting[]> {
   return withFarm(db, farmId, async (tx) => {
-    const r = await rows<Row>(
-      tx,
-      sql`${SELECT} WHERE v.valid @> ${at}::timestamptz
-          ${opts.landParcelId ? sql`AND v.land_parcel_id = ${opts.landParcelId}` : sql``}
-          ORDER BY p.cadastral_ref, p.order_no`,
-    );
-    return r.map(toPlanting);
+    const rule = farmRuleOf(await vineSettingsOf(tx));
+    const r = await rows<Row>(tx, sql`${SELECT} WHERE p.id = ${id} ORDER BY lower(v.valid) DESC`);
+    if (!r.length) throw new NotFound("Plantation introuvable");
+    return r.map((x) => toPlanting(x, rule));
   });
 }
 
@@ -129,7 +174,7 @@ async function audit(tx: Tx, farmId: string, ctx: DomainCtx, entityId: string, a
 
 async function byId(tx: Tx, id: string, at: string): Promise<VinePlanting | null> {
   const [r] = await rows<Row>(tx, sql`${SELECT} WHERE p.id = ${id} AND v.valid @> ${at}::timestamptz`);
-  return r ? toPlanting(r) : null;
+  return r ? toPlanting(r, farmRuleOf(await vineSettingsOf(tx))) : null;
 }
 
 /** Création dans une transaction déjà ouverte (import du CVI, lot VI4). */
@@ -165,9 +210,14 @@ export async function patchPlantingIn(tx: Tx, farmId: string, ctx: DomainCtx, id
   );
   if (later!.n > 0) throw new BadRequest("Une version plus récente existe : la date d'effet doit être après elle");
   const { at: _at, ...changes } = patch;
+  // Parcelle de la ferme seulement (RLS) : la clé étrangère seule accepterait celle d'une autre ferme.
+  if (changes.landParcelId) {
+    const [own] = await rows<{ id: string }>(tx, sql`SELECT id FROM land_parcels WHERE id = ${changes.landParcelId}`);
+    if (!own) throw new BadRequest("Parcelle inconnue dans cette ferme");
+  }
   const next: VinePlantingAttributes = { ...attributes(cur), ...changes };
   const changed = Object.keys(changes).filter((k) => JSON.stringify(changes[k as keyof typeof changes]) !== JSON.stringify(attributes(cur)[k as keyof VinePlantingAttributes]));
-  if (!changed.length) return toPlanting(cur);
+  if (!changed.length) return toPlanting(cur, farmRuleOf(await vineSettingsOf(tx)));
   if (new Date(cur.valid_from).getTime() === new Date(at).getTime()) {
     await tx.execute(sql`DELETE FROM vine_planting_versions WHERE id = ${cur.version_id}`);
   } else {
@@ -188,8 +238,8 @@ export function patchPlanting(db: Database, farmId: string, ctx: DomainCtx, id: 
   return withFarm(db, farmId, (tx) => patchPlantingIn(tx, farmId, ctx, id, patch));
 }
 
-/** Rattacher une plantation à une autre parcelle viticole, à une date. */
-export function movePlanting(db: Database, farmId: string, ctx: DomainCtx, id: string, landParcelId: string, at?: string): Promise<VinePlanting> {
+/** Rattacher une plantation à une autre parcelle viticole (ou à aucune), à une date. */
+export function movePlanting(db: Database, farmId: string, ctx: DomainCtx, id: string, landParcelId: string | null, at?: string): Promise<VinePlanting> {
   return patchPlanting(db, farmId, ctx, id, { landParcelId, at });
 }
 
@@ -202,12 +252,8 @@ export function grubPlanting(db: Database, farmId: string, ctx: DomainCtx, id: s
   return patchPlanting(db, farmId, ctx, id, { status: "grubbed", at: opts.at });
 }
 
-/** Résumé viticole d'une parcelle (R-PLT-1), à la campagne viticole de `at`. */
-export async function parcelVineSummary(db: Database, farmId: string, landParcelId: string, at?: string): Promise<VineParcelSummary> {
-  const day = at ?? new Date().toISOString();
-  const campaign = vineCampaignOf(day);
-  const plantings = await listPlantings(db, farmId, { at: day, landParcelId });
-  const s = parcelSummary(
+const summaryOf = (plantings: VinePlanting[], campaign: number) =>
+  parcelSummary(
     plantings.map((p) => ({
       areaM2: p.areaM2,
       varietyLabel: p.varietyLabel,
@@ -219,5 +265,72 @@ export async function parcelVineSummary(db: Database, farmId: string, landParcel
     })),
     campaign,
   );
-  return { landParcelId, campaign, ...s };
+
+/** Codes PAC de la vigne (dossier TelePAC). */
+const VINE_CAP_CODES = ["VRC", "VRN", "VRT", "RVI"];
+
+/**
+ * Résumé viticole d'une parcelle (R-PLT-1), à la campagne viticole de `at`,
+ * et ses trois surfaces (R-RAP-3) : parcelle, vigne au dernier dossier PAC
+ * (jusqu'à la campagne), plantations du CVI, contenances cadastrales.
+ */
+export async function parcelVineSummary(db: Database, farmId: string, landParcelId: string, at?: string): Promise<VineParcelSheet> {
+  const day = at ?? new Date().toISOString();
+  const campaign = vineCampaignOf(day);
+  return withFarm(db, farmId, async (tx) => {
+    const plantings = await plantingsAt(tx, day, landParcelId);
+    const s = summaryOf(plantings, campaign);
+    const [parcel] = await rows<{ area: number | null }>(
+      tx,
+      sql`SELECT area_m2::float8 AS area FROM land_parcel_versions WHERE land_parcel_id = ${landParcelId} AND valid @> ${day}::timestamptz`,
+    );
+    const [pac] = await rows<{ year: number; area: number }>(
+      tx,
+      sql`SELECT year, sum(coalesce(overlap_m2, area_m2))::float8 AS area FROM parcel_references
+          WHERE land_parcel_id = ${landParcelId} AND kind = 'cap' AND attrs->>'source' = 'telepac' AND code = ANY(${`{${VINE_CAP_CODES.join(",")}}`}::text[]) AND year <= ${campaign}
+          GROUP BY year ORDER BY year DESC LIMIT 1`,
+    );
+    const [cad] = await rows<{ area: number | null }>(
+      tx,
+      sql`SELECT sum(area_m2)::float8 AS area FROM parcel_references WHERE land_parcel_id = ${landParcelId} AND kind = 'cadastre' AND attrs->>'source' = 'cvi'`,
+    );
+    return {
+      landParcelId,
+      campaign,
+      ...s,
+      areas: { parcelM2: parcel?.area ?? null, pacM2: pac?.area ?? null, pacYear: pac?.year ?? null, cviM2: s.areaM2, cadastreM2: cad?.area ?? null },
+    };
+  });
+}
+
+/** Couches de la carte (R-PLT-2) : une ligne par parcelle qui porte des plantations en place à `at`. */
+export async function vineParcelLayers(db: Database, farmId: string, at?: string): Promise<VineParcelLayer[]> {
+  const day = at ?? new Date().toISOString();
+  const campaign = vineCampaignOf(day);
+  return withFarm(db, farmId, async (tx) => {
+    const byParcel = new Map<string, VinePlanting[]>();
+    for (const p of await plantingsAt(tx, day)) {
+      if (!p.landParcelId || p.status !== "planted") continue;
+      byParcel.set(p.landParcelId, [...(byParcel.get(p.landParcelId) ?? []), p]);
+    }
+    return [...byParcel].map(([landParcelId, ps]) => {
+      const s = summaryOf(ps, campaign);
+      const products = new Map<string, { area: number; appellation: string | null }>();
+      for (const p of ps) {
+        const key = p.productLabel ?? "Sans produit";
+        const cur = products.get(key) ?? { area: 0, appellation: p.appellation };
+        products.set(key, { area: cur.area + p.areaM2, appellation: cur.appellation });
+      }
+      const [product] = [...products].sort((a, b) => b[1].area - a[1].area);
+      return {
+        landParcelId,
+        areaM2: s.areaM2,
+        dominantVariety: s.dominantVariety?.label ?? null,
+        meanAgeYears: s.meanAgeYears,
+        dominantProduct: product?.[0] ?? null,
+        appellation: product?.[1].appellation ?? null,
+        youngAreaM2: s.youngAreaM2,
+      };
+    });
+  });
 }

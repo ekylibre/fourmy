@@ -73,7 +73,7 @@ describe("temps de travaux d'une personne", () => {
     expect(await screen.findByText("21,5 h")).toBeInTheDocument();
     expect(screen.getByText("Campagne 2026")).toBeInTheDocument();
     expect(screen.getByLabelText("Heures par mois (texte)")).toHaveTextContent("juin 26 : 21,5 h");
-    expect(screen.getByText("Vigne")).toBeInTheDocument();
+    expect(screen.getByText("Vigne", { selector: "td" })).toBeInTheDocument();
     expect(screen.getByText("81 %")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Pulvérisation" })).toHaveAttribute("href", expect.stringContaining("/interventions/00000000-0000-7000-8000-000000000401"));
     expect(screen.getByText("Les Rouffiats")).toBeInTheDocument();

@@ -130,10 +130,12 @@ describe("pied du menu", () => {
 });
 
 describe("onglets de « Ma ferme »", () => {
-  it("dans l'ordre : Identité, Équipe, Sites et cartes, Données IGN, Accès externes, Préférences", async () => {
+  it("dans l'ordre : Identité, Équipe, Sites et cartes, Données IGN, Accès externes, Vigne (ferme viticole), Préférences", async () => {
     renderApp(`/f/${FARM}/farm`);
     await screen.findByRole("tab", { name: "Identité", selected: true }, { timeout: 10_000 });
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Identité", "Équipe", "Sites et cartes", "Données IGN", "Accès externes", "Préférences"]);
+    // La ferme de démonstration a une activité viticole : onglet « Vigne » (lot VI6).
+    await screen.findByRole("tab", { name: "Vigne" });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Identité", "Équipe", "Sites et cartes", "Données IGN", "Accès externes", "Vigne", "Préférences"]);
   });
 
   it("responsable : Préférences regroupe Entretien, Parcours et Marques ; un ancien lien y défile", async () => {

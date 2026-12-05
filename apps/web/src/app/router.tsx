@@ -6,6 +6,7 @@ import { Alert, Button, Center, Stack } from "@mantine/core";
 import { Layout } from "../components/Layout";
 import { Loading } from "../components/states";
 import { CellarPage } from "../features/cellar/CellarPage";
+import { PlantingsPage } from "../features/vine/PlantingsPage";
 import { FarmHome } from "../components/FarmHome";
 import { FarmsPage } from "../features/farms/FarmsPage";
 import { OnboardingFarmPage } from "../features/onboarding/OnboardingFarmPage";
@@ -218,6 +219,7 @@ const pages = [
       { path: "interventions/:interventionId/edit", element: <InterventionEditPage /> },
       { path: "stocks", element: <StockPage /> },
       { path: "cellar", element: <CellarPage /> },
+      { path: "vine/plantings", element: <PlantingsPage /> },
       { path: "register", element: <RegisterPage /> },
       { path: "control/:kind", element: <Suspense fallback={<Loading />}><ControlPage /></Suspense> },
       { path: "seeds", element: <SeedsPage /> },

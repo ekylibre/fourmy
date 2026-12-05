@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "../context.js";
 import { parcelRoutes } from "./parcels.js";
+import { vineRoutes } from "./vine.js";
 import { inventoryRoutes } from "./inventory.js";
 import { registerRoutes } from "./registers.js";
 import { trackRoutes } from "./tracks.js";
@@ -46,6 +47,7 @@ export const farmRoutes = new Hono<Env>()
   .route("/", accessRoutes)
   .route("/", ignRoutes)
   .route("/", parcelRoutes)
+  .route("/", vineRoutes)
   .route("/", activityRoutes)
   .route("/", certificationRoutes)
   .route("/", certificationControlRoutes)

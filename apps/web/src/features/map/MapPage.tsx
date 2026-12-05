@@ -18,6 +18,8 @@ import { ParcelDelays } from "./ParcelDelays";
 import { indexColor } from "@fourmy/contracts";
 import { byParcel, imageFor, useParcelIndicesAt, useRemoteSensingStatus, useSatelliteLayer, useVegetationIndex } from "../remote-sensing/remote-sensing";
 import { ParcelIndex, SatelliteControl } from "../remote-sensing/SatelliteControl";
+import { useVineLayers } from "../vine/queries";
+import { NO_VINE_COLOR, VINE_LAYER_LABELS, vineLayer, type VineLayerMode } from "../vine/vineLayers";
 
 /** Carte 2D : parcellaire à la date de la frise, bâtiments, trace GPS du jour (US-1). */
 export function MapPage() {
@@ -34,6 +36,11 @@ export function MapPage() {
   const [equipment, setEquipment] = useState<string | null>(null);
   const [showTrack, setShowTrack] = useState(false);
   const [showLandscape, setShowLandscape] = useState(true);
+  // Couches viticoles (lot VI6) : cépage, âge, produit, d'après les plantations du CVI.
+  const vine = useVineLayers(farm.id, day);
+  const [vineMode, setVineMode] = useState<VineLayerMode | "none">("none");
+  const vineColors = useMemo(() => (vine.data?.length && vineMode !== "none" ? vineLayer(vine.data, vineMode) : null), [vine.data, vineMode]);
+  const vineOf = useMemo(() => new Map((vine.data ?? []).map((l) => [l.landParcelId, l])), [vine.data]);
   // Éléments du paysage déclarés à la PAC (import TelePAC) : haies, arbres, mares, ZDH.
   const landscape = useQuery({
     queryKey: ["landscape-features", farm.id],
@@ -69,6 +76,7 @@ export function MapPage() {
     const ndvi = byParcel(rs.data);
     // « Par parcelle » : couleur de sa dernière valeur exploitable de l'indice ; gris sans mesure.
     const colorOf = (id: string) => {
+      if (vineColors) return vineColors.colorOf.get(id) ?? NO_VINE_COLOR;
       if (sat !== "parcels") return NATURE_COLORS[nature.get(id) ?? "none"];
       const v = ndvi.get(id);
       return v && v.mean !== null && (v.status === "ok" || v.status === "stale") ? indexColor(index, v.mean) : "#8A948E";
@@ -84,7 +92,8 @@ export function MapPage() {
           areaM2: p.version.areaM2,
           nature: nature.get(p.id) ?? "none",
           color: colorOf(p.id),
-          variety: p.version.viti?.variety ?? null,
+          // Cépage : plantations du CVI d'abord, sinon la donnée viticole reprise d'Ekylibre.
+          variety: vineOf.get(p.id)?.dominantVariety ?? p.version.viti?.variety ?? null,
         },
       })),
     };
@@ -95,7 +104,7 @@ export function MapPage() {
         .map((p) => ({ type: "Feature", geometry: p.version.footprint as unknown as Geometry, properties: { name: p.name } })),
     };
     return { parcels, places };
-  }, [snap.data, rs.data, sat, index]);
+  }, [snap.data, rs.data, sat, index, vineColors, vineOf]);
   const satellite = imageFor(rs.data, sat);
   const selectedIndex = selected ? byParcel(rs.data).get(String(selected.id)) : undefined;
 
@@ -145,7 +154,7 @@ export function MapPage() {
                 home={mapPrefs.home}
                 onSelect={setSelected}
                 satellite={satellite}
-                fillOpacity={satellite ? 0 : sat === "parcels" ? 0.75 : 0.4}
+                fillOpacity={satellite ? 0 : sat === "parcels" || vineColors ? 0.75 : 0.4}
                 landscape={showLandscape ? landscape.data : undefined}
               />
             </MapBoundary>
@@ -191,6 +200,34 @@ export function MapPage() {
                 </Stack>
               )}
             </Paper>
+            {!!vine.data?.length && (
+              <Paper p="md" aria-label="Couches vigne">
+                <Title order={4} mb="xs">
+                  Vigne
+                </Title>
+                <SegmentedControl
+                  size="xs"
+                  value={vineMode}
+                  onChange={(v) => setVineMode(v as VineLayerMode | "none")}
+                  data={[{ value: "none", label: "Cultures" }, ...(Object.keys(VINE_LAYER_LABELS) as VineLayerMode[]).map((k) => ({ value: k, label: VINE_LAYER_LABELS[k] }))]}
+                />
+                {vineColors && (
+                  <Stack gap={4} mt="xs" aria-label="Légende vigne">
+                    {vineColors.legend.map((l) => (
+                      <Group key={l.label} gap={6} wrap="nowrap">
+                        <span style={{ width: 12, height: 12, borderRadius: 2, background: l.color, display: "inline-block", flex: "none" }} />
+                        <Text size="xs" lineClamp={1}>
+                          {l.label}
+                        </Text>
+                        <Text size="xs" c="dimmed" className="lv-num" ml="auto">
+                          {area(l.areaM2)}
+                        </Text>
+                      </Group>
+                    ))}
+                  </Stack>
+                )}
+              </Paper>
+            )}
             <SatelliteControl farmId={farm.id} enabled={rsEnabled} data={rs.data} layer={sat} onChange={setSat} index={idx} onIndexChange={setIdx} />
             {selected && (
               <Paper p="md">
@@ -198,6 +235,12 @@ export function MapPage() {
                 <Text>{area(Number(selected.areaM2))}</Text>
                 <Text c="dimmed">{NATURE_LABELS[String(selected.nature)] ?? "Sans production cette campagne"}</Text>
                 {typeof selected.variety === "string" && selected.variety !== "null" && <Badge color="lichen">{selected.variety}</Badge>}
+                {vineOf.get(String(selected.id)) && (
+                  <Text size="sm" c="dimmed">
+                    {vineOf.get(String(selected.id))!.meanAgeYears !== null ? `Vigne de ${Math.round(vineOf.get(String(selected.id))!.meanAgeYears!)} ans en moyenne` : "Âge inconnu"}
+                    {vineOf.get(String(selected.id))!.dominantProduct ? ` · ${vineOf.get(String(selected.id))!.dominantProduct!.replace(/^Vin destiné à l'élaboration (de |d')/i, "")}` : ""}
+                  </Text>
+                )}
                 {rsEnabled && <ParcelIndex item={selectedIndex} index={index} />}
                 <ParcelDelays farmId={farm.id} parcelId={String(selected.id)} at={at} />
                 <Button component={Link} to={`/f/${farm.id}/land-parcels/${String(selected.id)}${location.search}`} variant="light" size="xs" w="fit-content">
