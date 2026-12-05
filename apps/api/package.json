@@ -14,7 +14,8 @@
     "seed:dev": "node dist/cli/seed-dev.js",
     "seeds:attach": "node dist/cli/seeds-attach.js",
     "worker": "node dist/worker.js",
-    "demo:load": "node dist/cli/demo-load.js"
+    "demo:load": "node dist/cli/demo-load.js",
+    "farms:export": "node dist/cli/export-farms.js"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.12",

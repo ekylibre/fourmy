@@ -86,6 +86,10 @@ export const importRoutes = new Hono<Env>()
   })
   // Écriture en tâche de fond : 202, puis suivi par GET /imports/:id.
   .post("/imports/:id/apply", requireOwner, async (c) => {
+    // Jeu d'exemple (C-13) : on ne mélange jamais exemple et réel ; le titulaire repart d'abord à vide.
+    if (c.get("dataMode") === "sample") {
+      return problem(c, 409, "Ferme d'exemple", "Cette ferme contient le jeu d'exemple : choisissez « Repartir à vide pour mes données » avant d'importer vos fichiers.");
+    }
     // Sauvegarde Ekylibre restaurée : la migration est confiée au worker.
     const id = uuidParam(c, "id");
     const current = await getRun(db(), c.get("farmId"), id);

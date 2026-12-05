@@ -49,6 +49,7 @@ import { useControlAvailability } from "../features/certification/controls";
 import { useProposals } from "../features/proposals/queries";
 import { Timeline } from "./Timeline";
 import { UserMenu } from "./UserMenu";
+import { SampleDataBanner } from "./SampleDataBanner";
 
 /**
  * `when` : entrée affichée seulement si une parcelle porte cette certification pendant la campagne de la frise (D2),
@@ -359,6 +360,7 @@ export function Layout() {
       <AppShell.Main>
         <Timeline />
         <div style={{ padding: "var(--mantine-spacing-lg)" }}>
+          <SampleDataBanner />
           <Outlet />
         </div>
       </AppShell.Main>

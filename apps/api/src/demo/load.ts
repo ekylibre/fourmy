@@ -142,7 +142,7 @@ export async function loadDemo(
 }
 
 /** Positions par COPY (la table n'a pas d'`id` : `loadFixture` ne sait pas la charger). */
-async function copyPositions(tx: Sql, farmId: string, positions: DemoPosition[]): Promise<void> {
+export async function copyPositions(tx: Sql, farmId: string, positions: DemoPosition[]): Promise<void> {
   if (!positions.length) return;
   const writable = await tx.unsafe(
     "COPY positions (farm_id, binding_id, time, point, speed, heading, attrs) FROM STDIN WITH (FORMAT csv)",

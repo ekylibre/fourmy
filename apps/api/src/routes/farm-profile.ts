@@ -3,6 +3,7 @@ import type { ZodType } from "zod";
 import { farmCertificationWrite, farmDisplay, farmProfileIdentity, farmSiteWrite, farmSpraying } from "@fourmy/contracts";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
+import { resetSampleForRealData } from "../provisioning/sample.js";
 import { GeocodeRateLimited, GeocodeUnavailable, geocodeReverse, geocodeSearch } from "../geocode.js";
 import {
   createFarmCertification,
@@ -59,6 +60,14 @@ async function refreshIgn(c: Parameters<typeof domainCtx>[0]) {
 
 export const farmProfileRoutes = new Hono<Env>()
   .get("/farm", async (c) => c.json(await getProfile(db(), c.get("farmId"), c.get("role") === "owner")))
+  // Données de la ferme (C-12, C-13) : vide, jeu d'exemple ou réelles ; bandeau « Données d'exemple ».
+  .get("/farm/data", (c) => c.json({ dataMode: c.get("dataMode") }))
+  // « Repartir à vide pour mes données » : le titulaire efface le jeu d'exemple, la ferme passe en réel.
+  .post("/farm/data/reset", requireOwner, async (c) => {
+    if (c.get("dataMode") !== "sample") return problem(c, 409, "Conflit", "Seul un jeu d'exemple se vide ainsi : vos données réelles restent.");
+    await resetSampleForRealData(c.get("farmId"));
+    return c.json({ dataMode: "real" });
+  })
   // Assistant de premier démarrage (lot IM6) : étape courante, ou fin.
   .put("/farm/onboarding", requireOwner, async (c) => c.json(await saveOnboarding(db(), c.get("farmId"), await body(c, onboardingWrite))))
   .put("/farm/identity", requireOwner, async (c) => c.json(await putIdentity(db(), c.get("farmId"), domainCtx(c), await body(c, farmProfileIdentity))))
