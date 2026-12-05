@@ -38,7 +38,7 @@ import type {
   Snapshot,
   TreatmentPurpose,
 } from "@fourmy/contracts";
-import { isIrrigation } from "@fourmy/contracts";
+import { isHarvestReception, isIrrigation } from "@fourmy/contracts";
 import { irrigationBody, irrigationDraft, IrrigationFields, type IrrigationDraft } from "./IrrigationFields";
 import { kgN, nitrogenNote, useFertilizers } from "../fertilization/fertilization";
 import type { FertilizationCheckRequest } from "@fourmy/contracts";
@@ -64,6 +64,7 @@ import { CrewsEditor, CrewsSummary, PeriodsEditor, crewRowsOf, crewsBody, newCre
 import { ComplianceSummary, TreatmentCheckView, useComplianceCheck, type ComplianceDraft } from "./CompliancePanel";
 import { AppellationCheckSection, CertificationCheckSection, useAppellationCheck, useCertificationCheck } from "../certification/controls";
 import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
+import { ReceptionFields, receptionBody, receptionDraft, receptionShares } from "./ReceptionFields";
 import type { Activity, InterventionWeather, MixtureDose } from "@fourmy/contracts";
 import type { FeatureCollection, Geometry } from "geojson";
 import { SprayingConditions, WeatherFields, type WeatherRequestDraft } from "../weather/Weather";
@@ -117,6 +118,8 @@ export interface FormInitial {
   mode?: "planned" | "done";
   nature?: MaintenanceNature | null;
   problem?: string;
+  /** Vendange : ouvrir le ticket de réception (page Vendanges, lot VI9b). */
+  reception?: boolean;
   /** Parcelles ciblées (signalement satellite d'une récolte probable, lot Z). */
   landParcelIds?: string[];
   /** Brouillon tiré de parcours GPS (lot P) : attelage, périodes, cibles, parcours à rattacher. */
@@ -214,6 +217,10 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
   const [maint, setMaint] = useState<MaintenanceDraft>(() => draftFrom(planned, initial));
   // Vigne (lot VI7) : options de la procédure, yeux par pied, plantations travaillées.
   const [vine, setVine] = useState<VineDraft>(() => vineDraft(planned));
+  // Vendange : ticket de réception (lot VI9b).
+  const [reception, setReception] = useState(() =>
+    receptionDraft(planned, planned?.reception ? local(planned.reception.receivedAt) : start, !planned && !!initial?.reception),
+  );
   // Irrigation (lot AC) : dose d'eau et matériel.
   const [irrigation, setIrrigation] = useState<IrrigationDraft>(() =>
     planned?.irrigation ? irrigationDraft(planned.irrigation) : irrigationDraft(initial?.depthMm ? { depthMm: initial.depthMm } : null),
@@ -386,6 +393,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
   };
 
   const body = () => {
+    const shares = code && isHarvestReception(code) ? receptionShares(reception, parcels) : null;
     const quantity = (rows: QuantityRow[]) => rows.filter((r) => r.articleId && r.quantity !== "");
     const location = (to: string | null) => {
       if (!to) return undefined;
@@ -405,9 +413,11 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
               const extra = targetExtras.get(id);
               // Plantations choisies (vigne) : la surface travaillée est la leur (recalculée par l'API).
               const chosen = procedure?.category === "vine" ? vine.plantings[id] : undefined;
+              const share = shares?.get(id);
               return {
                 kind: "land_parcel",
                 id,
+                ...(share !== undefined ? { share } : {}),
                 ...(chosen?.ids.length ? { plantingIds: chosen.ids, workedAreaM2: chosen.areaM2 } : extra?.workedAreaM2 ? { workedAreaM2: extra.workedAreaM2 } : {}),
                 ...(extra?.workingZone && !chosen?.ids.length ? { workingZone: extra.workingZone } : {}),
               };
@@ -438,6 +448,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
       crews: inCrews ? crewsBody(crews) : [],
       purposes,
       ...vineBody(procedure, purposes, vine),
+      ...receptionBody(code, reception, toIso),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       ...(justification.trim() ? { justification: justification.trim() } : {}),
       ...(shape === "treatment" ? { bbch } : {}),
@@ -1048,6 +1059,16 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
                 parcelName={(id) => snapshot.landParcels.find((p) => p.id === id)?.name ?? "parcelle"}
                 value={vine}
                 onChange={setVine}
+              />
+            )}
+
+            {code && isHarvestReception(code) && (
+              <ReceptionFields
+                value={reception}
+                onChange={setReception}
+                containers={snapshot.containers}
+                parcels={parcels}
+                parcelName={(id) => snapshot.landParcels.find((p) => p.id === id)?.name ?? "parcelle"}
               />
             )}
 

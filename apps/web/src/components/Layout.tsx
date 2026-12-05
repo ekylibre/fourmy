@@ -1,9 +1,43 @@
-import { ActionIcon, Anchor, AppShell, Badge, Box as MBox, Indicator, Tooltip, Burger, Group, NavLink, Stack, Text } from "@mantine/core";
+import {
+  ActionIcon,
+  Anchor,
+  AppShell,
+  Badge,
+  Box as MBox,
+  Indicator,
+  Tooltip,
+  Burger,
+  Group,
+  NavLink,
+  Stack,
+  Text,
+} from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useHasVine } from "../features/vine/queries";
-import { BadgeCheck, Box, Boxes, Grid3x3, Leaf, ClipboardList, Database, Euro, FileText, LayoutDashboard, Map, Plug, Scale, Wine, Grape, FlaskConical, Sprout, Tractor, Wheat, type LucideIcon } from "lucide-react";
+import {
+  BadgeCheck,
+  Box,
+  Boxes,
+  Grid3x3,
+  Leaf,
+  ClipboardList,
+  Database,
+  Euro,
+  FileText,
+  LayoutDashboard,
+  Map,
+  Plug,
+  Scale,
+  Wine,
+  Grape,
+  FlaskConical,
+  Sprout,
+  Tractor,
+  Wheat,
+  type LucideIcon,
+} from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router";
 import { Wordmark } from "@fourmy/ui-lyvre";
 import type { AccessModule } from "@fourmy/contracts";
@@ -34,7 +68,12 @@ type NavItem = {
   module?: AccessModule;
   noGuest?: boolean;
 };
-type NavGroup = { label: string; icon: LucideIcon; ownerOnly?: boolean; children: NavItem[] };
+type NavGroup = {
+  label: string;
+  icon: LucideIcon;
+  ownerOnly?: boolean;
+  children: NavItem[];
+};
 type NavEntry = NavItem | NavGroup;
 
 /**
@@ -51,26 +90,76 @@ export const NAVIGATION: NavEntry[] = [
     children: [
       { path: "/map", label: "Plan 2D", icon: Map, module: "parcels" },
       { path: "/3d-plan", label: "Plan 3D", icon: Box, noGuest: true },
-      { path: "/prescriptions", label: "Modulation", icon: Grid3x3, module: "fertilization" },
+      {
+        path: "/prescriptions",
+        label: "Modulation",
+        icon: Grid3x3,
+        module: "fertilization",
+      },
     ],
   },
-  { path: "/activities", label: "Activités", icon: Sprout, module: "activities" },
-  { path: "/interventions", label: "Interventions", icon: ClipboardList, module: "interventions" },
+  {
+    path: "/activities",
+    label: "Activités",
+    icon: Sprout,
+    module: "activities",
+  },
+  {
+    path: "/interventions",
+    label: "Interventions",
+    icon: ClipboardList,
+    module: "interventions",
+  },
   {
     label: "Vigne",
     icon: Grape,
-    children: [{ path: "/vine/plantings", label: "Plantations", icon: Grape, when: "vine", module: "parcels" }],
+    children: [
+      {
+        path: "/vine/plantings",
+        label: "Plantations",
+        icon: Grape,
+        when: "vine",
+        module: "parcels",
+      },
+      {
+        path: "/vine/harvest",
+        label: "Vendanges",
+        icon: Grape,
+        when: "vine",
+        module: "parcels",
+      },
+    ],
   },
-  { path: "/equipments", label: "Matériels", icon: Tractor, module: "equipments" },
+  {
+    path: "/equipments",
+    label: "Matériels",
+    icon: Tractor,
+    module: "equipments",
+  },
   { path: "/economics", label: "Économique", icon: Euro, module: "economics" },
   {
     label: "Stocks",
     icon: Boxes,
     children: [
-      { path: "/stocks", label: "État des stocks", icon: Boxes, module: "stocks" },
+      {
+        path: "/stocks",
+        label: "État des stocks",
+        icon: Boxes,
+        module: "stocks",
+      },
       { path: "/seeds", label: "Semences", icon: Wheat, module: "stocks" },
-      { path: "/phyto", label: "Produits phyto", icon: FlaskConical, module: "phyto" },
-      { path: "/fertilizers", label: "Fertilisants", icon: Leaf, module: "fertilization" },
+      {
+        path: "/phyto",
+        label: "Produits phyto",
+        icon: FlaskConical,
+        module: "phyto",
+      },
+      {
+        path: "/fertilizers",
+        label: "Fertilisants",
+        icon: Leaf,
+        module: "fertilization",
+      },
       { path: "/cellar", label: "Chai", icon: Wine, module: "stocks" },
     ],
   },
@@ -78,10 +167,32 @@ export const NAVIGATION: NavEntry[] = [
     label: "Réglementaire",
     icon: Scale,
     children: [
-      { path: "/register", label: "Registre phyto", icon: FileText, module: "phyto" },
-      { path: "/fertilization", label: "Fertilisation azotée", icon: Leaf, module: "fertilization" },
-      { path: "/control/hve", label: "Contrôle HVE", icon: BadgeCheck, when: "hve", module: "certifications" },
-      { path: "/control/ab", label: "Contrôle AB", icon: BadgeCheck, when: "ab", module: "certifications" },
+      {
+        path: "/register",
+        label: "Registre phyto",
+        icon: FileText,
+        module: "phyto",
+      },
+      {
+        path: "/fertilization",
+        label: "Fertilisation azotée",
+        icon: Leaf,
+        module: "fertilization",
+      },
+      {
+        path: "/control/hve",
+        label: "Contrôle HVE",
+        icon: BadgeCheck,
+        when: "hve",
+        module: "certifications",
+      },
+      {
+        path: "/control/ab",
+        label: "Contrôle AB",
+        icon: BadgeCheck,
+        when: "ab",
+        module: "certifications",
+      },
     ],
   },
   {
@@ -116,10 +227,11 @@ export function guestHome(farm: MyFarm): string | null {
   return null;
 }
 
-
 /** Entrée active : égalité pour le tableau de bord, préfixe de segment sinon. */
 export function isActivePath(current: string, path: string): boolean {
-  return path === "" ? current === "" || current === "/" : current === path || current.startsWith(`${path}/`);
+  return path === ""
+    ? current === "" || current === "/"
+    : current === path || current.startsWith(`${path}/`);
 }
 
 /** Coquille : en-tête, navigation (night), frise temporelle, contenu. */
@@ -129,12 +241,17 @@ export function Layout() {
   const staging = useIsStaging();
   const [opened, { toggle, close }] = useDisclosure();
   const { day } = useAt();
-  const availability = useControlAvailability(farm.id, Number(day.slice(0, 4))).data;
+  const availability = useControlAvailability(
+    farm.id,
+    Number(day.slice(0, 4)),
+  ).data;
   const location = useLocation();
   const base = `/f/${farm.id}`;
   const current = location.pathname.slice(base.length);
   const hasVine = useHasVine(farm.id, Number(day.slice(0, 4)));
-  const visible = (e: NavItem) => navAllowed(farm, e) && (!e.when || (e.when === "vine" ? hasVine : !!availability?.[e.when]));
+  const visible = (e: NavItem) =>
+    navAllowed(farm, e) &&
+    (!e.when || (e.when === "vine" ? hasVine : !!availability?.[e.when]));
   const linkTo = (path: string) => `${base}${path}${location.search}`; // garde ?at=
   // Sous-menus : ouverts sur la section active, sinon au clic.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
@@ -151,26 +268,48 @@ export function Layout() {
   );
 
   return (
-    <AppShell header={{ height: 56 }} navbar={{ width: 240, breakpoint: "sm", collapsed: { mobile: !opened } }} padding={0}>
+    <AppShell
+      header={{ height: 56 }}
+      navbar={{ width: 240, breakpoint: "sm", collapsed: { mobile: !opened } }}
+      padding={0}
+    >
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="md" wrap="nowrap">
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menu" />
+            <Burger
+              opened={opened}
+              onClick={toggle}
+              hiddenFrom="sm"
+              size="sm"
+              aria-label="Menu"
+            />
             <MBox visibleFrom="xs">
               <Link to="/farms" style={{ textDecoration: "none" }}>
                 <Wordmark />
               </Link>
             </MBox>
             {staging && (
-              <Tooltip label="Recette : environnement de test d'Ekylibre, séparé de la production" multiline w={280}>
+              <Tooltip
+                label="Recette : environnement de test d'Ekylibre, séparé de la production"
+                multiline
+                w={280}
+              >
                 <Badge color="brique" variant="filled" aria-label="Recette">
                   Recette
                 </Badge>
               </Tooltip>
             )}
             {demo && (
-              <Tooltip label={`Démonstration (jeu ${demo.version}, licence CC BY-SA 4.0) : données remises à zéro chaque nuit`} multiline w={280}>
-                <Badge color="orange" variant="light" aria-label="Démonstration">
+              <Tooltip
+                label={`Démonstration (jeu ${demo.version}, licence CC BY-SA 4.0) : données remises à zéro chaque nuit`}
+                multiline
+                w={280}
+              >
+                <Badge
+                  color="orange"
+                  variant="light"
+                  aria-label="Démonstration"
+                >
                   Démo
                 </Badge>
               </Tooltip>
@@ -185,28 +324,34 @@ export function Layout() {
 
       <AppShell.Navbar className="lv-nav" p="sm">
         <Stack gap={4} component="nav" aria-label="Menu principal">
-          {NAVIGATION.filter((e) => !e.ownerOnly || farm.role === "owner").map((entry) => {
-            if (!isGroup(entry)) return visible(entry) ? item(entry) : null;
-            if (!entry.children.some(visible)) return null;
-            const active = entry.children.some((c) => isActivePath(current, c.path));
-            const Icon = entry.icon;
-            return (
-              <NavLink
-                key={entry.label}
-                component="button"
-                type="button"
-                aria-expanded={toggled[entry.label] ?? active}
-                label={entry.label}
-                leftSection={<Icon size={18} />}
-                active={active && !(toggled[entry.label] ?? active)}
-                opened={toggled[entry.label] ?? active}
-                onChange={(o) => setToggled((t) => ({ ...t, [entry.label]: o }))}
-                childrenOffset={18}
-              >
-                {entry.children.filter(visible).map(item)}
-              </NavLink>
-            );
-          })}
+          {NAVIGATION.filter((e) => !e.ownerOnly || farm.role === "owner").map(
+            (entry) => {
+              if (!isGroup(entry)) return visible(entry) ? item(entry) : null;
+              if (!entry.children.some(visible)) return null;
+              const active = entry.children.some((c) =>
+                isActivePath(current, c.path),
+              );
+              const Icon = entry.icon;
+              return (
+                <NavLink
+                  key={entry.label}
+                  component="button"
+                  type="button"
+                  aria-expanded={toggled[entry.label] ?? active}
+                  label={entry.label}
+                  leftSection={<Icon size={18} />}
+                  active={active && !(toggled[entry.label] ?? active)}
+                  opened={toggled[entry.label] ?? active}
+                  onChange={(o) =>
+                    setToggled((t) => ({ ...t, [entry.label]: o }))
+                  }
+                  childrenOffset={18}
+                >
+                  {entry.children.filter(visible).map(item)}
+                </NavLink>
+              );
+            },
+          )}
         </Stack>
         <AppVersion />
       </AppShell.Navbar>
@@ -227,11 +372,26 @@ export function Layout() {
  */
 function ProposalsButton({ farmId }: { farmId: string }) {
   const pending = useProposals(farmId, "pending").data?.pending ?? 0;
-  const label = pending ? `${pending} proposition${pending > 1 ? "s" : ""} à valider` : "Propositions à valider";
+  const label = pending
+    ? `${pending} proposition${pending > 1 ? "s" : ""} à valider`
+    : "Propositions à valider";
   return (
     <Tooltip label={label}>
-      <Indicator label={pending} size={16} color="brique" disabled={!pending} offset={4}>
-        <ActionIcon component={Link} to={`/f/${farmId}/a-valider`} variant="subtle" size="lg" radius="md" aria-label={label}>
+      <Indicator
+        label={pending}
+        size={16}
+        color="brique"
+        disabled={!pending}
+        offset={4}
+      >
+        <ActionIcon
+          component={Link}
+          to={`/f/${farmId}/a-valider`}
+          variant="subtle"
+          size="lg"
+          radius="md"
+          aria-label={label}
+        >
           <img src="/favicon.svg" alt="" width={28} height={28} />
         </ActionIcon>
       </Indicator>
@@ -254,7 +414,9 @@ function AppVersion() {
     queryFn: async () => {
       const r = await fetch("/version.json");
       if (!r.ok) return null;
-      const body = (await r.json().catch(() => null)) as { version?: unknown } | null;
+      const body = (await r.json().catch(() => null)) as {
+        version?: unknown;
+      } | null;
       return typeof body?.version === "string" ? body.version : null;
     },
     retry: false,
@@ -263,7 +425,14 @@ function AppVersion() {
   return (
     <Text className="lv-nav-foot" mt="auto" pt="md">
       {version.data ? (
-        <Anchor href={CHANGELOG_URL} target="_blank" rel="noopener" inherit c="inherit" aria-label={`Version ${version.data}, nouveautés sur fourmy.org`}>
+        <Anchor
+          href={CHANGELOG_URL}
+          target="_blank"
+          rel="noopener"
+          inherit
+          c="inherit"
+          aria-label={`Version ${version.data}, nouveautés sur fourmy.org`}
+        >
           Version {version.data}
         </Anchor>
       ) : (

@@ -1,5 +1,6 @@
 import { useArea, useMapPrefs } from "../../app/prefs";
 import { MaintenanceSummary } from "../maintenance/MaintenanceFields";
+import { ReceptionSummary } from "./ReceptionFields";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { Badge, Box, Button, Collapse, Grid, Group, Paper, Progress, Stack, Table, Text, Timeline, Title, Tooltip, UnstyledButton } from "@mantine/core";
@@ -413,6 +414,13 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
             <Text size="sm">
               <strong>Plantations travaillées :</strong> {i.targets.reduce((n, t) => n + (t.plantingIds?.length ?? 0), 0)} (surface : leur somme)
             </Text>
+          )}
+          {i.reception && (
+            <ReceptionSummary
+              reception={i.reception}
+              shares={i.targets.filter((t) => t.share !== undefined).map((t) => `${names.parcel.get(t.id) ?? "?"} ${formatNumber(t.share! * 100, 1)} %`)}
+              containerName={(id) => snap.data?.containers.find((c) => c.id === id)?.name ?? "cuve"}
+            />
           )}
           {i.notes && (
             <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>

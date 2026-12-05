@@ -159,8 +159,10 @@ tableau compact plutôt qu'en jauges.
 
 ## Réception de vendange
 
-Une vendange (manuelle ou mécanique) peut porter un **ticket de réception**.
-L'écran de saisie arrive avec le lot VI9b ; l'API est en place.
+Une vendange (manuelle ou mécanique) peut porter un **ticket de réception** :
+bloc « Réception au chai » du formulaire d'intervention, ouvert d'office depuis
+**Vigne → Vendanges** (boutons « Ticket (manuelle) » et « Ticket (machine) »).
+Le ticket s'affiche sur la fiche de l'intervention.
 
 - **Ticket** : numéro (par défaut `R2026-0001`, `R2026-0002`… dans la
   campagne), date et heure, poids et/ou volume, mode, transport, dernier
@@ -186,6 +188,19 @@ L'écran de saisie arrive avec le lot VI9b ; l'API est en place.
   rendement sur la surface en production (jeunes vignes exclues). Par cru,
   le rendement est comparé au maximum de la campagne (réglages vigne) et au
   butoir de 160 hl/ha (CG-8) : un dépassement avertit.
+
+### Page Vendanges
+
+**Vigne → Vendanges** présente une campagne viticole (1er novembre au
+31 octobre) :
+
+- les totaux (tickets, poids, volume, hl à 10 % vol, hl d'alcool pur) ;
+- le **rendement par cru**, comparé au maximum de la campagne ; un dépassement
+  s'affiche en avertissement ;
+- le récapitulatif par parcelle et cépage, les grandeurs estimées marquées ;
+- le **registre de réception**, exportable en CSV ou imprimable (PDF) ;
+- les **contrôles de maturité** au vignoble : parcelle, date, TAV probable,
+  acidité totale, pH, poids de 100 baies, état sanitaire.
 
 ## Réglages vigne (Ma ferme → Vigne)
 
@@ -215,7 +230,7 @@ viticoles ; il ne se change pas ici.
 | POST | `/containers/:id/retire` | réformer un contenant vide : `{retiredOn, reason}` |
 | GET | `/containers/:id/contents?at=` | contenu : volume, alcool pur, TAV, lots ; mouvements hors volume comptés |
 | PUT | `/equipments/:id/cellar` | alambic `{still: {boilerHl, chargeHl, firstHeatingOnly}}` ou pressoir `{press: {kind}}` |
-| GET | `/harvest-receptions?campaign=&format=csv` | registre de réception d'une campagne viticole |
+| GET | `/harvest-receptions?campaign=&format=csv\|pdf` | registre de réception d'une campagne viticole |
 | GET | `/vine/harvest-summary?campaign=` | récapitulatif de vendange et rendement par cru (CG-8) |
 | GET, POST | `/cellar/analyses` | analyses et relevés (maturité au vignoble, vendange, moût, fermentation, vin, eau-de-vie) |
 
