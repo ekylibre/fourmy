@@ -1,6 +1,7 @@
 import { IsoxmlReadError, zipEntries } from "@fourmy/isoxml";
 import { corruptFile, ImportFileError, unsupportedFormat } from "./errors.js";
 import type { ImportFormat } from "./model.js";
+import { decodeCvi, looksLikeCviHeader } from "./cvi.js";
 
 /** Taille maximale d'un fichier déposé (le relais nginx accepte 50 Mo). */
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -30,7 +31,8 @@ function xmlRoot(head: string): string | null {
  * Format d'un fichier déposé, d'après son contenu (le nom ne sert qu'aux
  * messages) : archive zip avec `Field.Json` et `Action.Json` → Geofolia ;
  * XML de racine `producteurs` → TelePAC ; texte dont la première ligne est
- * un en-tête d'échange `EI` → DAPLOS. Sinon, refus explicite.
+ * un en-tête d'échange `EI` → DAPLOS ; CSV dont la première ligne porte les
+ * en-têtes de la fiche de compte des Douanes → CVI. Sinon, refus explicite.
  */
 export function detectFormat(name: string, bytes: Uint8Array): ImportFormat {
   if (bytes.length === 0) throw corruptFile(name, "le fichier est vide.");
@@ -61,5 +63,11 @@ export function detectFormat(name: string, bytes: Uint8Array): ImportFormat {
   const firstLine = head.replace(BOM, "").split(/\r?\n/, 1)[0] ?? "";
   // EI + SIRET de l'émetteur (14 chiffres, parfois moins dans les vieux exports).
   if (/^EI\d{9,14}/.test(firstLine)) return "daplos";
+  // CVI : la première ligne seule, relue en UTF-8 (sinon Windows-1252) pour
+  // comparer les en-têtes accentués ; couper ailleurs risquerait de tomber au
+  // milieu d'un caractère UTF-8 et de faire échouer le décodage.
+  const eol = bytes.subarray(0, 4096).indexOf(0x0a);
+  const cviFirstLine = decodeCvi(bytes.subarray(0, eol < 0 ? 4096 : eol)).replace(/\r$/, "");
+  if (cviFirstLine.includes(";") && looksLikeCviHeader(cviFirstLine)) return "cvi";
   throw unsupportedFormat(name);
 }

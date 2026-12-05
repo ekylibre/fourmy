@@ -195,7 +195,7 @@ export function OnboardingFarmPage() {
               <Group justify="space-between">
                 <Title order={2}>Ma ferme</Title>
                 <FileButton
-                  accept=".zip,.xml,.dap"
+                  accept=".zip,.xml,.dap,.csv"
                   onChange={(f) => f && prefill.mutate(f)}
                 >
                   {(props) => (

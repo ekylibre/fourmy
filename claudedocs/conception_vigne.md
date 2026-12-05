@@ -92,14 +92,14 @@ Cache partagé entre les fermes : ce sont des données publiques, sans RLS, lues
 - Une référence introuvable est gardée en **cache négatif** (`shape` NULL) pendant 7 jours.
 - Le rattachement d'une parcelle viticole à ses parcelles cadastrales passe toujours par `parcel_references` (`kind = 'cadastre'`), qui existe déjà.
 
-### 2.3 Productions et activités viticoles (migration 0091)
+### 2.3 Productions et activités viticoles (migration 0092)
 
 - `activities` gagne `season_start text NULL CHECK (~ '^\d{2}-\d{2}$')`, qui vaut `11-01` par défaut pour `vine_farming` et `wine_making`. Le réglage est par activité.
 - Une production viticole de la campagne N a `started_on = (N-1)-11-01` et `stopped_on = N-10-31`, et `cycle = 'perennial'`. Elle est reconduite chaque année par `fourmy_ensure_vine_productions(farm, year)`, appelée à l'ouverture d'une campagne et après un import.
 - `productions.attrs` (existe, migration 0062) peut porter la destination PAC (`capPrecision`, `interRow`) lue à l'import (R-PAC-2). `productions.planted_on` (0067) n'est pas utilisé pour la vigne : les dates de plantation sont sur les plantations.
 - `farm_settings` gagne la colonne `vine jsonb NOT NULL DEFAULT '{}'` : `{rateKgPerHl, productionDelayYears, maxYield: {[year]: {hlPerHa, cru?}}}`. Elle suit le modèle des colonnes `maintenance` et `onboarding`.
 
-### 2.4 Articles, lots et mouvements (migration 0093)
+### 2.4 Articles, lots et mouvements (migration 0094)
 
 - **`articles.kind`** gagne `must` (moût), `spirit` (eau-de-vie et brouillis) et `byproduct` (marc, lies, têtes, secondes, queues). On garde `harvest` (vendange) et `wine`.
 - **`stock_movements`** gagne :
@@ -115,7 +115,7 @@ Cache partagé entre les fermes : ce sont des données publiques, sans RLS, lues
   - Les autres lots retrouvent leurs origines par `lot_lineage`.
 - **`lot_lineage`** est enfin écrit par l'API, par les transformations (§3.4).
 
-### 2.5 Contenants (migration 0094)
+### 2.5 Contenants (migration 0095)
 
 - `container_versions.kind` gagne `vat` (foudre) et `cask` (fût), en plus de `tank`, `silo` et `barrel`. `barrel` est l'ancien nom de `cask` : il reste lisible, mais on n'en crée plus.
 - `container_versions` gagne `material text NULL` (`stainless`, `concrete`, `fiberglass`, `oak`…) et `attrs jsonb NULL`, qui porte pour un fût : origine du bois, chauffe, année, état (`new`, `red`, `old`).
@@ -124,7 +124,7 @@ Cache partagé entre les fermes : ce sont des données publiques, sans RLS, lues
   - `retired_on date NULL` (réforme).
 - Les **alambics et pressoirs** sont des **matériels** (`equipments`, qui existe déjà), avec `attrs.still = {boilerHl, chargeHl, firstHeatingOnly}` ou `attrs.press = {kind: "pneumatic" | "continuous" | …}`. Ils sont choisis comme **outils** des interventions (CG-9, CG-13), et l'entretien et les compteurs des matériels leur servent tels quels (Q12).
 
-### 2.6 `cellar_analyses` (migration 0094)
+### 2.6 `cellar_analyses` (migration 0095)
 
 | Colonne | Type | Rôle |
 |---|---|---|
@@ -312,7 +312,7 @@ Hors de l'assistant, **Imports → CVI** propose le même écran pour un réimpo
   - `bulk_delivery` (sortie vers un tiers, R-DIS-2).
 - **Distillation** (`distillation`) : `first_heating` (première chauffe) et `second_heating` (bonne chauffe).
 - Les libellés français vont dans `procedure-labels.ts`, les icônes Agric dans `procedure-icons.ts`.
-- **Options métier** (R-INT-2) : un champ `options` par procédure dans le catalogue, par exemple `vine_pruning: ["guyot_simple", "guyot_double", "cordon", "gobelet", "formation", "finishing"]`. La valeur choisie va dans une nouvelle colonne `interventions.options text[] NOT NULL DEFAULT '{}'` (migration 0092), contrôlée par le catalogue. On ne touche pas à `purposes` : il reste réservé aux motifs de traitement, qui alimentent le registre phyto.
+- **Options métier** (R-INT-2) : un champ `options` par procédure dans le catalogue, par exemple `vine_pruning: ["guyot_simple", "guyot_double", "cordon", "gobelet", "formation", "finishing"]`. La valeur choisie va dans une nouvelle colonne `interventions.options text[] NOT NULL DEFAULT '{}'` (migration 0093), contrôlée par le catalogue. On ne touche pas à `purposes` : il reste réservé aux motifs de traitement, qui alimentent le registre phyto.
 
 ### 5.2 Cibles et plantations (R-INT-3)
 
@@ -322,7 +322,7 @@ Hors de l'assistant, **Imports → CVI** propose le même écran pour un réimpo
 
 ### 5.3 Réception de vendange (R-REC)
 
-Une vendange (`manual_vine_harvest` ou `mecanical_vine_harvest`) peut porter un bloc **`interventions.reception jsonb`** (migration 0094) :
+Une vendange (`manual_vine_harvest` ou `mecanical_vine_harvest`) peut porter un bloc **`interventions.reception jsonb`** (migration 0095) :
 
 ```ts
 reception: {
@@ -474,9 +474,9 @@ reception: {
 
 ## 11. Ordre de construction (pour `/sc:workflow`)
 
-1. **Socle vigne** : migrations 0090 et 0091 (numéros définitifs dans `workflow_vigne.md` §1), domaine CVI et plantation, lecteur CVI, TelePAC en vigne, rapprochement, étape `vine` de l'assistant, onglet Plantations. → US-V1 à V3.
+1. **Socle vigne** : migrations 0090 à 0092 (numéros définitifs dans `workflow_vigne.md` §1), domaine CVI et plantation, lecteur CVI, TelePAC en vigne, rapprochement, étape `vine` de l'assistant, onglet Plantations. → US-V1 à V3.
 2. **Interventions au vignoble** : catalogue, options, `plantingIds`, conformité CG-1 à 7. → US-V4.
-3. **Contenants et réception** : migrations 0093 et 0094, API des contenants (et en série), contenus en volume et alcool pur, réception de vendange, registre et récapitulatif. → US-V5.
+3. **Contenants et réception** : migrations 0094 et 0095, API des contenants (et en série), contenus en volume et alcool pur, réception de vendange, registre et récapitulatif. → US-V5.
 4. **Vinification** : forme `cellar`, opérations, filiation, analyses, page Chai. → US-V6.
 5. **Distillation et eaux-de-vie** : forme `distillation`, entonnage, réduction, inventaire, compte d'âge, page Eaux-de-vie, CG-11 à 16. → US-V7.
 6. **Finitions** : conformité Cognac (tableau), mobile et MCP, documentation utilisateur `docs/vigne.md` et `docs/chai.md`, essai complet sur les données pilotes. → US-V8.

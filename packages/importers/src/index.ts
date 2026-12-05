@@ -1,6 +1,6 @@
 /**
  * @fourmy/importers — imports de fichiers agricoles (EDI DAPLOS, export JSON
- * de Geofolia, dossier PAC XML de TelePAC) vers un modèle commun, sans accès
+ * de Geofolia, dossier PAC XML de TelePAC, CVI des Douanes) vers un modèle commun, sans accès
  * à la base ni au réseau (claudedocs/conception_import_onboarding.md §4).
  * Le rapprochement avec la ferme et l'écriture se font dans l'API.
  */
@@ -16,13 +16,16 @@ export * from "./interventions.js";
 export * from "./covers.js";
 export * from "./telepac.js";
 export * from "./daplos.js";
+export * from "./cvi.js";
 
 import { registerReader } from "./readers.js";
 import { readGeofolia } from "./geofolia.js";
 import { readTelepac } from "./telepac.js";
 import { readDaplos } from "./daplos.js";
+import { readCvi } from "./cvi.js";
 
 // Lecteurs disponibles (lots IM2 à IM4).
 registerReader("geofolia", readGeofolia);
 registerReader("telepac", readTelepac);
 registerReader("daplos", readDaplos);
+registerReader("cvi", readCvi);

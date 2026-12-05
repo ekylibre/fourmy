@@ -27,11 +27,11 @@ export function FileImport({ farmId, onAnalyzed }: { farmId: string; onAnalyzed:
       <Stack gap="xs">
         <Text size="sm">
           Exports acceptés : <b>Geofolia</b> « Parcelles et Interventions complet » (.zip), <b>dossier PAC</b> TelePAC (.xml), <b>EDI DAPLOS</b>{" "}
-          (.dap). Le fichier est d'abord analysé : rien n'est écrit avant votre validation.
+          (.dap), <b>CVI</b> des Douanes (fiche de compte, .csv). Le fichier est d'abord analysé : rien n'est écrit avant votre validation.
         </Text>
         <Group>
           <FileButton
-            accept=".zip,.xml,.dap,.edi,application/zip,application/xml,text/xml,text/plain"
+            accept=".zip,.xml,.dap,.edi,.csv,application/zip,application/xml,text/xml,text/plain,text/csv"
             onChange={(file) => {
               if (!file) return;
               setName(file.name);

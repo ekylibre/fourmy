@@ -72,3 +72,35 @@ export async function fetchCadastralParcels(geometry: Geometry, fetchImpl: typeo
     geometry: f.geometry,
   }));
 }
+
+/** Référence cadastrale : INSEE (5), préfixe (3, « 000 » sans), section (2), numéro (4). */
+export interface CadastralRefQuery {
+  insee: string;
+  prefix: string;
+  section: string;
+  number: string;
+}
+
+/**
+ * Parcelle cadastrale d'une référence (import du CVI, claudedocs/
+ * conception_vigne.md §4.3) ; null si le cadastre ne la connaît pas
+ * (parcelle divisée ou renumérotée). L'API Carto veut une section sur
+ * 2 caractères (« 0A ») et un numéro sur 4 chiffres ; le préfixe d'une
+ * commune absorbée passe par `com_abs`.
+ */
+export async function fetchCadastralParcelByRef(ref: CadastralRefQuery, fetchImpl: typeof fetch = fetch, base = API_CARTO): Promise<CadastralParcel | null> {
+  const q = new URLSearchParams({ code_insee: ref.insee, section: ref.section.padStart(2, "0"), numero: ref.number.padStart(4, "0") });
+  if (ref.prefix && ref.prefix !== "000") q.set("com_abs", ref.prefix);
+  const features = await getFeatures(`${base}/cadastre/parcelle?${q.toString()}`, fetchImpl);
+  const f = features[0];
+  if (!f) return null;
+  return {
+    idu: str(f.properties.idu),
+    section: str(f.properties.section),
+    numero: str(f.properties.numero),
+    commune: str(f.properties.nom_com),
+    inseeCode: str(f.properties.code_insee),
+    areaM2: num(f.properties.contenance),
+    geometry: f.geometry,
+  };
+}

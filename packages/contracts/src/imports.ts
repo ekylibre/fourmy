@@ -7,13 +7,14 @@ import { uuid } from "./primitives.js";
  * La reprise Ekylibre partage le suivi (`source` = `ekylibre:<base>`).
  */
 
-export const importFormat = z.enum(["daplos", "geofolia", "telepac"]);
+export const importFormat = z.enum(["daplos", "geofolia", "telepac", "cvi"]);
 export type ImportFormat = z.infer<typeof importFormat>;
 
 export const IMPORT_FORMAT_LABELS: Record<ImportFormat, string> = {
   daplos: "EDI DAPLOS",
   geofolia: "Geofolia (export JSON)",
   telepac: "TelePAC (dossier PAC XML)",
+  cvi: "CVI (fiche de compte des Douanes, CSV)",
 };
 
 /**
@@ -44,6 +45,8 @@ const identity = z.object({
       country: z.string().optional(),
     })
     .nullable(),
+  /** Numéro CVI (casier viticole), lu dans un CVI. */
+  cvi: z.string().nullable().optional(),
 });
 
 const action = z.enum(["create", "link", "skip"]);
@@ -138,6 +141,9 @@ export const importPreview = z.object({
     capIslets: z.number().int(),
     capParcels: z.number().int(),
     landscape: z.number().int(),
+    /** Plantations de vigne (CVI) et leur surface. */
+    vinePlantings: z.number().int().default(0),
+    vineAreaHa: z.number().default(0),
   }),
   /** Opérations par code AEE et procédure Fourmy proposée. */
   operations: z.array(

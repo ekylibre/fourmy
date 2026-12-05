@@ -15,7 +15,7 @@ const preview: ImportPreview = {
   exportedAt: null,
   campaigns: [2026],
   farm: { identity: { siret: "40000000000003", pacage: null, name: "GAEC PILOTE TEST", email: null, address: null }, siretMatches: true },
-  counts: { parcels: 6, productions: 13, areaHa: 40, history: 25, articles: 30, people: 0, workUnits: 215, capIslets: 0, capParcels: 0, landscape: 0 },
+  counts: { parcels: 6, productions: 13, areaHa: 40, history: 25, articles: 30, people: 0, workUnits: 215, capIslets: 0, capParcels: 0, landscape: 0, vinePlantings: 0, vineAreaHa: 0 },
   operations: [],
   notImported: [],
   warnings: [],
