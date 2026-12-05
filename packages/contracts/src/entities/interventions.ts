@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { harvestReceptionWrite } from "../cellar.js";
 import { uuid, farmId, isoDateTime, geoJsonGeometry, auditFields } from "../primitives.js";
 import { treatmentPurpose } from "../procedures.js";
 import { complianceResult, complianceWrite, iftResult, interventionWeather } from "../phyto.js";
@@ -61,6 +62,11 @@ export const interventionTarget = z.object({
    * surface travaillée devient la somme de leurs surfaces.
    */
   plantingIds: z.array(uuid).min(1).max(500).optional(),
+  /**
+   * Réception de vendange (lot VI9, R-REC-2) : part de la vendange venue de
+   * cette parcelle ; la somme des parts vaut 1. Proposée au prorata des surfaces.
+   */
+  share: z.number().min(0).max(1).optional(),
 });
 export type InterventionTarget = z.infer<typeof interventionTarget>;
 
@@ -249,6 +255,8 @@ const interventionBody = z.object({
   options: z.array(z.string().max(40)).max(20).optional(),
   /** Vigne : yeux francs laissés par pied à la taille (CG-4). */
   vine: vineBlock.optional(),
+  /** Vendange (lot VI9) : ticket de réception, cuves de destination, analyse. */
+  reception: z.lazy(() => harvestReceptionWrite).optional(),
   notes: z.string().trim().max(2000).optional(),
   /** Justification d'un traitement ou d'un apport (Agriculture biologique, annexe II partie I 1.10.2). */
   justification: z.string().trim().max(2000).optional(),
@@ -355,6 +363,7 @@ export const intervention = z
     options: z.array(z.string()).optional(),
     /** Vigne : yeux francs par pied à la taille. */
     vine: vineBlock.nullable().optional(),
+    reception: z.custom<import("../cellar.js").HarvestReception>().nullable().optional(),
     notes: z.string().nullable(),
     /** Stade BBCH du traitement (registre réglementaire) et son libellé. */
     bbch: z.object({ code: z.string(), label: z.string() }).nullable().optional(),

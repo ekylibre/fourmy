@@ -26,7 +26,7 @@ export interface RuleContext {
 }
 
 type Body = Pick<InterventionCompleteWrite, "periods" | "targets" | "inputs" | "outputs" | "purposes"> &
-  Partial<Pick<InterventionPlanWrite, "procedure" | "maintenance" | "tools" | "irrigation" | "sowing">>;
+  Partial<Pick<InterventionPlanWrite, "procedure" | "maintenance" | "tools" | "irrigation" | "sowing" | "reception">>;
 
 const MIN_INPUT_KIND: Partial<Record<ProcedureDefinition["shape"], ArticleKind>> = {
   treatment: "phyto",
@@ -99,7 +99,8 @@ export function validateIntervention(
       errors.push(`Sortie n° ${idx + 1} : précisez où elle est rangée (lieu ou cuve).`);
     }
   });
-  if (mode === "complete" && procedure.shape === "harvest" && body.outputs.length === 0) {
+  // Vendange avec ticket de réception (lot VI9) : les cuves de destination tiennent lieu de sorties.
+  if (mode === "complete" && procedure.shape === "harvest" && body.outputs.length === 0 && !body.reception?.destinations?.length) {
     errors.push("Une récolte demande au moins un produit récolté.");
   }
 

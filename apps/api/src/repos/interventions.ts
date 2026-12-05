@@ -60,6 +60,7 @@ import { addReadingInTx } from "./equipments.js";
 import { buildTrackDraft, linkTrackSessions } from "./track-sessions.js";
 import { attachSowingToCovers } from "./cover-crops.js";
 import { recordAppellationCheck, resolvePlantingTargets, writeVine, type VineBody } from "./vine-interventions.js";
+import { applyReceptionStock, prepareReceptionTargets, writeReception, type ReceptionBody } from "./vine-reception.js";
 
 /**
  * Interventions (docs/interventions.md). L'API parle la forme structurée
@@ -141,6 +142,7 @@ function toIntervention(r: Record<string, unknown>): Intervention {
             : {}),
         ...(p.working_zone ? { workingZone: p.working_zone as never } : {}),
         ...(Array.isArray(a(p).plantingIds) ? { plantingIds: a(p).plantingIds as string[] } : {}),
+        ...(typeof a(p).share === "number" ? { share: a(p).share as number } : {}),
         ...(p.ref_type === "equipment" && meters.has(p.ref_id!) ? { meter: meters.get(p.ref_id!)! } : {}),
       })),
     inputs: of("input")
@@ -184,6 +186,7 @@ function toIntervention(r: Record<string, unknown>): Intervention {
     nitrateCheck: (r.nitrate_check as Intervention["nitrateCheck"]) ?? null,
     certificationCheck: (r.certification_check as Intervention["certificationCheck"]) ?? null,
     appellationCheck: (r.appellation_check as Intervention["appellationCheck"]) ?? null,
+    reception: (r.reception as Intervention["reception"]) ?? null,
     options: (r.options as string[] | null) ?? [],
     vine: (r.vine as Intervention["vine"]) ?? null,
     justification: (r.justification as string | null) ?? null,
@@ -243,7 +246,7 @@ async function readInterventions(tx: Tx, where: SQL, limit = 1000): Promise<Inte
     sql`
       SELECT i.id, i.farm_id, i.procedure, i.status, i.started_at, i.stopped_at, i.origin, i.client_id, i.staffing,
              fourmy_intervention_scope_share(i.id) AS scope_share,
-             i.purposes, i.notes, i.bbch, (SELECT st.label FROM ref_bbch_stages st WHERE st.code = i.bbch) AS bbch_label, i.compliance, i.nitrate_check, i.certification_check, i.appellation_check, i.options, i.vine, i.justification, i.ift, i.weather, i.maintenance, i.irrigation,
+             i.purposes, i.notes, i.bbch, (SELECT st.label FROM ref_bbch_stages st WHERE st.code = i.bbch) AS bbch_label, i.compliance, i.nitrate_check, i.certification_check, i.appellation_check, i.options, i.vine, i.reception, i.justification, i.ift, i.weather, i.maintenance, i.irrigation,
              i.sowing, i.period_precision, i.affects_stock, i.created_at, i.updated_at,
              (SELECT coalesce(json_agg(json_build_object('equipment_id', m.equipment_id, 'value', m.value, 'correction', m.correction,
                                                          'correction_reason', m.correction_reason)), '[]')
@@ -526,9 +529,11 @@ async function crewNames(tx: Tx, body: Body) {
 // Écriture : forme structurée → lignes par rôle
 // ---------------------------------------------------------------------------
 
-async function writeBody(tx: Tx, interventionId: string, body: Body, articles: Map<string, Article>) {
+async function writeBody(tx: Tx, interventionId: string, body: Body, articles: Map<string, Article>, procedure: string) {
   // Vigne : cibles restreintes à des plantations, surface travaillée recalculée (lot VI7).
   await resolvePlantingTargets(tx, body as VineBody);
+  // Vendange avec ticket : part de chaque parcelle d'origine (lot VI9, R-REC-2).
+  await prepareReceptionTargets(tx, procedure, body as unknown as ReceptionBody);
   // Zone travaillée sans surface (modification qui ne renvoie pas la surface) : surface de la zone.
   for (const t of body.targets) {
     if (t.workedAreaM2 || !t.workingZone) continue;
@@ -572,7 +577,11 @@ async function writeBody(tx: Tx, interventionId: string, body: Body, articles: M
       t.id,
       null,
       null,
-      { ...(t.workedAreaM2 ? { workedAreaM2: t.workedAreaM2 } : {}), ...(t.plantingIds?.length ? { plantingIds: t.plantingIds } : {}) },
+      {
+        ...(t.workedAreaM2 ? { workedAreaM2: t.workedAreaM2 } : {}),
+        ...(t.plantingIds?.length ? { plantingIds: t.plantingIds } : {}),
+        ...(t.share !== undefined ? { share: t.share } : {}),
+      },
       t.workingZone,
     );
   }
@@ -875,16 +884,17 @@ export async function planInTx(
     VALUES (${id}, ${farmId}, ${input.procedure}, 'planned', ${bounds.startedAt ?? input.plannedAt ?? null}, ${bounds.stoppedAt},
             ${ctx.origin}, ${clientId}, ${sql`ARRAY[${sql.join(input.purposes.map((p) => sql`${p}`), sql`, `)}]::text[]`}, ${input.notes ?? null},
             ${input.staffing ?? "free"}, ${input.bbch ?? null}, ${ctx.origin !== "import"}, ${options.periodPrecision ?? "time"}, ${input.justification ?? null})`);
-  await writeBody(tx, id, input, articles);
+  await writeBody(tx, id, input, articles, input.procedure);
   await acceptLinkedProposal(tx, ctx, id, input);
   await writeMaintenance(tx, farmId, ctx, id, body, false, null);
   await writeIrrigation(tx, id, body);
   await writeSowing(tx, id, body);
   await writeVine(tx, id, input.procedure, body);
+  const receptionWarnings = await writeReception(tx, id, input.procedure, input as unknown as ReceptionBody);
   await recordCompliance(tx, ctx, id, body, "plan");
   await audit(tx, farmId, ctx, id, "planned", { procedure: input.procedure });
   await outbox(tx, farmId, buildEvent(ctx, farmId, "intervention.planned", { interventionId: id }));
-  const warnings = await productionOverlapWarnings(tx, { ...body, plannedAt: input.plannedAt });
+  const warnings = [...receptionWarnings, ...(await productionOverlapWarnings(tx, { ...body, plannedAt: input.plannedAt }))];
   return { intervention: await readIntervention(tx, id), created: true, warnings };
 }
 
@@ -1030,18 +1040,19 @@ async function applyCompletion(
   const articles = await validate(tx, procedure, raw, "complete", stored.origin === "import" ? "import" : ctx.origin);
   const input = flat(raw);
   const { startedAt, stoppedAt } = periodBounds(input.periods);
-  await writeBody(tx, interventionId, raw, articles);
+  await writeBody(tx, interventionId, raw, articles, procedure);
   await acceptLinkedProposal(tx, ctx, interventionId, { ...raw, procedure });
   await writeMaintenance(tx, farmId, ctx, interventionId, input, true, stoppedAt);
   await writeIrrigation(tx, interventionId, input);
   await writeSowing(tx, interventionId, input);
   await writeVine(tx, interventionId, procedure, input);
+  const receptionWarnings = await writeReception(tx, interventionId, procedure, raw as unknown as ReceptionBody);
   await recordCompliance(tx, ctx, interventionId, { ...input, procedure }, "done");
   // Contenu (re)écrit : l'IFT sera recalculé (worker, ou à la demande depuis la fiche).
   await tx.execute(sql`UPDATE interventions SET ift = NULL WHERE id = ${interventionId}`);
   const areaHa = await treatedAreaHa(tx, input, stoppedAt!);
 
-  const warnings: string[] = [...(await crewOverlapWarnings(tx, interventionId, input)), ...(await productionOverlapWarnings(tx, input))];
+  const warnings: string[] = [...receptionWarnings, ...(await crewOverlapWarnings(tx, interventionId, input)), ...(await productionOverlapWarnings(tx, input))];
   const lines: ResolvedStockLine[] = [];
   // Intervention importée : pas de mouvement de stock (ni lot de récolte).
   for (const i of affectsStock ? input.inputs : []) {
@@ -1106,6 +1117,8 @@ async function applyCompletion(
   }
   const plan = planInterventionCompletion(ctx, { farmId, interventionId, startedAt: startedAt!, stoppedAt: stoppedAt!, lines });
   await insertMovements(tx, farmId, interventionId, plan.movements);
+  // Vendange avec ticket : lots de vendange dans les cuves, analyse copiée (lot VI9).
+  if (affectsStock) await applyReceptionStock(tx, farmId, ctx, interventionId);
   await tx.execute(sql`
     UPDATE interventions SET status = 'done', procedure = ${procedure},
       started_at = ${startedAt}::timestamptz, stopped_at = ${stoppedAt}::timestamptz,
@@ -1213,11 +1226,12 @@ export async function updateIntervention(
     if (current.status === "planned") {
       const articles = await validate(tx, input.procedure, raw, "plan", before.origin === "import" ? "import" : ctx.origin);
       const bounds = periodBounds(input.periods);
-      await writeBody(tx, interventionId, raw, articles);
+      await writeBody(tx, interventionId, raw, articles, input.procedure);
       await writeMaintenance(tx, farmId, ctx, interventionId, input, false, null);
       await writeIrrigation(tx, interventionId, input);
       await writeSowing(tx, interventionId, input);
       await writeVine(tx, interventionId, input.procedure, input);
+      warnings.push(...(await writeReception(tx, interventionId, input.procedure, raw as unknown as ReceptionBody)));
       await recordCompliance(tx, ctx, interventionId, input, "plan");
       await tx.execute(sql`
         UPDATE interventions SET procedure = ${input.procedure},

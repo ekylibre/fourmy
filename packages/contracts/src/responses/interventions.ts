@@ -37,6 +37,7 @@ export const interventionsResponse = z.object({
           workedAreaM2: z.number().optional(),
           /** Vigne : plantations travaillées (la surface est leur somme). */
           plantingIds: z.array(z.string()).optional(),
+          share: z.number().optional(),
           workingZone: geoJsonGeometry.optional(),
         }),
       ),
@@ -150,12 +151,50 @@ export const interventionsResponse = z.object({
       /** Options métier de la procédure (lot VI7). */
       options: z.array(z.string()).optional(),
       /** Vigne : yeux francs par pied à la taille. */
-      vine: z.object({ budsPerPlant: z.number().nullable().optional() }).nullable().optional(),
+      vine: z
+        .object({ budsPerPlant: z.number().nullable().optional() })
+        .nullable()
+        .optional(),
+      /** Vendange : ticket de réception (lot VI9). */
+      reception: z
+        .object({
+          ticketNo: z.string(),
+          receivedAt: z.string(),
+          massKg: z.number().nullable(),
+          volumeHl: z.number().nullable(),
+          estimated: z.enum(["mass", "volume"]).nullable(),
+          rateKgPerHl: z.number().nullable(),
+          harvestMode: z.enum(["manual", "mechanical"]),
+          origins: z.array(
+            z.object({
+              landParcelId: z.string(),
+              plantingId: z.string().nullable(),
+              share: z.number(),
+            }),
+          ),
+          destinations: z.array(
+            z.object({
+              containerId: z.string(),
+              volumeHl: z.number(),
+              lotId: z.string().nullable(),
+            }),
+          ),
+          analysis: z.record(z.string(), z.union([z.number(), z.string()])),
+        })
+        .nullable()
+        .optional(),
       /** Constats des règles d'appellation (Cognac), avertissements seulement. */
       appellationCheck: z
         .object({
           level: z.enum(["ok", "warning", "danger", "missing", "na"]),
-          findings: z.array(z.object({ ruleId: z.string(), level: z.enum(["ok", "warning", "danger", "missing", "na"]), message: z.string(), source: z.string() })),
+          findings: z.array(
+            z.object({
+              ruleId: z.string(),
+              level: z.enum(["ok", "warning", "danger", "missing", "na"]),
+              message: z.string(),
+              source: z.string(),
+            }),
+          ),
           checkedAt: z.string(),
         })
         .nullable()
@@ -588,12 +627,50 @@ export const interventionsOneResponse = z.object({
   /** Options métier de la procédure (lot VI7). */
   options: z.array(z.string()).optional(),
   /** Vigne : yeux francs par pied à la taille. */
-  vine: z.object({ budsPerPlant: z.number().nullable().optional() }).nullable().optional(),
+  vine: z
+    .object({ budsPerPlant: z.number().nullable().optional() })
+    .nullable()
+    .optional(),
+  /** Vendange : ticket de réception (lot VI9). */
+  reception: z
+    .object({
+      ticketNo: z.string(),
+      receivedAt: z.string(),
+      massKg: z.number().nullable(),
+      volumeHl: z.number().nullable(),
+      estimated: z.enum(["mass", "volume"]).nullable(),
+      rateKgPerHl: z.number().nullable(),
+      harvestMode: z.enum(["manual", "mechanical"]),
+      origins: z.array(
+        z.object({
+          landParcelId: z.string(),
+          plantingId: z.string().nullable(),
+          share: z.number(),
+        }),
+      ),
+      destinations: z.array(
+        z.object({
+          containerId: z.string(),
+          volumeHl: z.number(),
+          lotId: z.string().nullable(),
+        }),
+      ),
+      analysis: z.record(z.string(), z.union([z.number(), z.string()])),
+    })
+    .nullable()
+    .optional(),
   /** Constats des règles d'appellation (Cognac), avertissements seulement. */
   appellationCheck: z
     .object({
       level: z.enum(["ok", "warning", "danger", "missing", "na"]),
-      findings: z.array(z.object({ ruleId: z.string(), level: z.enum(["ok", "warning", "danger", "missing", "na"]), message: z.string(), source: z.string() })),
+      findings: z.array(
+        z.object({
+          ruleId: z.string(),
+          level: z.enum(["ok", "warning", "danger", "missing", "na"]),
+          message: z.string(),
+          source: z.string(),
+        }),
+      ),
       checkedAt: z.string(),
     })
     .nullable()
