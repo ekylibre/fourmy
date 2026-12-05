@@ -229,6 +229,25 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
   it("export fourmy-farm/1 : tables de la ferme seules, comptes conformes, lien à usage unique", async () => {
     const f = await provisioned();
     expect((await sample(f.farmId, "load")).job?.state).toBe("done");
+    // Une seconde ferme pleine à côté : rien d'elle ne doit sortir dans l'export de la première.
+    const other = await provisioned();
+    expect((await sample(other.farmId, "load")).job?.state).toBe("done");
+    const otherIds = new Set(
+      (await sql`SELECT id::text FROM land_parcels WHERE farm_id = ${other.farmId}
+                 UNION ALL SELECT id::text FROM interventions WHERE farm_id = ${other.farmId}
+                 UNION ALL SELECT id::text FROM people WHERE farm_id = ${other.farmId}`).map((r) => r.id as string),
+    );
+    // Ni la session du titulaire ni une clé d'API de la ferme (fmy_…) n'ouvrent le provisioning.
+    const keyRes = await app.request(`/api/v1/farms/${f.farmId}/accesses`, {
+      method: "POST", headers: f.headers, body: JSON.stringify({ name: "Clé", grant: { modules: { activities: "read" }, activities: "all" } }),
+    });
+    expect(keyRes.status, await keyRes.clone().text()).toBe(201);
+    const apiKey = ((await keyRes.json()) as { key: string }).key;
+    for (const auth of [f.headers.authorization, `Bearer ${apiKey}`]) {
+      for (const [method, path] of [["POST", `/accounts/${f.farmId}/exports`], ["GET", `/accounts/${f.farmId}`], ["DELETE", `/accounts/${f.farmId}`]] as const) {
+        expect((await app.request(`/api/v1/provisioning${path}`, { method, headers: { authorization: auth } })).status, `${method} ${path}`).toBe(401);
+      }
+    }
     const res = await billing("POST", `/accounts/${f.farmId}/exports`);
     expect(res.status).toBe(202);
     const { export_id } = (await res.json()) as { export_id: string };
@@ -272,6 +291,8 @@ describe.skipIf(!url)("jeu d'exemple dans une ferme cliente (intégration)", () 
       for (const l of lines) {
         const row = JSON.parse(l) as Record<string, unknown>;
         if ("farm_id" in row) expect(row.farm_id, t.name).toBe(f.farmId);
+        expect(l.includes(other.farmId), t.name).toBe(false);
+        if (typeof row.id === "string") expect(otherIds.has(row.id), t.name).toBe(false);
       }
     }
     const parcels = (await sql`SELECT count(*)::int AS n FROM land_parcels WHERE farm_id = ${f.farmId}`)[0]!.n;

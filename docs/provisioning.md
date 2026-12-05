@@ -194,3 +194,21 @@ ferme qui porte des données dans `FOURMY_EXPORTS_DIR/<farm_id>/`. Le crochet d'
 (`/etc/restic/pre.d/fourmy-farm-export.sh`, dépôt ekylibre-supervision) le lance chaque nuit
 avant restic ; ek-sonde publie `ek_farm_export_timestamp` et l'alerte `ExportFermeEnRetard` part
 au-delà de 26 h. `last_export_at` (`/usage`) compte aussi ces exports.
+
+## Vérification
+
+Tests d'intégration (`apps/api/test/provisioning.integration.test.ts`, `sample.integration.test.ts`) :
+
+- jetons refusés : absent, mal signé, realm `ekylibre-farm`, autre audience, sans portée, autre
+  client ; session d'un utilisateur Fourmy et clé d'API `fmy_…` d'une ferme (`401`) ;
+- création idempotente, conflits, rattachement du titulaire, suspension (accès et worker), usage ;
+- jeu d'exemple : renumérotation, deux fermes sans ligne commune, ferme de démo intacte, C-13 ;
+- export : deux fermes pleines côte à côte, aucune ligne ni identifiant de l'autre dans l'export,
+  lien à usage unique ;
+- transfert : export puis import dans une nouvelle ferme, mêmes comptages, rejeu, lien refusé,
+  purge (`409`, `202`, puis `410`).
+
+Aller-retour sur le jeu complet du GAEC JOULIN (65 152 lignes, dont 62 964 positions) : export de
+1 Mo, import en moins d'une seconde, réexport aux mêmes comptages. Le banc de contrat de billing
+(`bin/check-provisioning-contract <url>`, lot L6.9) rejoue ces vérifications contre
+fourmy.ekylibre-dev.com.
