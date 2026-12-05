@@ -38,6 +38,14 @@ export async function ensureVineSeason(tx: Exec, farmId: string, years: number[]
 export async function ensureVineSeasonAllFarms(db: Database, now = new Date()): Promise<{ farms: number; created: number }> {
   const farms = await rows<{ farm_id: string }>(db, sql`SELECT farm_id FROM fourmy_vine_farms()`);
   let created = 0;
-  for (const f of farms) created += await withFarm(db, f.farm_id, (tx) => ensureVineSeason(tx, f.farm_id, [], now));
+  for (const f of farms) {
+    try {
+      created += await withFarm(db, f.farm_id, (tx) => ensureVineSeason(tx, f.farm_id, [], now));
+    } catch (e) {
+      // Ferme supprimée entre la liste et son traitement (clé étrangère) : rien à préparer, on passe.
+      const code = (e as { code?: string; cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code;
+      if (code !== "23503") throw e;
+    }
+  }
   return { farms: farms.length, created };
 }

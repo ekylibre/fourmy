@@ -9,6 +9,9 @@
  *
  * Toute autre valeur arrête le processus : une faute de frappe ne doit pas faire tourner une
  * recette comme une production, ni l'inverse.
+ *
+ * Le realm Keycloak (`FOURMY_OIDC_ISSUER`, connexion et provisioning) suit aussi l'environnement :
+ * `ekylibre-dev` en recette, `ekylibre-farm` en production (C-7). Un autre realm arrête le processus.
  */
 
 export type AppEnvironment = "" | "staging" | "production";
@@ -17,6 +20,19 @@ const KNOWN = ["staging", "production"] as const;
 export const STAGING_DOMAIN = "ekylibre-dev.com";
 
 export class EnvironmentMismatch extends Error {}
+
+/** Realm Keycloak de chaque environnement de la plateforme. */
+export const PLATFORM_REALMS = { staging: "ekylibre-dev", production: "ekylibre-farm" } as const;
+
+/** Le realm de l'émetteur doit être celui de l'environnement ; libre hors plateforme. */
+export function checkIssuer(environment: AppEnvironment, issuer: string | undefined): void {
+  const iss = (issuer ?? "").trim().replace(/\/$/, "");
+  if (!environment || !iss) return;
+  const realm = PLATFORM_REALMS[environment];
+  if (!iss.endsWith(`/realms/${realm}`)) {
+    throw new EnvironmentMismatch(`${environment === "staging" ? "Recette" : "Production"} : FOURMY_OIDC_ISSUER doit viser le realm ${realm}.`);
+  }
+}
 
 /** Domaine d'une adresse, avec ou sans nom affiché (`Fourmy <noreply@exemple.fr>`). */
 function senderDomain(sender: string): string {
@@ -48,7 +64,9 @@ export function checkEnvironment(environment: string | undefined, sender: string
 
 /** Environnement du processus, lu dans `process.env` (lève si incohérent). */
 export function appEnvironment(): AppEnvironment {
-  return checkEnvironment(process.env.APP_ENVIRONMENT, process.env.FOURMY_SMTP_FROM);
+  const env = checkEnvironment(process.env.APP_ENVIRONMENT, process.env.FOURMY_SMTP_FROM);
+  checkIssuer(env, process.env.FOURMY_OIDC_ISSUER);
+  return env;
 }
 
 /** Au démarrage : message clair et arrêt si la configuration est incohérente. */

@@ -18,6 +18,35 @@ describe("connexion et choix de la ferme", () => {
     expect(screen.queryByText(/Environnement de test/)).not.toBeInTheDocument();
   });
 
+  it("plateforme Ekylibre : connexion par le compte Ekylibre, retour vers la page demandée", async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.use(
+      http.get("*/api/v1/sso", () => HttpResponse.json({ provider: "ekylibre", name: "Ekylibre" })),
+      http.post("*/api/auth/sign-in/social", async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ error: "arrêt du test avant Keycloak" }, { status: 400 });
+      }),
+    );
+    renderApp("/login?next=/f/abc", { signedIn: false });
+    await user.click(await screen.findByRole("button", { name: "Se connecter avec mon compte Ekylibre" }));
+    await vi.waitFor(() => expect(sent).toMatchObject({ provider: "ekylibre", callbackURL: "/f/abc", errorCallbackURL: "/login?sso=refused" }));
+    // Les comptes Fourmy restent possibles.
+    expect(screen.getByRole("button", { name: "Se connecter" })).toBeInTheDocument();
+  });
+
+  it("plateforme Ekylibre : explique un refus au retour de Keycloak", async () => {
+    server.use(http.get("*/api/v1/sso", () => HttpResponse.json({ provider: "ekylibre", name: "Ekylibre" })));
+    renderApp("/login?sso=refused&error=unable_to_get_user_info", { signedIn: false });
+    expect(await screen.findByText(/n'ouvre pas Fourmy/)).toBeInTheDocument();
+  });
+
+  it("hors plateforme : pas de bouton de compte Ekylibre", async () => {
+    renderApp("/login", { signedIn: false });
+    expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /compte Ekylibre/ })).not.toBeInTheDocument();
+  });
+
   it("redirige vers la connexion sans session", async () => {
     const { router } = renderApp("/farms", { signedIn: false });
     expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();

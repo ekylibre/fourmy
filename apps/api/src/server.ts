@@ -4,6 +4,7 @@ import { createApp } from "./app.js";
 import { db } from "./db.js";
 import { assertEnvironmentOrExit } from "./environment.js";
 import { syncDeclaredClients } from "./external/declared-clients.js";
+import { recoverJobs } from "./provisioning/jobs.js";
 
 // Recette ou production (APP_ENVIRONMENT) : cohérence vérifiée avant de servir quoi que ce soit.
 assertEnvironmentOrExit();
@@ -33,3 +34,8 @@ db()
 syncDeclaredClients(db())
   .then((n) => n && console.log(`Applications OAuth déclarées : ${n}.`))
   .catch((e: unknown) => console.error(`⚠ FOURMY_OAUTH_CLIENTS : ${e instanceof Error ? e.message : String(e)}`));
+
+// Opérations de provisioning coupées par l'arrêt précédent (une seule API : replicas 1).
+recoverJobs(db())
+  .then((n) => n && console.warn(`Provisioning : ${n} opération(s) interrompue(s) marquée(s) en échec.`))
+  .catch((e: unknown) => console.error(`⚠ Provisioning : reprise impossible (${e instanceof Error ? e.message : String(e)}).`));

@@ -536,7 +536,7 @@ VI9 est découpé en deux PR (§5, risques) : VI9a (domaine et API), puis VI9b (
 VI10 est découpé en deux PR, comme VI9 : VI10a (catalogue, domaine, API), puis VI10b (formulaire de la forme `cellar`, fiche contenant, règles CG-9 et CG-10).
 
 - **Catalogue** : forme et catégorie `cellar` ; procédures `grape_pressing`, `must_settling`, `fermentation`, `partial_wine_transfer`, `complete_wine_transfer`, `wine_blending`, `enological_addition`, `cellar_inventory`, `bulk_delivery` (libellés Fourmy). `PROCEDURE_ALIASES` : `sulfur_addition` et `chaptalization` ramenés à `enological_addition` par la reprise.
-- **Migration 0097** : `interventions.cellar jsonb`.
+- **Migration 0099** (0097 et 0098 étant prises par le provisioning) : `interventions.cellar jsonb`.
 - **Contrats** (`cellar.ts`) : `CELLAR_OPERATIONS`, `cellarOperationWrite` (sources, destinations, pertes, marc, mesures, contenants, analyse, instant), `cellarOperation` (forme enregistrée), `containerComposition`.
 - **Domaine** :
   - `cellar/operations.ts` : `transfer` (soutirage, débourbage, assemblage), `press` (lots enfants et filiation), `deliver`, `inventory` (écart en perte ou ajustement, TAV recalé), `capacityWarnings` ; conservation du volume à 0,5 % ;

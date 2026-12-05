@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { Alert, Button, Center, Code, Group, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Center, Code, Divider, Group, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { Wordmark } from "@fourmy/ui-lyvre";
 import { useDemo, type DemoLogin } from "../../app/demo";
 import { useIsStaging } from "../../app/environment";
-import { ALTCHA_REFUSED, DEV_EMAIL, sessionQuery, signIn } from "../../app/session";
+import { ALTCHA_REFUSED, DEV_EMAIL, sessionQuery, signIn, signInWithSso, ssoRefusal, useSso } from "../../app/session";
 import { DemoAltcha, type DemoAltchaHandle } from "./DemoAltcha";
 
 /**
@@ -21,7 +21,8 @@ export function oauthResume(params: URLSearchParams): string | null {
 
 /**
  * Connexion par compte local (better-auth). Les comptes sont créés par
- * l'administrateur puis rattachés à une ferme par son responsable.
+ * l'administrateur puis rattachés à une ferme par son responsable. Sur la
+ * plateforme Ekylibre, connexion aussi par le compte Ekylibre (Keycloak).
  */
 export function LoginPage() {
   const [email, setEmail] = useState(DEV_EMAIL);
@@ -39,6 +40,9 @@ export function LoginPage() {
   // Instance de démonstration : comptes de visiteur affichés, comme sur demo.lyvre.org.
   const demo = useDemo().data;
   const staging = useIsStaging();
+  const sso = useSso().data;
+  const [ssoPending, setSsoPending] = useState(false);
+  const refused = ssoRefusal(params);
   const logins = demo?.logins ?? [];
   // Démo protégée par ALTCHA : preuve de travail calculée à l'ouverture, jointe à la connexion.
   const altcha = useRef<DemoAltchaHandle>(null);
@@ -80,6 +84,28 @@ export function LoginPage() {
                 ))}
               </Stack>
             </Alert>
+          )}
+          {sso && (
+            <Stack gap="xs">
+              {refused && <Alert color="brique">{refused}</Alert>}
+              <Button
+                variant="filled"
+                loading={ssoPending}
+                onClick={async () => {
+                  setError(null);
+                  setSsoPending(true);
+                  const failure = await signInWithSso(sso.provider, oauth ?? target);
+                  // Sans erreur, le navigateur part chez Keycloak.
+                  if (failure) {
+                    setSsoPending(false);
+                    setError(failure);
+                  }
+                }}
+              >
+                Se connecter avec mon compte {sso.name}
+              </Button>
+              <Divider label="ou avec un compte Fourmy" labelPosition="center" />
+            </Stack>
           )}
           <form
             onSubmit={async (e) => {
@@ -132,7 +158,7 @@ export function LoginPage() {
               />
               {error && <Alert color="brique">{error}</Alert>}
               {demo?.altcha && <DemoAltcha ref={altcha} />}
-              <Button type="submit" loading={pending}>
+              <Button type="submit" loading={pending} variant={sso ? "default" : "filled"}>
                 Se connecter
               </Button>
             </Stack>

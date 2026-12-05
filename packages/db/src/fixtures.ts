@@ -48,8 +48,11 @@ export async function loadFixtureIn(tx: Sql, fixture: FixtureFile): Promise<void
     // (stock suivi, heures connues), productions non déclarées.
     // Fixture antérieure aux contrôles HVE/AB (0067) : productions en plein champ,
     // éléments du paysage non mitoyens.
+    // Fixture antérieure au provisioning (0093) : ferme active, données réelles.
     const rows =
-      table === "interventions"
+      table === "farms"
+        ? given.map((r) => ({ status: "active", data_mode: "real", ...r }))
+        : table === "interventions"
         ? given.map((r) => ({ staffing: "free", affects_stock: true, period_precision: "time", ...r }))
         : table === "people"
           ? given.map((r) => (r.external_ids ? r : { ...r, external_ids: {} }))

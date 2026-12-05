@@ -134,6 +134,12 @@ export const handlers = [
     "*/api/v1/environment",
     () => new HttpResponse(null, { status: 404 }),
   ),
+  // Connexion par le compte Ekylibre : absente hors plateforme.
+  http.get("*/api/v1/sso", () => new HttpResponse(null, { status: 404 })),
+  // Données de la ferme (C-12) : réelles hors recette.
+  http.get("*/api/v1/farms/:farmId/farm/data", () =>
+    HttpResponse.json({ dataMode: "real" }),
+  ),
   http.get("*/api/auth/get-session", () =>
     HttpResponse.json(signedIn ? demoSession() : null),
   ),
