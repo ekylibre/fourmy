@@ -63,7 +63,6 @@ x-node: &on-demo-node
 services:
   db:
     # Version épinglée : la base se recharge chaque nuit, une montée de version se fait exprès.
-    # Hors du filtre d'ek-backup (postgres:16/17) : pas de sauvegarde, rien à perdre.
     image: timescale/timescaledb-ha:pg17.11-ts2.31.0
     environment:
       POSTGRES_USER: fourmy
@@ -76,6 +75,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+    # Base rechargée chaque nuit : exclue des sauvegardes. ek-backup prend désormais aussi les
+    # images TimescaleDB (supervision, lot L1), d'où l'étiquette, comme pour la démo Aiffel.
+    labels:
+      ekylibre.backup: "false"
     deploy:
       replicas: 1
       <<: *on-demo-node
