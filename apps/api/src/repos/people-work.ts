@@ -108,14 +108,15 @@ export async function personWork(db: Database, farmId: string, id: string, day: 
     const weights = ids.length
       ? await rows<{ intervention_id: string; activity_id: string | null; name: string | null; w: number }>(
           tx,
-          // Poids : zone travaillée, sinon surface de la parcelle à la date ; activité de la production de la campagne de l'intervention.
+          // Poids : zone travaillée, sinon surface de la parcelle à la date ; activité de la production en place
+          // le jour de l'intervention (`fourmy_production_at` : une taille de décembre va à la campagne
+          // viticole suivante, lot VI3).
           sql`SELECT DISTINCT ON (t.id) t.intervention_id, a.id AS activity_id, a.name,
                      coalesce(ST_Area(t.working_zone::geography), v.area_m2, 0)::float8 AS w
               FROM intervention_parameters t
               JOIN interventions i ON i.id = t.intervention_id
               LEFT JOIN land_parcel_versions v ON v.land_parcel_id = t.ref_id AND v.valid @> i.started_at
-              LEFT JOIN campaigns c ON (i.started_at AT TIME ZONE 'Europe/Paris')::date BETWEEN c.starts_on AND c.stops_on
-              LEFT JOIN productions pr ON pr.land_parcel_id = t.ref_id AND pr.campaign_id = c.id AND pr.activity_id IS NOT NULL AND NOT pr.declared
+              LEFT JOIN productions pr ON pr.id = fourmy_production_at(t.ref_id, (i.started_at AT TIME ZONE 'Europe/Paris')::date)
               LEFT JOIN activities a ON a.id = pr.activity_id
               WHERE t.role = 'target' AND t.ref_type = 'land_parcel' AND t.intervention_id IN (${list(ids)})
               ORDER BY t.id, a.name`,

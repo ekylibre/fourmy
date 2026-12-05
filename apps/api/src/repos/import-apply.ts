@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Tx } from "@fourmy/db";
 import { interventionCompleteWrite } from "@fourmy/contracts";
 import type { DomainCtx } from "@fourmy/domain";
+import { ensureVineSeason } from "./vine-season.js";
 import type { BundleParcel, ImportBundle } from "@fourmy/importers";
 import { completeInTx, planInTx } from "./interventions.js";
 import type { ReconcilePlan } from "./import-reconcile.js";
@@ -49,6 +50,9 @@ function productionAttrs(format: string, p: BundleParcel): Record<string, unknow
   };
   if (p.areaM2) out.areaM2 = p.areaM2;
   if (p.crop.capCode) out.capCode = p.crop.capCode;
+  // Vigne et vergers (TelePAC) : précision de la culture et inter-rang (R-PAC-2).
+  if (p.crop.capPrecision) out.capPrecision = p.crop.capPrecision;
+  if (p.crop.capInterRow) out.interRow = p.crop.capInterRow;
   if (p.crop.variety) out.variety = p.crop.variety;
   if (p.crop.sownOn) out.sownOn = p.crop.sownOn;
   if (p.crop.harvestedOn) out.harvestedOn = p.crop.harvestedOn;
@@ -130,7 +134,7 @@ export async function applyPlan(tx: Tx, farmId: string, ctx: DomainCtx, runId: s
       await tx.execute(sql`INSERT INTO land_parcels (id, farm_id, name) VALUES (${l.landParcelId}, ${farmId}, ${l.name})`);
       await tx.execute(sql`
         INSERT INTO land_parcel_versions (id, land_parcel_id, shape, area_m2, pac_islet, valid)
-        VALUES (${ctx.newId()}, ${l.landParcelId}, ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${geo}), 4326))),
+        VALUES (${ctx.newId()}, ${l.landParcelId}, ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${geo}), 4326)), 3)),
                 ST_Area(ST_SetSRID(ST_GeomFromGeoJSON(${geo}), 4326)::geography), ${l.islet}, tstzrange(${plan.validFrom}::timestamptz, NULL))`);
     }
     await link(tx, farmId, runId, l.link[0], l.link[1], "land_parcel", l.landParcelId, l.action === "create");
@@ -151,10 +155,21 @@ export async function applyPlan(tx: Tx, farmId: string, ctx: DomainCtx, runId: s
     tally("productions", p.action);
     if (p.action === "create") {
       const a = activityOf.get(p.activityKey)!;
+      // Vigne reconduite d'office, démentie par la culture déclarée : retirée, avec celles qui en
+      // ont été reconduites à leur tour (campagnes suivantes) (lot VI3).
+      if (p.replaces) {
+        await tx.execute(sql`
+          WITH RECURSIVE chain(id) AS (
+            SELECT ${p.replaces}::uuid
+            UNION SELECT q.id FROM productions q JOIN chain c ON q.attrs->>'carriedFrom' = c.id::text
+          )
+          DELETE FROM productions WHERE id IN (SELECT id FROM chain) AND attrs ? 'carriedFrom'`);
+      }
       await tx.execute(sql`
-        INSERT INTO productions (id, farm_id, campaign_id, land_parcel_id, nature, cultivation, activity_id, declared, attrs, started_on, stopped_on)
+        INSERT INTO productions (id, farm_id, campaign_id, land_parcel_id, nature, cultivation, activity_id, declared, attrs, started_on, stopped_on, cycle)
         VALUES (${p.productionId}, ${farmId}, ${p.campaignId}, ${p.landParcelId}, ${a.nature}, ${a.cultivation}, ${a.activityId}, false,
-                ${JSON.stringify(productionAttrs(bundle.format, p.parcel))}::jsonb, ${p.startedOn}::date, ${p.stoppedOn}::date)`);
+                ${JSON.stringify(productionAttrs(bundle.format, p.parcel))}::jsonb, ${p.startedOn}::date, ${p.stoppedOn}::date,
+                ${a.nature === "vine" ? "perennial" : null})`);
     }
     await link(tx, farmId, runId, "crop.parcel", `${p.parcel.campaign}:${p.parcel.key}`, "production", p.productionId, p.action === "create");
   }
@@ -171,6 +186,17 @@ export async function applyPlan(tx: Tx, farmId: string, ctx: DomainCtx, runId: s
                 ${JSON.stringify({ source: bundle.format, label: h.label })}::jsonb)`);
     }
     await link(tx, farmId, runId, "crop.history", h.linkKey, "production", h.productionId, h.action === "create");
+  }
+
+  // Vigne (lot VI3) : dates de saison des campagnes importées et campagne viticole en cours,
+  // productions reconduites d'une campagne à l'autre. Celles que l'import crée ainsi lui
+  // sont rattachées (une annulation les retire) : créées dans cette transaction (now()).
+  if (plan.activities.some((a) => a.nature === "vine")) {
+    await ensureVineSeason(tx, farmId, plan.campaigns.map((c) => c.year), new Date(ctx.now));
+    for (const c of await rows<{ id: string }>(tx, sql`SELECT id FROM productions WHERE created_at = now() AND attrs ? 'carriedFrom'`)) {
+      await link(tx, farmId, runId, "vine.carried", c.id, "production", c.id, true);
+      report.counts.productions.created++;
+    }
   }
 
   // Couverts d'interculture : couverts de la parcelle (contrôles nitrates), campagne de la culture qui suit.
@@ -198,7 +224,7 @@ export async function applyPlan(tx: Tx, farmId: string, ctx: DomainCtx, runId: s
     const label = c.ref.kind === "islet" ? `Îlot ${c.ref.isletNumber}` : `Îlot ${c.ref.isletNumber} – parcelle ${c.ref.parcelNumber}${c.label ? ` : ${c.label}` : ""}`;
     const inserted = await rows<{ id: string }>(
       tx,
-      sql`WITH g AS (SELECT ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${geo}), 4326))) AS g),
+      sql`WITH g AS (SELECT ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${geo}), 4326)), 3)) AS g),
                hit AS (
                  SELECT v.land_parcel_id, ST_Area(ST_Intersection(v.shape, g.g)::geography) AS overlap, v.area_m2::float8 AS parcel_m2,
                         ST_Area(g.g::geography) AS ref_m2

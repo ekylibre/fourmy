@@ -19,6 +19,7 @@ import { confirmAgrirouterInbox, runAgrirouterListener } from "./integrations/ag
 import { drainAgrirouterOutbox } from "./integrations/agrirouter-outbox.js";
 import { readAgrirouterInbox } from "./integrations/agrirouter-read.js";
 import { purgeExpiredImportFiles } from "./repos/file-imports.js";
+import { ensureVineSeasonAllFarms } from "./repos/vine-season.js";
 import { purgeAccessLog } from "./repos/accesses.js";
 import { expireProposals } from "./repos/proposals.js";
 import { ekylibreUploadsTick } from "./repos/ekylibre-uploads.js";
@@ -201,6 +202,19 @@ async function importFilesTick(): Promise<void> {
   if (r.files || r.runs) console.log(`[worker] imports : ${r.files} fichier(s) expiré(s) supprimé(s), ${r.runs} analyse(s) abandonnée(s)`);
 }
 
+let vineSeasonAt = 0;
+/**
+ * Saison viticole (lot VI3) : une fois par jour, chaque ferme viticole a sa
+ * campagne en cours (dès le 1er novembre, celle de l'année suivante), ses
+ * productions de vigne reconduites.
+ */
+async function vineSeasonTick(): Promise<void> {
+  if (Date.now() - vineSeasonAt < IMPORT_PURGE_EVERY_MS) return;
+  vineSeasonAt = Date.now();
+  const r = await ensureVineSeasonAllFarms(db());
+  if (r.created) console.log(`[worker] vigne : ${r.created} production(s) reconduite(s) sur ${r.farms} ferme(s)`);
+}
+
 let accessLogPurgedAt = 0;
 /** Journal des appels externes : plus de 90 jours, supprimé une fois par jour (lot AM4, Q6). */
 async function accessLogTick(): Promise<void> {
@@ -237,6 +251,7 @@ async function tick(): Promise<void> {
     ["quota IGN", ignPurgeTick],
     ["agrirouter", agrirouterTick],
     ["fichiers d'import", importFilesTick],
+    ["saison viticole", vineSeasonTick],
     ["journal des accès", accessLogTick],
   ] as const) {
     if (stopping) return;

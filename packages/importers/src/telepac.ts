@@ -162,6 +162,9 @@ export function readTelepac(bytes: Uint8Array, fileName: string): ImportBundle {
       const parcelNumber = descr?.attrs["numero-parcelle"]?.trim() ?? "?";
       const main = kid(descr, "culture-principale");
       const capCode = txt(main, "code-culture");
+      // Vigne, vergers : précision de la culture (destination) et inter-rang.
+      const capPrecision = txt(main, "precision");
+      const capInterRow = main?.attrs["inter-rang"]?.trim() || null;
       const admissibleAres = num(txt(parcel, "surface-admissible"));
       const pShape = multi(geometryOf(kid(parcel, "geometrie"), project));
       const key = `${isletNumber}/${parcelNumber}`;
@@ -174,7 +177,14 @@ export function readTelepac(bytes: Uint8Array, fileName: string): ImportBundle {
         capCode,
         admissibleAreaM2: admissibleAres === null ? null : admissibleAres * 100,
         shape: pShape,
-        attrs: { isletRef, commune, secondaryCrop: main?.attrs["culture-secondaire"] ?? null, ...(capCode ? {} : { note: "sans code culture" }) },
+        attrs: {
+          isletRef,
+          commune,
+          secondaryCrop: main?.attrs["culture-secondaire"] ?? null,
+          ...(capPrecision ? { precision: capPrecision } : {}),
+          ...(capInterRow ? { interRow: capInterRow } : {}),
+          ...(capCode ? {} : { note: "sans code culture" }),
+        },
       });
       // Parcelle Fourmy proposée (créée seulement si la ferme n'a pas de parcelle à cet endroit).
       const parcelItem: BundleParcel = {
@@ -193,6 +203,8 @@ export function readTelepac(bytes: Uint8Array, fileName: string): ImportBundle {
           aeeSowingPeriod: null,
           aeeUsage: null,
           capCode,
+          capPrecision,
+          capInterRow,
           label: capCode ? `Culture PAC ${capCode}` : "Culture PAC inconnue",
           variety: null,
           sownOn: null,

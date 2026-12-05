@@ -10,7 +10,7 @@ import {
   type ImportReconciliation,
   type InterventionPlanWrite,
 } from "@fourmy/contracts";
-import { canonicalSeedUnit, convertQuantity, seedUnitsSameSize, validateIntervention } from "@fourmy/domain";
+import { canonicalSeedUnit, convertQuantity, seasonBounds, seedUnitsSameSize, validateIntervention } from "@fourmy/domain";
 import {
   coverOf,
   draftInterventions,
@@ -74,7 +74,9 @@ export interface ActivityItem {
   via: ImportReconciliation["activities"][number]["via"];
   family: string;
   cultivation: string | null;
-  nature: "field_crop" | "grassland";
+  nature: "field_crop" | "grassland" | "vine";
+  /** Début de saison (« MM-JJ ») : 1er novembre pour la vigne, null sinon (saison civile). */
+  seasonStart: string | null;
 }
 
 export interface ProductionItem {
@@ -87,6 +89,11 @@ export interface ProductionItem {
   /** Semis → récolte : la culture en place à une date (`fourmy_production_at`). */
   startedOn: string | null;
   stoppedOn: string | null;
+  /**
+   * Production de vigne reconduite automatiquement (lot VI3) que la culture
+   * déclarée remplace : supprimée à l'écriture (vigne arrachée, blé déclaré).
+   */
+  replaces?: string;
 }
 
 /** Culture d'une campagne passée (N-1…N-5) : production déclarée, sans intervention. */
@@ -333,7 +340,24 @@ export async function referenceByLabel(tx: Tx, p: BundleParcel): Promise<Referen
   return scored[0]?.r ?? null;
 }
 
-function natureOf(p: BundleParcel, ref: ReferenceRow | null): "field_crop" | "grassland" {
+/**
+ * Codes culture PAC de la vigne (lot VI3, Q7), quand Lexicon ne donne pas de
+ * production de référence : nomenclature des cultures TelePAC (VRC vigne,
+ * VRN raisins de cuve non en production, VRT raisins de table, RVI
+ * restructuration du vignoble), relevée dans `lexicon_cap_codes` (2024-2026).
+ */
+export const VINE_CAP_CODES = new Set(["VRC", "VRN", "VRT", "RVI"]);
+/** Libellés des codes vigne quand Lexicon n'est pas chargé (même libellés que la nomenclature PAC). */
+const VINE_CAP_LABELS: Record<string, string> = { VRC: "Vigne", VRN: "Vigne", VRT: "Vigne", RVI: "Restructuration du vignoble" };
+
+/** Famille d'activité : la vigne (Lexicon ou code PAC de vigne), sinon grandes cultures ou pépinière. */
+function familyOf(p: BundleParcel, ref: ReferenceRow | null): string {
+  if (ref?.family === "vine_farming" || (!ref && p.crop.capCode && VINE_CAP_CODES.has(p.crop.capCode))) return "vine_farming";
+  return ref && ["plant_farming", "plant_nursery"].includes(ref.family) ? ref.family : "plant_farming";
+}
+
+function natureOf(p: BundleParcel, ref: ReferenceRow | null): "field_crop" | "grassland" | "vine" {
+  if (familyOf(p, ref) === "vine_farming") return "vine";
   if (ref?.usage === "meadow" || ref?.reference_name === "meadow") return "grassland";
   return /prairie|bande enherb/i.test(p.crop.label) ? "grassland" : "field_crop";
 }
@@ -401,6 +425,8 @@ export async function reconcile(tx: Tx, farmId: string, bundle: ImportBundle, de
           WHERE cap_code IN (${sql.join(capCodes.map((c) => sql`${c}`), sql`, `)}) ORDER BY cap_code, year DESC`,
     )) capLabels.set(r.cap_code, r.cap_label);
   }
+  // Codes vigne sans libellé Lexicon : l'activité s'appelle quand même « Vigne ».
+  for (const code of capCodes) if (!capLabels.has(code) && VINE_CAP_LABELS[code]) capLabels.set(code, VINE_CAP_LABELS[code]);
   if (bundle.format === "telepac") {
     for (const p of bundle.parcels) if (p.crop.capCode && capLabels.has(p.crop.capCode)) p.crop.label = capLabels.get(p.crop.capCode)!;
   }
@@ -418,9 +444,10 @@ export async function reconcile(tx: Tx, farmId: string, bundle: ImportBundle, de
     const decided = decisions.activities?.[key];
     const name = (decided?.name ?? p.crop.label).trim().slice(0, 120);
     const knownId = linked("crop.label", key, "activity");
+    type Existing = { id: string; reference: string | null; family: string; season_start: string | null };
     const [existing] = knownId
-      ? await rows<{ id: string; reference: string | null }>(tx, sql`SELECT id, reference FROM activities WHERE id = ${knownId}`)
-      : await rows<{ id: string; reference: string | null }>(tx, sql`SELECT id, reference FROM activities WHERE lower(name) = lower(${name}) LIMIT 1`);
+      ? await rows<Existing>(tx, sql`SELECT id, reference, family, season_start FROM activities WHERE id = ${knownId}`)
+      : await rows<Existing>(tx, sql`SELECT id, reference, family, season_start FROM activities WHERE lower(name) = lower(${name}) LIMIT 1`);
     let ref: ReferenceRow | null = null;
     let via: ActivityItem["via"] = null;
     if (decided?.reference !== undefined && decided.reference !== null) {
@@ -442,10 +469,14 @@ export async function reconcile(tx: Tx, farmId: string, bundle: ImportBundle, de
       reference: ref?.reference_name ?? null,
       referenceLabel: ref?.label ?? null,
       via,
-      family: ref && ["plant_farming", "plant_nursery"].includes(ref.family) ? ref.family : "plant_farming",
-      cultivation: ref?.specie ?? null,
+      family: familyOf(p, ref),
+      cultivation: ref?.specie ?? (familyOf(p, ref) === "vine_farming" ? "vitis" : null),
       nature: natureOf(p, ref),
+      seasonStart: null,
     };
+    // Vigne : la saison de l'activité existante, sinon celle d'une activité viticole (1er novembre).
+    item.seasonStart = existing ? (existing.family === "vine_farming" ? existing.season_start : null) : item.family === "vine_farming" ? "11-01" : null;
+    if (existing && existing.family === "vine_farming") item.nature = "vine";
     activities.push(item);
     activityOf.set(key, item);
     return item;
@@ -460,11 +491,26 @@ export async function reconcile(tx: Tx, farmId: string, bundle: ImportBundle, de
     const campaignId = campaignOf.get(p.campaign)!;
     const activity = activityOf.get(norm(p.crop.label))!;
     const known = linked("crop.parcel", `${p.campaign}:${p.key}`, "production");
+    let replaces: string | undefined;
+    if (!known && bundle.format === "telepac") {
+      // Une production de vigne reconduite d'office (attrs.carriedFrom) n'est qu'une supposition :
+      // si la PAC déclare une autre culture, elle est remplacée.
+      const [carried] = await rows<{ id: string; activity_id: string | null }>(
+        tx,
+        sql`SELECT id, activity_id FROM productions WHERE land_parcel_id = ${landParcelId} AND campaign_id = ${campaignId} AND NOT declared
+            AND attrs ? 'carriedFrom' LIMIT 1`,
+      );
+      if (carried && carried.activity_id !== activity.activityId) replaces = carried.id;
+    }
     const [existing] = known
       ? await rows<{ id: string }>(tx, sql`SELECT id FROM productions WHERE id = ${known}`)
       : bundle.format === "telepac"
         ? // Dossier PAC : la culture déclarée ne double pas une culture déjà connue de la parcelle pour la campagne.
-          await rows<{ id: string }>(tx, sql`SELECT id FROM productions WHERE land_parcel_id = ${landParcelId} AND campaign_id = ${campaignId} AND NOT declared ORDER BY started_on NULLS LAST LIMIT 1`)
+          await rows<{ id: string }>(
+            tx,
+            sql`SELECT id FROM productions WHERE land_parcel_id = ${landParcelId} AND campaign_id = ${campaignId} AND NOT declared
+                AND id IS DISTINCT FROM ${replaces ?? null}::uuid ORDER BY started_on NULLS LAST LIMIT 1`,
+          )
         : activity.action === "link"
           ? await rows<{ id: string }>(
               tx,
@@ -478,7 +524,11 @@ export async function reconcile(tx: Tx, farmId: string, bundle: ImportBundle, de
       activityKey: activity.key,
       action: existing ? "link" : "create",
       productionId: existing?.id ?? randomUUID(),
-      ...productionDates(p),
+      ...(replaces && !existing ? { replaces } : {}),
+      // Vigne : la production couvre la saison viticole de la campagne (1er novembre N-1 → 31 octobre N).
+      ...(activity.nature === "vine"
+        ? (({ startsOn, stopsOn }) => ({ startedOn: startsOn, stoppedOn: stopsOn }))(seasonBounds(p.campaign, activity.seasonStart))
+        : productionDates(p)),
     });
   }
 

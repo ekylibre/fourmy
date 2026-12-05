@@ -371,3 +371,37 @@ flowchart LR
 - **Écarts au plan** :
   - le générateur est un script `.mjs` à côté des fixtures, et le mock de l'API Carto est servi par les tests depuis `cadastre-synthetique.json`, sans paquet `packages/mocks` ;
   - les géométries inventées sont en WGS 84 (format de l'API Carto), en mer au large de la côte atlantique.
+
+### VI3 — TelePAC en vigne et saison viticole (05/12/2026)
+
+- **Migration 0092** :
+  - `activities.season_start` (« MM-JJ ») : `11-01` pour les activités `vine_farming` et `wine_making` existantes, et pour les nouvelles par un déclencheur ;
+  - `farm_settings.vine jsonb NOT NULL DEFAULT '{}'` ;
+  - `fourmy_season_bounds(year, season_start)` : bornes d'une campagne (miroir de `seasonBounds` dans le domaine) ;
+  - `fourmy_ensure_vine_productions(farm, year, carry)` : rien sans activité viticole ; sinon campagne créée au besoin, dates de saison et cycle pérenne posés sur les productions de vigne qui n'en ont pas, puis (si `carry`) reconduction des productions de vigne de la campagne précédente ;
+  - `fourmy_vine_farms()` (SECURITY DEFINER) pour le worker.
+- **Reconduction une seule fois** : la production d'origine garde `attrs.carriedTo` et la nouvelle `attrs.carriedFrom`. Une production reconduite puis supprimée n'est pas recréée. Une parcelle dont toutes les plantations sont arrachées au début de la saison n'est pas reconduite.
+- **Domaine** : `seasonBounds` ; `vineCampaignOf` corrigé pour une saison civile (`01-01`).
+- **TelePAC** : `precision` et `inter-rang` lus (`crop.capPrecision`, `crop.capInterRow`, et dans les attributs de la référence PAC).
+- **Rapprochement** : famille `vine_farming` venue de Lexicon (`lexicon_cap_codes` : VRC, VRN, VRT, RVI → `vine`), table de secours `VINE_CAP_CODES` ; nature `vine`, cultivation `vitis` ; production de vigne aux dates de la saison de l'activité.
+- **Application** : `capPrecision` et `interRow` dans `productions.attrs`, `cycle = 'perennial'` ; puis `ensureVineSeason` sur les campagnes importées et les suivantes jusqu'à la campagne viticole en cours. Les productions reconduites sont rattachées à l'import (`vine.carried`) : une annulation les retire.
+- **Appels** (`apps/api/src/repos/vine-season.ts`) :
+  - après un import ;
+  - affectation de parcelles à une activité viticole (`activities.ts`), création d'une parcelle avec une activité (`parcel-sheet.ts`), application d'un plan de culture (`crop-plans.ts`) : dates seulement, sans reconduction (ce que l'utilisateur retire ne revient pas) ;
+  - worker, une fois par jour : la campagne viticole en cours de chaque ferme viticole (dès le 1er novembre, celle de l'année suivante).
+  - Pas d'appel à la création d'une ferme (`farms.ts`) : elle n'a pas encore d'activité.
+- **Rapports par campagne** :
+  - temps de travaux (`people-work.ts`) : corrigé, l'activité est celle de la production en place le jour de l'intervention (`fourmy_production_at`) et non plus celle de la campagne civile ;
+  - registre phyto (`phyto.ts`, nombre d'applications d'un produit dans la campagne) : inchangé, les traitements de la vigne (avril à août) tombent dans la même campagne civile et viticole ;
+  - itinéraire (`itinerary.ts`) et filtre des interventions par campagne (`interventions.ts`, `campaignWindow`) : fenêtres civiles, une taille de novembre ou décembre apparaît sur l'année civile. À adapter avec les interventions viticoles (VI5 et VI6) : fenêtre tirée de la production datée de la parcelle.
+- **Tests** :
+  - `apps/api/test/vine-season.integration.test.ts` (5) : PAC 2026 avec 5 parcelles en VRC et des grandes cultures, activité Vigne au 1er novembre, dates et attributs PAC, production 2027 reconduite et en place le 15 décembre 2026, PAC 2027 sans doublon et dont une parcelle de vigne passe en betterave (vigne reconduite remplacée), reconduction une seule fois, vigne arrachée non reconduite, ferme sans vigne intacte ;
+  - `packages/importers/test/telepac.test.ts` : précision et inter-rang ;
+  - `packages/domain/test/vine.test.ts` : saison civile, `seasonBounds`.
+- **Vigne reconduite puis démentie** : une production de vigne reconduite d'office (`attrs.carriedFrom`) n'est qu'une supposition. Si le dossier PAC déclare une autre culture sur la parcelle, le rapprochement la remplace (`ProductionItem.replaces`) et l'écriture la supprime, avec celles qui en ont été reconduites ensuite.
+- **Correction hors vigne** : une géométrie réparée par `ST_MakeValid` pouvait devenir une `GeometryCollection`, refusée par la colonne MultiPolygon (import de la PAC pilote en échec). `ST_CollectionExtract(…, 3)` ne garde que les polygones (`import-apply.ts`, `crop-plans.ts`).
+- **Essai local sur les PAC pilotes 2025 et 2026** (données non commitées, base de développement, ferme jetable) :
+  - PAC 2025 : 101 parcelles, une activité Vigne au 1er novembre, 60 productions de vigne (1er novembre 2024 → 31 octobre 2025) ;
+  - PAC 2026 : 95 parcelles reliées et 5 créées, 60 parcelles en VRC reliées à une production de vigne, 2 parcelles passées en blé dont la vigne reconduite est remplacée, aucun doublon ;
+  - 2 productions de vigne 2026 restent sur des parcelles de 2025 absentes de la PAC 2026 (2,58 ha, parcelles redessinées) : un dossier PAC ne touche pas aux parcelles qu'il ne contient pas. Le rapprochement CVI × PAC (VI4) devra les signaler.
+- **Écart au plan** : la PAC de test est la fixture TelePAC existante, dont les parcelles de maïs passent en VRC pendant le test ; les grandes cultures sont celles de la fixture (BTA, PPH…), pas du BTH.

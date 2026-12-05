@@ -106,6 +106,9 @@ export interface BundleCrop {
   aeeUsage: string | null;
   /** Code culture PAC (« PTR »), TelePAC. */
   capCode: string | null;
+  /** Précision du code culture PAC (« 001 ») et code d'inter-rang (vigne, vergers), TelePAC. */
+  capPrecision?: string | null;
+  capInterRow?: string | null;
   label: string;
   variety: { name: string | null; gnis: string | null } | null;
   sownOn: string | null;
