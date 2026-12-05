@@ -150,6 +150,9 @@ describe.skipIf(!url)("vigne : réception de vendange (intégration)", () => {
     expect(csv.split("\r\n")[0]).toMatch(/^Ticket;Date;Mode;Parcelles/);
     expect(csv).toContain("R2026-0001;");
     expect((await ok(await send("GET", "/harvest-receptions?campaign=2025"))).items).toEqual([]);
+    const pdf = await send("GET", "/harvest-receptions?campaign=2026&format=pdf");
+    expect(pdf.status).toBe(302);
+    expect(pdf.headers.get("location")).toBe(`/f/${farm.farmId}/print/vine/harvest-receptions?campaign=2026`);
 
     const s = await ok(await send("GET", "/vine/harvest-summary?campaign=2026"));
     expect(s.totals).toMatchObject({ receptions: 2, massKg: 14_600, volumeHl: 112.3 });

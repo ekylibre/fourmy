@@ -519,3 +519,14 @@ VI9 est découpé en deux PR (§5, risques) : VI9a (domaine et API), puis VI9b (
   - sans article choisi, les lots prennent l'article « Vendange » de la ferme, créé au besoin (unité litre) ;
   - l'édition PDF du registre (redirection vers une page imprimable, comme le registre phyto) vient avec la page web en VI9b ;
   - pas de contrôle sur les données pilotes : le CVI et les déclarations PAC ne contiennent pas de vendange.
+
+### VI9b — Réception de vendange : interface web (06/12/2026)
+
+- **Formulaire d'intervention** (`ReceptionFields.tsx`) : bloc « Réception au chai » sur les vendanges manuelle et mécanique ; interrupteur « Ticket de réception » (ouvert d'office avec `?reception=1`, ou si l'intervention en porte un) ; n° (automatique par défaut), date et heure, poids, volume (par défaut la somme des cuves), cuves et volumes, part de chaque parcelle en % (vides : prorata des surfaces ; total contrôlé à l'écran), analyse (TAV probable obligatoire, pH, acidité totale, état sanitaire), dernier chargement, notes. Les parts partent dans `targets[].share`.
+- **Fiche d'intervention** : résumé du ticket (quantités, grandeur estimée, taux, TAV, parts, cuves).
+- **Vigne → Vendanges** (`HarvestPage.tsx`) : campagne viticole au choix, totaux, rendement par cru avec avertissement de dépassement (CG-8), récapitulatif par parcelle et cépage, registre des tickets (CSV, PDF), contrôles de maturité (R-INT-6) avec saisie en fenêtre.
+- **Édition imprimable** `/f/:farmId/print/vine/harvest-receptions` ; `GET /harvest-receptions?format=pdf` y redirige (comme le registre phyto).
+- **Saisie des décimaux** : la valeur brute d'un champ numérique (« 8, » en cours de frappe) est gardée et convertie à l'envoi.
+- **Mocks** : registre, récapitulatif et analyses vides.
+- **Tests** : `apps/web/test/vine-harvest.test.tsx` (2 : page Vendanges et contrôle de maturité ; ticket saisi sur une vendange) ; redirection PDF dans le test d'intégration.
+- **Écart** : l'état sanitaire et les observations au vignoble passent par les contrôles de maturité (analyses `maturity`), sans procédure d'observation dédiée.

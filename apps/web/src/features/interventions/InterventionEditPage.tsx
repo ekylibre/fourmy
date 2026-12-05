@@ -30,6 +30,7 @@ function initialFromParams(p: URLSearchParams): FormInitial | undefined {
     nature: nature === "corrective" || nature === "preventive" ? nature : null,
     problem: p.get("problem") ?? undefined,
     landParcelIds: (p.get("parcels") ?? "").split(",").filter(Boolean),
+    reception: p.get("reception") === "1",
   };
 }
 import { interventionDay } from "./presenters";
