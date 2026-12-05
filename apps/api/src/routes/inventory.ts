@@ -1,9 +1,18 @@
 import { Hono } from "hono";
-import { containerCorrectionWrite, containerPlacementWrite } from "@fourmy/contracts";
+import { containerBatch, containerCorrectionWrite, containerCreate, containerPlacementWrite, containerRetire, containerUpdate } from "@fourmy/contracts";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import { listPlacesAt } from "../repos/places.js";
-import { listContainersAt, containerContentsAt, placeContainer, correctContainer } from "../repos/containers.js";
+import {
+  listContainersAt,
+  containerContentsAt,
+  placeContainer,
+  correctContainer,
+  createContainer,
+  createContainerBatch,
+  updateContainer,
+  retireContainer,
+} from "../repos/containers.js";
 import { stockAt } from "../repos/stock.js";
 import { snapshotAt } from "../repos/snapshot.js";
 import { atOrNow, domainCtx, problem, uuidParam } from "./helpers.js";
@@ -29,6 +38,28 @@ export const inventoryRoutes = new Hono<Env>()
   .get("/containers", async (c) => {
     const items = await listContainersAt(db(), c.get("farmId"), atOrNow(c));
     return c.json({ items, nextCursor: null });
+  })
+  // Contenants du chai (lot VI8) : création, série de fûts, modification, réforme.
+  .post("/containers", requireOwner, async (c) => {
+    const parsed = containerCreate.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    return c.json(await createContainer(db(), c.get("farmId"), domainCtx(c), parsed.data), 201);
+  })
+  .post("/containers/batch", requireOwner, async (c) => {
+    const parsed = containerBatch.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    const items = await createContainerBatch(db(), c.get("farmId"), domainCtx(c), parsed.data);
+    return c.json({ items }, 201);
+  })
+  .patch("/containers/:id", requireOwner, async (c) => {
+    const parsed = containerUpdate.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    return c.json(await updateContainer(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data));
+  })
+  .post("/containers/:id/retire", requireOwner, async (c) => {
+    const parsed = containerRetire.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    return c.json(await retireContainer(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data));
   })
   .get("/containers/:id/contents", async (c) =>
     c.json(await containerContentsAt(db(), c.get("farmId"), uuidParam(c, "id"), atOrNow(c))),

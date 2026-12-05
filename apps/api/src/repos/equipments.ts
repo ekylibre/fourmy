@@ -4,6 +4,7 @@ import { withFarm, type Database, type Tx } from "@fourmy/db";
 import { checkReading, estimateGap, readingCheckMessage, usageAt, usageSeries, type DomainCtx } from "@fourmy/domain";
 import { usageDaysOf } from "./usage.js";
 import type {
+  EquipmentCellar,
   EquipmentHistoryEntry,
   EquipmentOption,
   EquipmentOptionWrite,
@@ -96,7 +97,7 @@ export async function equipmentSheet(db: Database, farmId: string, id: string): 
     if (!s) throw new NotFound("Matériel introuvable");
     const [x] = await rows<Record<string, unknown>>(
       tx,
-      sql`SELECT manufacturer_type, commissioned_at, aggregates, technical, external_ids, notes FROM equipments WHERE id = ${id}`,
+      sql`SELECT manufacturer_type, commissioned_at, aggregates, technical, cellar, external_ids, notes FROM equipments WHERE id = ${id}`,
     );
     const options = await rows<Record<string, unknown>>(
       tx,
@@ -130,6 +131,7 @@ export async function equipmentSheet(db: Database, farmId: string, id: string): 
       commissionedAt: iso(x!.commissioned_at),
       aggregates: (x!.aggregates as EquipmentSheet["aggregates"]) ?? [],
       technical: x!.technical ?? null,
+      cellar: (x!.cellar as EquipmentSheet["cellar"]) ?? null,
       externalIds: (x!.external_ids as Record<string, string>) ?? {},
       notes: (x!.notes as string) ?? null,
       brandInfo,
@@ -436,5 +438,20 @@ export async function readAsset(db: Database, farmId: string, id: string): Promi
     );
     if (!a) throw new NotFound("Fichier introuvable");
     return { mediaType: a.media_type, bytes: a.bytes, sha256: a.sha256 };
+  });
+}
+
+/** Alambic ou pressoir (lot VI8) : remplace le bloc de chai du matériel, tracé. */
+export async function setEquipmentCellar(db: Database, farmId: string, ctx: DomainCtx, id: string, cellar: EquipmentCellar): Promise<EquipmentCellar | null> {
+  return withFarm(db, farmId, async (tx) => {
+    const [before] = await rows<{ cellar: EquipmentCellar | null }>(tx, sql`SELECT cellar FROM equipments WHERE id = ${id} FOR UPDATE`);
+    if (!before) throw new NotFound("Matériel introuvable");
+    const value = cellar.still || cellar.press ? cellar : null;
+    await tx.execute(sql`UPDATE equipments SET cellar = ${value ? JSON.stringify(value) : null}::jsonb, updated_at = now() WHERE id = ${id}`);
+    await tx.execute(sql`
+      INSERT INTO audit_log (id, farm_id, actor, origin, entity, entity_id, action, diff, at)
+      VALUES (${ctx.newId()}, ${farmId}, ${ctx.actor}, ${ctx.origin}, 'equipments', ${id}, 'cellar_updated',
+              ${JSON.stringify({ before: before.cellar, after: value })}::jsonb, ${ctx.now}::timestamptz)`);
+    return value;
   });
 }

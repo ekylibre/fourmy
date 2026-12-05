@@ -1,4 +1,4 @@
-import type { StockMovement, ContainerContents, LotLineage } from "@fourmy/contracts";
+import type { StockMovement, LotLineage } from "@fourmy/contracts";
 
 /**
  * Stocks et contenu des cuves (architecture §4.4).
@@ -43,45 +43,6 @@ export function computeStock(
     }
   }
   return [...acc.values()].filter((l) => l.quantity !== 0);
-}
-
-/**
- * Contenu d'une cuve à une date (US-9) : volume total, composition par lot
- * (parts), et derniers mouvements. La composition fine (cépages, millésime)
- * se déduit de `lot_lineage` via {@link resolveComposition}.
- */
-export function computeContainerContents(
-  containerId: string,
-  movements: StockMovement[],
-  at: string,
-): ContainerContents {
-  const inContainer = movements
-    .filter((m) => m.containerId === containerId && m.occurredAt <= at)
-    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
-
-  const byLot = new Map<string, number>();
-  for (const m of inContainer) {
-    byLot.set(m.lotId, (byLot.get(m.lotId) ?? 0) + m.quantity);
-  }
-
-  let volumeL = 0;
-  for (const q of byLot.values()) volumeL += Math.max(q, 0);
-
-  const composition = [...byLot.entries()]
-    .filter(([, q]) => q > 0)
-    .map(([lotId, q]) => ({
-      lotId,
-      lotCode: lotId,
-      share: volumeL > 0 ? q / volumeL : 0,
-      attrs: undefined,
-    }));
-
-  const lastMovements = inContainer
-    .slice(-5)
-    .reverse()
-    .map((m) => ({ occurredAt: m.occurredAt, quantityL: m.quantity, cause: m.cause }));
-
-  return { containerId, at, volumeL, composition, lastMovements };
 }
 
 /**

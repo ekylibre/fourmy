@@ -37,7 +37,7 @@ test("tableau de bord (pleine saison), cuverie, stocks, registre (fin 2021)", as
   await snap(page, "tableau-de-bord");
   await page.getByLabel("Date de la frise").fill("2021-12-31");
 
-  await navTo(page, "Cuverie", "Stocks");
+  await navTo(page, "Chai", "Stocks");
   await expect(page.getByRole("meter")).toHaveCount(6);
   await page.getByRole("button", { name: "Contenu de Cuve 1" }).click();
   await expect(page.getByRole("dialog").getByText("30 hL", { exact: true })).toBeVisible();

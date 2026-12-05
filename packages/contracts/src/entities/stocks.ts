@@ -8,7 +8,7 @@ export const article = z
     farmId,
     lexiconRef: z.string().nullable(),
     name: z.string().min(1),
-    kind: z.enum(["phyto", "fertilizer", "seed", "harvest", "wine", "part", "fluid", "other"]),
+    kind: z.enum(["phyto", "fertilizer", "seed", "harvest", "wine", "must", "spirit", "byproduct", "part", "fluid", "other"]),
     unit: z.string().min(1),
     amm: z.string().optional(), // n° AMM pour les phytos
     custom: z.record(z.string(), z.unknown()).optional(),
@@ -45,6 +45,8 @@ export const stockCause = z.enum([
   "sale",
   "adjustment",
   "transfer",
+  /** Évaporation, lies, casse (lot VI8) : à part des ajustements d'inventaire. */
+  "loss",
 ]);
 export type StockCause = z.infer<typeof stockCause>;
 
@@ -64,6 +66,15 @@ export const stockMovement = z.object({
   cause: stockCause,
   interventionId: uuid.nullable(),
   createdAt: isoDateTime,
+  /** Chai (lot VI8) : litres d'alcool pur (même signe que `quantity`). */
+  pureAlcoholL: z.number().nullable().optional(),
+  /** Masse mesurée ou estimée (vendange), en kg. */
+  massKg: z.number().nullable().optional(),
+  /** Nature de la mesure (V8) : volume et masse mesurés ou estimés, taux kg/hl. */
+  measure: z
+    .object({ volume: z.enum(["measured", "estimated"]).optional(), mass: z.enum(["measured", "estimated"]).optional(), rateKgPerHl: z.number().positive().optional() })
+    .nullable()
+    .optional(),
 });
 export type StockMovement = z.infer<typeof stockMovement>;
 

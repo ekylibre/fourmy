@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { FARM, renderApp } from "./render";
@@ -8,7 +8,8 @@ describe("stocks et registre phyto", () => {
     renderApp(`/f/${FARM}/stocks`);
     expect(await screen.findByText("Fongicide X")).toBeInTheDocument();
     expect(screen.getByText("LOT-A")).toBeInTheDocument();
-    expect(screen.getByText("Chai")).toBeInTheDocument(); // placeId → nom
+    // placeId → nom (« Chai » est aussi un lien du menu : on regarde dans le tableau).
+    expect(within(screen.getByRole("table")).getByText("Chai")).toBeInTheDocument();
     expect(screen.getByText(/1 ligne\(s\) en stock négatif/)).toBeInTheDocument();
   });
 

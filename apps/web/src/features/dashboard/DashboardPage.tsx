@@ -70,9 +70,9 @@ export function DashboardPage() {
           hint={[...byNature].map(([n, c]) => `${c} ${NATURE_LABELS[n] ?? n}`).join(" · ") || "aucune"}
         />
         <Kpi
-          label="Cuverie"
+          label="Chai"
           value={s.containers.length ? formatLiters(volume) : "—"}
-          hint={s.containers.length ? `${s.containers.length} cuves · capacité ${formatLiters(capacity)}` : "aucune cuve"}
+          hint={s.containers.length ? `${s.containers.length} contenants · capacité ${formatLiters(capacity)}` : "aucun contenant"}
         />
         <Link to={`/f/${farm.id}/maintenance${location.search}`} style={{ textDecoration: "none", color: "inherit" }} aria-label="Entretien des matériels">
           <Kpi

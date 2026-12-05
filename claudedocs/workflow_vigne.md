@@ -487,3 +487,18 @@ flowchart LR
   - CG-1 et CG-2 sont affichés dans l'onglet Plantations (résumé de la parcelle), pas encore à l'import du CVI ;
   - `vine_watering_with_fertilizing` est une fertilisation (intrant engrais) avec le bloc irrigation, `vine_watering_installation` un travail sans dose d'eau ;
   - les options ne passent pas encore par la synchronisation mobile (VI13).
+
+### VI8 — Contenants et alcool pur (05/12/2026)
+
+- **Migration 0094** : `articles.kind` gagne `must`, `spirit`, `byproduct` ; `stock_movements` gagne `pure_alcohol_l`, `mass_kg`, `measure` ; cause `loss`.
+- **Migration 0095 (contenants)** : `container_versions.kind` gagne `vat` et `cask` (`barrel` reste lisible) ; `container_versions.material` et `attrs` ; `containers.code` (unique par ferme quand renseigné) et `retired_on` ; `equipments.cellar` (alambic, pressoir).
+- **Domaine** (`domain/src/cellar/contents.ts`) : `containerContents` (volume seul, l/hl/m³ convertis, mouvements hors volume comptés, alcool pur, TAV, lots) et `withdraw` (soutirage au prorata, TAV inchangé, somme juste). Il remplace `computeContainerContents` de `stock.ts`. Le calcul SQL de la liste (`listContainersAt`) suit les mêmes unités (`VOLUME_UNIT_FACTORS`).
+- **API** : `POST /containers`, `POST /containers/batch` (500 au plus, une transaction, numéros déjà pris refusés en entier), `PATCH /containers/:id` (tracé), `POST /containers/:id/retire` (contenant vide, version fermée à la date), `PUT /equipments/:id/cellar` ; contenu enrichi (alcool pur, TAV, lots, `ignoredMovements`).
+- **Reprise Ekylibre** : les variétés `vat` et `cask`/`barrel` deviennent foudre et fût.
+- **Web** : la Cuverie devient **Chai** (menu, page, tableau de bord ; route `/cellar` et alias `cuverie` gardés) ; création, modification, réforme d'un contenant ; fûts en série ; alcool pur et TAV dans le contenu ; bloc « Chai » de la fiche matériel (fermes viticoles, ou matériel déjà renseigné).
+- **Non-régression** : les volumes des 18 contenants de la base locale (démo et fixtures) sont identiques avant et après le passage au calcul en volume ; les tests existants de cuverie, de plan 3D et d'inventaire (fixture viticole) passent sans changement.
+- **Tests** : `packages/domain/test/cellar-contents.test.ts` (6) ; `apps/api/test/cellar-containers.integration.test.ts` (6, dont la série de 120 fûts et la réforme) ; `apps/web/test/cellar.test.tsx` (4).
+- **Écarts au plan** :
+  - au-delà de 50 contenants, un tableau compact plutôt qu'une grille virtualisée (60 lignes s'affichent sans peine ; la virtualisation viendra si un chai réel le demande) ;
+  - alambic et pressoir dans une colonne `equipments.cellar` plutôt que dans `attrs` (la table n'a pas de colonne `attrs`, et `technical` porte la fiche importée de la base matériel) ;
+  - le libellé « Cuverie » reste sur le calque des cuves du plan 3D, qui ne montre que les cuves.

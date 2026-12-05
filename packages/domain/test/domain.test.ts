@@ -8,7 +8,7 @@ import {
   planInterventionCompletion,
   planCorrection,
   computeStock,
-  computeContainerContents,
+  containerContents,
   resolveComposition,
   type DomainCtx,
 } from "../src/index.js";
@@ -130,7 +130,7 @@ describe("stocks", () => {
       mv({ containerId: "c", lotId: "merlot", quantity: 300, occurredAt: "2025-10-01T00:00:00.000Z" }),
       mv({ containerId: "c", lotId: "cabernet", quantity: 100, occurredAt: "2025-10-02T00:00:00.000Z" }),
     ];
-    const contents = computeContainerContents("c", movements, "2026-06-15T00:00:00.000Z");
+    const contents = containerContents("c", movements, "2026-06-15T00:00:00.000Z");
     expect(contents.volumeL).toBe(400);
     const merlot = contents.composition.find((p) => p.lotId === "merlot");
     expect(merlot?.share).toBeCloseTo(0.75);

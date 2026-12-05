@@ -19,6 +19,13 @@ const VOLUME: Record<string, number> = {
   m3: 1000, "m³": 1000, cubic_meter: 1000, metre_cube: 1000,
 };
 
+/**
+ * Unités de volume reconnues et leur facteur en litres, après normalisation
+ * (minuscules, sans « s » final) : sert aussi au calcul SQL des contenus de
+ * contenants (lot VI8), qui doit rester identique à {@link unitScale}.
+ */
+export const VOLUME_UNIT_FACTORS: Readonly<Record<string, number>> = VOLUME;
+
 /** Une unité de masse ou de volume en kg ou en L (null : unité inconnue ou sans dimension). */
 export function unitScale(unit: string | null | undefined): { dim: "mass" | "volume"; factor: number } | null {
   if (!unit) return null;

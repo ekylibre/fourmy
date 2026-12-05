@@ -264,10 +264,12 @@ export const containersResponse = z.object({
       id: z.string(),
       placeId: z.string(),
       name: z.string(),
+      code: z.string().nullable().optional(),
+      retiredOn: z.string().nullable().optional(),
       version: z.object({
         id: z.string(),
         containerId: z.string(),
-        kind: z.enum(["tank", "silo", "barrel"]),
+        kind: z.enum(["tank", "vat", "cask", "silo", "barrel"]),
         capacityL: z.number(),
         shape3d: z
           .object({
@@ -279,6 +281,8 @@ export const containersResponse = z.object({
           })
           .nullable(),
         placement: z.enum(["manual", "auto"]),
+        material: z.string().nullable().optional(),
+        attrs: z.record(z.string(), z.unknown()).nullable().optional(),
         valid: z.object({
           lower: z.string(),
           upper: z.string().nullable(),
@@ -295,11 +299,16 @@ export const containersContentsResponse = z.object({
   containerId: z.string(),
   at: z.string(),
   volumeL: z.number(),
+  pureAlcoholL: z.number().nullable().optional(),
+  abv: z.number().nullable().optional(),
+  ignoredMovements: z.number().optional(),
   composition: z.array(
     z.object({
       lotId: z.string(),
       lotCode: z.string(),
       share: z.number(),
+      volumeL: z.number().optional(),
+      pureAlcoholL: z.number().nullable().optional(),
       attrs: z.record(z.string(), z.unknown()).optional(),
     }),
   ),

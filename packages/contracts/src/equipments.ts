@@ -192,12 +192,36 @@ export const equipmentHistoryEntry = z.object({
 });
 export type EquipmentHistoryEntry = z.infer<typeof equipmentHistoryEntry>;
 
+/**
+ * Caractéristiques de chai d'un matériel (lot VI8) : alambic (chaudière et
+ * charge en hl, première chauffe seulement) ou pressoir. Saisies à part de la
+ * fiche technique importée.
+ */
+export const equipmentCellar = z
+  .object({
+    still: z
+      .object({
+        boilerHl: z.number().positive().max(1000),
+        chargeHl: z.number().positive().max(1000),
+        firstHeatingOnly: z.boolean().default(false),
+      })
+      .refine((s) => s.chargeHl <= s.boilerHl, { message: "La charge ne dépasse pas la chaudière.", path: ["chargeHl"] })
+      .nullable()
+      .optional(),
+    press: z.object({ kind: z.enum(["pneumatic", "continuous", "vertical", "horizontal", "other"]) }).nullable().optional(),
+  })
+  .refine((c) => !(c.still && c.press), { message: "Un alambic ou un pressoir, pas les deux." });
+export type EquipmentCellar = z.infer<typeof equipmentCellar>;
+export const PRESS_KIND_LABELS = { pneumatic: "Pneumatique", continuous: "Continu", vertical: "Vertical", horizontal: "Horizontal", other: "Autre" } as const;
+
 /** Fiche complète d'un matériel. */
 export const equipmentSheet = equipmentSummary.extend({
   manufacturerType: z.string().nullable(),
   commissionedAt: isoDateTime.nullable(),
   aggregates: z.array(equipmentAggregate),
   technical: z.unknown().nullable(),
+  /** Alambic ou pressoir (lot VI8). */
+  cellar: equipmentCellar.nullable().optional(),
   externalIds: z.record(z.string(), z.string()),
   notes: z.string().nullable(),
   brandInfo: farmBrand.nullable(),
