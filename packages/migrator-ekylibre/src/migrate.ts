@@ -1,5 +1,5 @@
 import postgres, { type Sql } from "postgres";
-import { procedureAlias } from "@fourmy/contracts";
+import { PROCEDURE_ALIAS_OPTIONS, procedureAlias } from "@fourmy/contracts";
 import { applySeedUnitRewrite, signedQuantity, buildEvent, proposeComposition, type DomainCtx } from "@fourmy/domain";
 import { idsFor, uuidv5 } from "./ids.js";
 import * as x from "./extract.js";
@@ -718,11 +718,13 @@ export async function migrate(opts: MigrateOptions): Promise<Report> {
           }
 
           await tx`
-            INSERT INTO interventions (id, farm_id, procedure, status, started_at, stopped_at, origin, staffing)
+            INSERT INTO interventions (id, farm_id, procedure, status, started_at, stopped_at, origin, staffing, options)
             VALUES (${iid}, ${farmId}, ${procedureAlias(it.procedure_name)}, ${status},
-                    ${iso(it.started_at)}, ${stoppedAt}, 'migration', ${plan.staffing})
+                    ${iso(it.started_at)}, ${stoppedAt}, 'migration', ${plan.staffing},
+                    ${`{${(PROCEDURE_ALIAS_OPTIONS[it.procedure_name] ?? []).join(",")}}`}::text[])
             ON CONFLICT (id) DO UPDATE SET procedure = excluded.procedure, status = excluded.status,
-              started_at = excluded.started_at, stopped_at = excluded.stopped_at, staffing = excluded.staffing, updated_at = now()`;
+              started_at = excluded.started_at, stopped_at = excluded.stopped_at, staffing = excluded.staffing,
+              options = CASE WHEN cardinality(excluded.options) > 0 THEN excluded.options ELSE interventions.options END, updated_at = now()`;
           inc("interventions");
 
           // Attelages d'un passage précédent qui n'existent plus (leurs matériels,

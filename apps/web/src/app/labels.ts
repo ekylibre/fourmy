@@ -2,15 +2,15 @@ import { unitLabel } from "@fourmy/contracts";
 
 /** Libellés français des codes métier (procédures Ekylibre, natures, unités). */
 
-import { PROCEDURE_LABELS } from "@fourmy/contracts";
+import { FOURMY_LABELS, PROCEDURE_LABELS } from "@fourmy/contracts";
 
-/** Libellé officiel Ekylibre ; à défaut, le code rendu lisible. */
+/** Libellé propre à Fourmy (chai, surgreffage), sinon officiel Ekylibre ; à défaut, le code rendu lisible. */
 export function procedureLabel(code: string): string {
-  return PROCEDURE_LABELS[code] ?? code.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  return FOURMY_LABELS[code] ?? PROCEDURE_LABELS[code] ?? code.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
 
 /** Toutes les procédures, triées par libellé (sélecteur avec recherche). */
-export const PROCEDURE_OPTIONS = Object.entries(PROCEDURE_LABELS)
+export const PROCEDURE_OPTIONS = Object.entries({ ...PROCEDURE_LABELS, ...FOURMY_LABELS })
   .map(([value, label]) => ({ value, label }))
   .sort((a, b) => a.label.localeCompare(b.label, "fr"));
 

@@ -209,10 +209,13 @@ export const equipmentCellar = z
       .nullable()
       .optional(),
     press: z.object({ kind: z.enum(["pneumatic", "continuous", "vertical", "horizontal", "other"]) }).nullable().optional(),
+    /** Pompe de chai (lot VI10b) : son type sert à la règle CG-9 (pompe centrifuge à palettes). */
+    pump: z.object({ kind: z.enum(["centrifugal_vane", "impeller", "piston", "peristaltic", "other"]) }).nullable().optional(),
   })
-  .refine((c) => !(c.still && c.press), { message: "Un alambic ou un pressoir, pas les deux." });
+  .refine((c) => [c.still, c.press, c.pump].filter(Boolean).length <= 1, { message: "Un alambic, un pressoir ou une pompe, un seul des trois." });
 export type EquipmentCellar = z.infer<typeof equipmentCellar>;
 export const PRESS_KIND_LABELS = { pneumatic: "Pneumatique", continuous: "Continu", vertical: "Vertical", horizontal: "Horizontal", other: "Autre" } as const;
+export const PUMP_KIND_LABELS = { centrifugal_vane: "Centrifuge à palettes", impeller: "À rotor hélicoïdal", piston: "À piston", peristaltic: "Péristaltique", other: "Autre" } as const;
 
 /** Fiche complète d'un matériel. */
 export const equipmentSheet = equipmentSummary.extend({

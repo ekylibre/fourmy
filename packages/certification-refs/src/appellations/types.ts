@@ -50,6 +50,23 @@ export interface VineyardRules {
   weeding: Sourced & { chemicalProcedures: string[]; allowedZones: string[] };
 }
 
+/**
+ * Chai (lot VI10b) : matériel interdit pour la vendange (CG-9) et pratiques
+ * œnologiques interdites (CG-10). Les types de matériel sont ceux de la
+ * fiche chai d'un matériel ; les natures d'ajout, les options de la
+ * procédure `enological_addition`.
+ */
+export interface CellarRules {
+  /** CG-9 : pompes interdites pour transférer la vendange (type de pompe). */
+  pumps: Sourced & { forbiddenKinds: string[]; procedures: string[] };
+  /** CG-9 : pressoirs interdits (type de pressoir). */
+  presses: Sourced & { forbiddenKinds: string[]; procedures: string[] };
+  /** CG-10 : enrichissement interdit (option de l'ajout, ou intrant reconnu à son nom). */
+  enrichment: Sourced & { procedures: string[]; options: string[]; inputPattern: string };
+  /** CG-10 : SO₂ interdit pendant les fermentations (contenu encore au stade moût). */
+  sulfur: Sourced & { procedures: string[]; options: string[]; inputPattern: string };
+}
+
 export interface AppellationRules {
   /** Identifiant stable (« cognac »). */
   id: string;
@@ -63,4 +80,5 @@ export interface AppellationRules {
   productPattern: string;
   youngVines: YoungVineRule;
   vineyard: VineyardRules;
+  cellar: CellarRules;
 }

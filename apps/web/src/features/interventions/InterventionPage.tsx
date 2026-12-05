@@ -1,6 +1,7 @@
 import { useArea, useMapPrefs } from "../../app/prefs";
 import { MaintenanceSummary } from "../maintenance/MaintenanceFields";
 import { ReceptionSummary } from "./ReceptionFields";
+import { CellarSummary } from "./CellarFields";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { Badge, Box, Button, Collapse, Grid, Group, Paper, Progress, Stack, Table, Text, Timeline, Title, Tooltip, UnstyledButton } from "@mantine/core";
@@ -422,6 +423,7 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
               containerName={(id) => snap.data?.containers.find((c) => c.id === id)?.name ?? "cuve"}
             />
           )}
+          {i.cellar && <CellarSummary cellar={i.cellar} containerName={(id) => snap.data?.containers.find((c) => c.id === id)?.name ?? "contenant"} />}
           {i.notes && (
             <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
               <strong>Notes :</strong> {i.notes}

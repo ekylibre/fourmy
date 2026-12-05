@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { COGNAC_2022 } from "@fourmy/certification-refs";
 import {
   appellationCheck,
+  evaluateCellarIntervention,
   evaluateMissingPlants,
   evaluatePlantings,
   evaluatePruning,
@@ -9,6 +10,7 @@ import {
   maxMissingShare,
   normalizeVariety,
   type AppellationIntervention,
+  type CellarAppellationInput,
   type AppellationPlanting,
 } from "../src/index.js";
 
@@ -113,5 +115,37 @@ describe("campagne (CG-3, CG-6)", () => {
     expect(maxMissingShare(COGNAC_2022, 3333)).toBe(0.35);
     expect(evaluateMissingPlants(p({ densityPerHa: 2400 }), 0.22)[0]).toMatchObject({ level: "warning", threshold: 0.2 });
     expect(evaluateMissingPlants(p({}), 0.3)[0]).toMatchObject({ level: "ok" });
+  });
+});
+
+describe("règles du chai (CG-9, CG-10, lot VI10b)", () => {
+  const base = (over: Partial<CellarAppellationInput>): CellarAppellationInput => ({
+    procedure: "grape_pressing",
+    appellations: [COGNAC_2022],
+    tools: [],
+    options: [],
+    inputNames: [],
+    fermenting: false,
+    ...over,
+  });
+  const pump = { name: "Pompe 1", pumpKind: "centrifugal_vane", pressKind: null };
+  const press = { name: "Pressoir A", pumpKind: null, pressKind: "continuous" };
+
+  it("CG-9 : pompe centrifuge à palettes et pressoir continu au pressurage ; pompe à la vendange ; rien hors appellation", () => {
+    expect(ids(evaluateCellarIntervention(base({ tools: [pump, press] })))).toEqual(["cognac.CG-9", "cognac.CG-9"]);
+    expect(ids(evaluateCellarIntervention(base({ tools: [{ ...pump, pumpKind: "impeller" }, { ...press, pressKind: "pneumatic" }] })))).toEqual([]);
+    expect(ids(evaluateCellarIntervention(base({ procedure: "manual_vine_harvest", tools: [pump, press] })))).toEqual(["cognac.CG-9"]);
+    expect(evaluateCellarIntervention(base({ tools: [pump], appellations: [] }))).toEqual([]);
+  });
+
+  it("CG-10 : enrichissement toujours ; SO₂ seulement pendant les fermentations ; nature lue sur l'option ou le nom de l'intrant", () => {
+    const add = (over: Partial<CellarAppellationInput>) => ids(evaluateCellarIntervention(base({ procedure: "enological_addition", ...over })));
+    expect(add({ options: ["enrichment"] })).toEqual(["cognac.CG-10"]);
+    expect(add({ inputNames: ["Sucre de betterave"] })).toEqual(["cognac.CG-10"]);
+    expect(add({ options: ["sulfiting"] })).toEqual([]);
+    expect(add({ options: ["sulfiting"], fermenting: true })).toEqual(["cognac.CG-10"]);
+    const [x] = evaluateCellarIntervention(base({ procedure: "enological_addition", inputNames: ["Métabisulfite de potassium"], fermenting: true }));
+    expect(x).toMatchObject({ level: "warning", message: expect.stringContaining("Métabisulfite") });
+    expect(add({ options: ["yeasting"], inputNames: ["Levures sèches"], fermenting: true })).toEqual([]);
   });
 });

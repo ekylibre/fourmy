@@ -5,13 +5,42 @@ vendange au vin. Les contenants (cuves, foudres, fûts) se gèrent depuis
 **Chai** (voir [vigne.md](vigne.md), section « Chai : contenants ») ; la
 vendange y entre par le ticket de réception.
 
-> Lot VI10a : opérations et API. Le formulaire et la fiche contenant arrivent
-> avec le lot VI10b.
-
 ## Opérations
 
 Une opération de chai est une intervention de la catégorie **Chai**. Ses
 contenants en sont les cibles : ceux de l'opération y sont ajoutés d'office.
+
+### Saisie
+
+Dans **Interventions → Nouvelle**, une procédure de la catégorie Chai remplace
+le choix des parcelles par **« 3 · Contenants et volumes »** :
+
+- **sources** (pressurage, débourbage, soutirage, assemblage, livraison) :
+  le contenant et le volume prélevé ; sans volume, tout son contenu. Au
+  soutirage complet, la cuve est vidée, sans volume à saisir ;
+- **destinations** (pressurage, débourbage, soutirage, assemblage) : le
+  contenant et le volume reçu ;
+- **pertes** et, au pressurage, **marc** : facultatifs ;
+- **volumes mesurés**, et TAV au besoin (inventaire) ;
+- **contenants traités** (fermentation, ajout œnologique) ;
+- **relevé** facultatif : densité, température, TAV, SO₂ selon l'opération ;
+  il est enregistré comme analyse du contenant.
+
+Les matériels (pressoir, pompe) et les intrants (levures, produits
+œnologiques) se saisissent comme pour toute intervention. Pour un ajout
+œnologique, cochez sa **nature** : enrichissement, sulfitage, levurage,
+acidification, collage ou autre.
+
+### Depuis la fiche d'un contenant
+
+Dans **Chai**, un clic sur un contenant ouvre sa fiche :
+
+- son contenu (lots, alcool pur, derniers mouvements) ;
+- l'**origine du contenu** par cépage, cru, millésime ou parcelle ;
+- ses **relevés** d'analyse, et la **courbe de fermentation** (densité) dès
+  deux relevés de fermentation ;
+- les **opérations** : chaque bouton ouvre la saisie avec ce contenant déjà
+  choisi (source, contenant traité ou contenant mesuré selon l'opération).
 
 | Procédure | Ce qu'elle fait |
 |---|---|
@@ -40,6 +69,24 @@ contenants en sont les cibles : ceux de l'opération y sont ajoutés d'office.
   alcool pur et masse), puis l'opération est rejouée ; les lots de moût déjà
   créés sont réutilisés.
 
+### Cahier des charges Cognac (CG-9, CG-10)
+
+Ces règles **avertissent sans bloquer**. Elles s'appliquent quand le contenu
+traité descend, par la filiation, de vendanges de plantations destinées au
+Cognac.
+
+- **CG-9** : une pompe de type « centrifuge à palettes » utilisée à la
+  vendange ou au pressurage, ou un pressoir « continu » au pressurage, est
+  signalé. Le type se règle sur la fiche du matériel (bloc « Chai »).
+- **CG-10** : un ajout œnologique de nature « enrichissement », ou dont un
+  intrant porte un nom de sucre, de saccharose ou de moût concentré, est
+  signalé. Un sulfitage (nature « sulfitage », ou intrant au nom de SO₂,
+  sulfite, bisulfite) est signalé **pendant les fermentations**, c'est-à-dire
+  tant que le contenant porte un lot encore au stade moût.
+
+Les constats sont gardés avec l'intervention et affichés sur sa fiche, dans le
+bloc « Appellation (Cognac) ».
+
 ## Composition
 
 La composition d'un contenu remonte la filiation jusqu'aux lots de vendange,
@@ -53,4 +100,4 @@ est compté à part.
 |---|---|---|
 | POST, PUT | `/interventions`, `/interventions/:id/complete`, `/interventions/:id` | bloc `cellar` : `sources[] {containerId, volumeL?}`, `destinations[] {containerId, volumeL}`, `lossL`, `pomaceKg`, `measured[] {containerId, volumeL, abv?}`, `containers[]`, `analysis`, `at` |
 | GET | `/containers/:id/composition?at=` | composition par cépage, cru, millésime et parcelle |
-| GET | `/cellar/analyses?interventionId=` | analyse copiée d'une opération (moût, fermentation, vin) |
+| GET | `/cellar/analyses?interventionId=` ou `?containerId=` | analyses d'une opération (moût, fermentation, vin) ou d'un contenant |

@@ -234,6 +234,63 @@ export function evaluateMissingPlants(p: AppellationPlanting, missingShare: numb
   ];
 }
 
+/** Matériel outil d'une intervention, vu par CG-9 (fiche chai du matériel). */
+export interface CellarTool {
+  name: string;
+  pumpKind: string | null;
+  pressKind: string | null;
+}
+
+/** Ce que les règles du chai lisent d'une intervention (lot VI10b). */
+export interface CellarAppellationInput {
+  procedure: string;
+  /** Appellations du contenu traité (par filiation) ou des plantations vendangées. */
+  appellations: AppellationRules[];
+  tools: CellarTool[];
+  options: string[];
+  /** Noms des intrants : reconnaissance du sucre ou du SO₂ quand la nature n'est pas cochée. */
+  inputNames: string[];
+  /** Contenu en fermentation (lots encore au stade moût) à la date de l'opération. */
+  fermenting: boolean;
+}
+
+/**
+ * Constats du chai : CG-9 (pompe centrifuge à palettes pour la vendange,
+ * presse continue) et CG-10 (enrichissement ; SO₂ pendant les
+ * fermentations). Avertissements seulement (V9).
+ */
+export function evaluateCellarIntervention(i: CellarAppellationInput): ControlFinding[] {
+  const out: ControlFinding[] = [];
+  const names = (tools: CellarTool[]) => tools.map((t) => t.name).join(", ");
+  for (const rules of new Set(i.appellations)) {
+    const c = rules.cellar;
+    if (c.pumps.procedures.includes(i.procedure)) {
+      const bad = i.tools.filter((t) => t.pumpKind && c.pumps.forbiddenKinds.includes(t.pumpKind));
+      if (bad.length) out.push(f(rules, "CG-9", "warning", `pompe centrifuge à palettes (${names(bad)}) interdite pour transférer la vendange.`, c.pumps.source));
+    }
+    if (c.presses.procedures.includes(i.procedure)) {
+      const bad = i.tools.filter((t) => t.pressKind && c.presses.forbiddenKinds.includes(t.pressKind));
+      if (bad.length) out.push(f(rules, "CG-9", "warning", `pressoir continu (${names(bad)}) interdit.`, c.presses.source));
+    }
+    const matches = (pattern: string) => i.inputNames.filter((n) => new RegExp(pattern, "i").test(n));
+    if (c.enrichment.procedures.includes(i.procedure)) {
+      const byName = matches(c.enrichment.inputPattern);
+      if (i.options.some((o) => c.enrichment.options.includes(o)) || byName.length) {
+        out.push(f(rules, "CG-10", "warning", `enrichissement interdit${byName.length ? ` (${byName.join(", ")})` : ""}.`, c.enrichment.source));
+      }
+    }
+    if (c.sulfur.procedures.includes(i.procedure) && i.fermenting) {
+      const byName = matches(c.sulfur.inputPattern);
+      if (i.options.some((o) => c.sulfur.options.includes(o)) || byName.length) {
+        out.push(
+          f(rules, "CG-10", "warning", `anhydride sulfureux interdit pendant les fermentations${byName.length ? ` (${byName.join(", ")})` : ""} : le contenu n'est pas encore fermenté.`, c.sulfur.source),
+        );
+      }
+    }
+  }
+  return out;
+}
+
 /** Constats d'appellation d'une saisie, comme `certification_check` ; null sans constat. */
 export function appellationCheck(findings: ControlFinding[], checkedAt: string): { level: ControlLevel; findings: ControlFinding[]; checkedAt: string } | null {
   if (!findings.length) return null;

@@ -3,11 +3,12 @@ import { Alert, Badge, Button, Drawer, Group, Paper, Progress, SimpleGrid, Stack
 import { TankGauge, formatLiters } from "@fourmy/ui-lyvre";
 import { CASK_STATE_LABELS, CASK_TOAST_LABELS, CONTAINER_KIND_LABELS, CONTAINER_MATERIAL_LABELS, type ContainerAt } from "@fourmy/contracts";
 import { useAt } from "../../app/at";
-import { useFarm } from "../../app/farm";
+import { useCanWrite, useFarm } from "../../app/farm";
 import { formatDate } from "../../app/labels";
 import { useContainerContents, useSnapshot } from "../../app/queries";
 import { ErrorAlert, Loading } from "../../components/states";
 import { BatchModal, ContainerModal, RetireModal } from "./ContainerForms";
+import { ContainerSheet } from "./ContainerSheet";
 
 /** Au-delà, un bâtiment s'affiche en tableau compact plutôt qu'en jauges. */
 const GRID_MAX = 50;
@@ -44,7 +45,8 @@ type Modal = { kind: "create" } | { kind: "batch" } | { kind: "edit"; c: Contain
 /**
  * Chai à la date de la frise (US-9, lot VI8) : contenants par bâtiment
  * (jauges, ou tableau au-delà de 50), contenu au clic ; création, série de
- * fûts, modification et réforme pour le responsable.
+ * fûts, modification et réforme pour le responsable. Au clic, la fiche du
+ * contenant (lot VI10b) : origine du contenu, relevés, opérations de chai.
  */
 export function CellarPage() {
   const farm = useFarm();
@@ -53,6 +55,7 @@ export function CellarPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const owner = farm.role === "owner";
+  const canWrite = useCanWrite();
 
   if (snap.isLoading) return <Loading />;
   if (snap.error) return <ErrorAlert error={snap.error} />;
@@ -157,6 +160,7 @@ export function CellarPage() {
               </Group>
             )}
             <TankContents farmId={farm.id} containerId={tank.id} at={at} capacityL={tank.version.capacityL} />
+            <ContainerSheet farmId={farm.id} containerId={tank.id} at={at} canOperate={canWrite} />
           </Stack>
         )}
       </Drawer>

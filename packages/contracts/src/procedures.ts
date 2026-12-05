@@ -279,6 +279,18 @@ const OPTIONS: Record<
     ],
   },
   vine_chemical_weeding: { label: "Zone désherbée", values: WEEDING_ZONES },
+  // Nature de l'ajout (lot VI10b) : l'enrichissement et le SO₂ sont lus par la règle CG-10.
+  enological_addition: {
+    label: "Nature de l'ajout",
+    values: [
+      { value: "enrichment", label: "Enrichissement (sucre, MCR)" },
+      { value: "sulfiting", label: "Sulfitage (SO₂)" },
+      { value: "yeasting", label: "Levurage" },
+      { value: "acidification", label: "Acidification" },
+      { value: "fining", label: "Collage" },
+      { value: "other", label: "Autre" },
+    ],
+  },
   vine_spraying_without_fertilizing: {
     label: "Zone désherbée",
     values: WEEDING_ZONES,
@@ -302,6 +314,11 @@ export const PROCEDURE_ALIASES: Readonly<Record<string, string>> = {
 };
 export const procedureAlias = (code: string): string =>
   PROCEDURE_ALIASES[code] ?? code;
+/** Options posées par la reprise d'une procédure ramenée (nature de l'ajout, lot VI10b). */
+export const PROCEDURE_ALIAS_OPTIONS: Readonly<Record<string, string[]>> = {
+  sulfur_addition: ["sulfiting"],
+  chaptalization: ["enrichment"],
+};
 
 /** Taille : nombre d'yeux francs par pied saisissable (CG-4). */
 export const PRUNING_PROCEDURES = ["vine_pruning", "vine_pre_pruning"] as const;
