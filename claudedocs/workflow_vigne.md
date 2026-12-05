@@ -21,7 +21,8 @@
 | 0092 | `activities.season_start`, `farm_settings.vine`, fonction `fourmy_ensure_vine_productions` | VI3 |
 | 0093 | `interventions.options` | VI7 |
 | 0094 | `articles.kind` (`must`, `spirit`, `byproduct`), `stock_movements.pure_alcohol_l`, `mass_kg` et `measure`, cause `loss` | VI8 |
-| 0095 | Contenants (`kind`, `material`, `attrs`, `code`, `retired_on`), `cellar_analyses`, `interventions.reception` | VI8 (contenants), VI9 (le reste) |
+| 0095 | Contenants (`kind`, `material`, `attrs`, `code`, `retired_on`), `equipments.cellar` | VI8 |
+| 0096 | `cellar_analyses`, `interventions.reception` | VI9 |
 
   Si un lot a besoin d'une migration en plus, il prend le numéro libre suivant et met ce tableau à jour.
 - **Données pilotes** (NF-1) :
@@ -502,3 +503,19 @@ flowchart LR
   - au-delà de 50 contenants, un tableau compact plutôt qu'une grille virtualisée (60 lignes s'affichent sans peine ; la virtualisation viendra si un chai réel le demande) ;
   - alambic et pressoir dans une colonne `equipments.cellar` plutôt que dans `attrs` (la table n'a pas de colonne `attrs`, et `technical` porte la fiche importée de la base matériel) ;
   - le libellé « Cuverie » reste sur le calque des cuves du plan 3D, qui ne montre que les cuves.
+
+### VI9a — Réception de vendange : domaine et API (06/12/2026)
+
+VI9 est découpé en deux PR (§5, risques) : VI9a (domaine et API), puis VI9b (page Vendanges, formulaire de réception, observations au vignoble, édition PDF du registre).
+
+- **Migration 0096** (0095 étant prise par VI8) : `interventions.reception jsonb`, numéro de ticket unique par ferme (hors annulées) ; table `cellar_analyses` (RLS ferme, périmètre d'activités par intervention ou par parcelle).
+- **Contrats** (`contracts/src/cellar.ts`) : indicateurs d'analyse et leurs plages plausibles (`analysisWarnings`), analyses, ticket saisi et enregistré, ligne de registre, récapitulatif ; `targets[].share`.
+- **Domaine** (`domain/src/vine/reception.ts`) : `proposeShares`, `checkShares`, `receptionQuantities` (poids, volume, estimation par le taux, taux réel si les deux sont mesurés, concordance des cuves à 1 %), `receptionOrigins` (part de parcelle répartie entre ses plantations), `destinationMasses`, `ticketNumber`, `harvestSummary` (hl à 10 % vol, hl AP, rendement sur la surface en production, CG-8 par cru avec le maximum de la campagne et le butoir de 160 hl/ha).
+- **API** (`repos/vine-reception.ts`, `repos/cellar-analyses.ts`) : ticket écrit au plan, à la réalisation et à la modification ; à la réalisation, un lot de vendange par cuve (`attrs = {vintage, stage, origins, ticketNo}`, réutilisé par une correction), un mouvement en litres avec `mass_kg` et `measure`, l'analyse copiée ; `GET /harvest-receptions` (JSON, CSV), `GET /vine/harvest-summary`, `GET` et `POST /cellar/analyses`.
+- **Règle de récolte** : une vendange réalisée avec un ticket et des cuves n'a pas besoin d'autre sortie ; sans cuve ni sortie, elle reste refusée.
+- **Tests** : `packages/domain/test/vine-reception.test.ts` (6) ; `apps/api/test/vine-reception.integration.test.ts` (5 : ticket de 12 000 kg sur deux parcelles, poids seul, refus, registre et récapitulatif, analyses).
+- **Écarts au plan** :
+  - les cuves de destination sont dans le ticket (`reception.destinations`, en hl) plutôt que dans les sorties génériques : une sortie se compte dans l'unité de l'article, une cuve reçoit un volume ;
+  - sans article choisi, les lots prennent l'article « Vendange » de la ferme, créé au besoin (unité litre) ;
+  - l'édition PDF du registre (redirection vers une page imprimable, comme le registre phyto) vient avec la page web en VI9b ;
+  - pas de contrôle sur les données pilotes : le CVI et les déclarations PAC ne contiennent pas de vendange.

@@ -1,5 +1,8 @@
 import { Hono } from "hono";
-import { vinePlantingMove, vinePlantingPatch, vineSettings } from "@fourmy/contracts";
+import { cellarAnalysisKind, cellarAnalysisWrite, vinePlantingMove, vinePlantingPatch, vineSettings } from "@fourmy/contracts";
+import { vineCampaignOf } from "@fourmy/domain";
+import { createAnalysis, listAnalyses } from "../repos/cellar-analyses.js";
+import { harvestReceptions, receptionsCsv, vineHarvestSummary } from "../repos/vine-reception.js";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import {
@@ -19,6 +22,13 @@ function atOf(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   if (Number.isNaN(Date.parse(raw))) throw new BadRequest("Paramètre « at » : date ISO attendue.");
   return raw;
+}
+
+/** Campagne viticole d'une requête : `campaign=2026`, par défaut la campagne en cours. */
+function campaignOf(raw: string | undefined): number {
+  if (!raw) return vineCampaignOf(new Date().toISOString());
+  if (!/^\d{4}$/.test(raw)) throw new BadRequest("Paramètre « campaign » : année sur quatre chiffres.");
+  return Number(raw);
 }
 
 /**
@@ -47,6 +57,38 @@ export const vineRoutes = new Hono<Env>()
   })
   .get("/vine/parcels", async (c) => c.json({ items: await vineParcelLayers(db(), c.get("farmId"), atOf(c.req.query("at"))) }))
   .get("/vine/parcels/:id/summary", async (c) => c.json(await parcelVineSummary(db(), c.get("farmId"), uuidParam(c, "id"), atOf(c.req.query("at")))))
+  // Réception de vendange (lot VI9) : registre (JSON ou CSV), récapitulatif.
+  .get("/harvest-receptions", async (c) => {
+    const campaign = campaignOf(c.req.query("campaign"));
+    const items = await harvestReceptions(db(), c.get("farmId"), campaign);
+    if (c.req.query("format") === "csv") {
+      return c.body(receptionsCsv(items), 200, {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="registre-reception-${campaign}.csv"`,
+      });
+    }
+    return c.json({ campaign, items });
+  })
+  .get("/vine/harvest-summary", async (c) => c.json(await vineHarvestSummary(db(), c.get("farmId"), campaignOf(c.req.query("campaign")))))
+  // Analyses et relevés de chai, contrôles de maturité (lot VI9) : saisis par tout membre, comme les interventions.
+  .get("/cellar/analyses", async (c) => {
+    const kind = c.req.query("kind");
+    if (kind && !cellarAnalysisKind.safeParse(kind).success) throw new BadRequest("Paramètre « kind » inconnu.");
+    const items = await listAnalyses(db(), c.get("farmId"), {
+      containerId: c.req.query("containerId") ? uuidParam(c, "containerId", "query") : undefined,
+      interventionId: c.req.query("interventionId") ? uuidParam(c, "interventionId", "query") : undefined,
+      landParcelId: c.req.query("landParcelId") ? uuidParam(c, "landParcelId", "query") : undefined,
+      kind: kind as never,
+      from: atOf(c.req.query("from")),
+      to: atOf(c.req.query("to")),
+    });
+    return c.json({ items });
+  })
+  .post("/cellar/analyses", async (c) => {
+    const parsed = cellarAnalysisWrite.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.issues.map((i) => i.message).join(" "));
+    return c.json(await createAnalysis(db(), c.get("farmId"), domainCtx(c), parsed.data), 201);
+  })
   .get("/farm/settings/vine", async (c) => c.json(await getVineSettings(db(), c.get("farmId"))))
   .put("/farm/settings/vine", requireOwner, async (c) => {
     const parsed = vineSettings.safeParse(await c.req.json().catch(() => null));

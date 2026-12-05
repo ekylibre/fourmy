@@ -157,6 +157,36 @@ tableau compact plutôt qu'en jauges.
   matériel, le bloc « Chai » indique s'il s'agit d'un alambic (chaudière et
   charge en hl, première chauffe seulement) ou d'un pressoir.
 
+## Réception de vendange
+
+Une vendange (manuelle ou mécanique) peut porter un **ticket de réception**.
+L'écran de saisie arrive avec le lot VI9b ; l'API est en place.
+
+- **Ticket** : numéro (par défaut `R2026-0001`, `R2026-0002`… dans la
+  campagne), date et heure, poids et/ou volume, mode, transport, dernier
+  chargement, notes.
+- **Poids et volume** : sans volume saisi, la somme des cuves en tient lieu.
+  Une grandeur manquante est **estimée** par le taux kg/hl (celui du ticket,
+  sinon le réglage de la ferme) et marquée comme telle ; les deux mesurées,
+  le taux retenu est le taux réel du ticket.
+- **Origines** : les parcelles de l'intervention, avec leur part. Sans part
+  saisie, elles sont proposées au prorata des surfaces ; la somme doit faire
+  100 %. Chaque part se répartit ensuite entre les plantations de la parcelle
+  au prorata de leur surface.
+- **Cuves** : à la réalisation, chaque cuve reçoit un **lot de vendange**
+  (millésime, origines, numéro de ticket) et un mouvement en volume, avec la
+  masse au prorata et la nature de la mesure (mesurée ou estimée).
+- **Analyse** : le TAV probable est obligatoire ; pH, acidité, azote
+  assimilable, état sanitaire… sont facultatifs. Une valeur hors de sa plage
+  plausible avertit sans bloquer. L'analyse est copiée dans les analyses de
+  chai.
+- **Registre** : les tickets de la campagne, en JSON ou en CSV.
+- **Récapitulatif** : par parcelle, cépage, produit et cru, poids et volume
+  (dont la part estimée), volume ramené à 10 % vol et hl d'alcool pur,
+  rendement sur la surface en production (jeunes vignes exclues). Par cru,
+  le rendement est comparé au maximum de la campagne (réglages vigne) et au
+  butoir de 160 hl/ha (CG-8) : un dépassement avertit.
+
 ## Réglages vigne (Ma ferme → Vigne)
 
 - taux de conversion kg de raisin par hl ;
@@ -185,9 +215,13 @@ viticoles ; il ne se change pas ici.
 | POST | `/containers/:id/retire` | réformer un contenant vide : `{retiredOn, reason}` |
 | GET | `/containers/:id/contents?at=` | contenu : volume, alcool pur, TAV, lots ; mouvements hors volume comptés |
 | PUT | `/equipments/:id/cellar` | alambic `{still: {boilerHl, chargeHl, firstHeatingOnly}}` ou pressoir `{press: {kind}}` |
+| GET | `/harvest-receptions?campaign=&format=csv` | registre de réception d'une campagne viticole |
+| GET | `/vine/harvest-summary?campaign=` | récapitulatif de vendange et rendement par cru (CG-8) |
+| GET, POST | `/cellar/analyses` | analyses et relevés (maturité au vignoble, vendange, moût, fermentation, vin, eau-de-vie) |
 
 Ces routes sont fermées aux accès externes.
 
 Les interventions acceptent `options` (valeurs du catalogue), `vine.budsPerPlant`
-(taille) et, par cible de parcelle, `plantingIds` ; elles renvoient
-`appellationCheck`.
+(taille) et, par cible de parcelle, `plantingIds` et `share` (part d'une
+vendange) ; une vendange accepte `reception` (ticket). Elles renvoient
+`appellationCheck` et `reception`.
