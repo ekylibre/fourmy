@@ -49,17 +49,32 @@ export function useControlReport(farmId: string, kind: "hve" | "ab", campaign: n
  * certifiée. Un brouillon que l'API refuserait (même schéma) n'est pas
  * envoyé : pas de requête en erreur pendant la saisie.
  */
-export function useCertificationCheck(farmId: string, draft: object | null) {
+/** Contrôle d'un brouillon (POST /control/check) : certification (HVE, AB) et appellation (Cognac). */
+function useDraftCheck(farmId: string, draft: object | null) {
   const sendable = draft && interventionPlanWrite.safeParse(draft).success ? draft : null;
   const [debounced] = useDebouncedValue(sendable ? JSON.stringify(sendable) : null, 400);
   const query = useQuery({
     queryKey: ["certification-check", farmId, debounced],
     enabled: !!debounced,
-    queryFn: () => api.post<{ check: CertificationCheck | null }>(farmPath(farmId, "/control/check"), JSON.parse(debounced!) as object),
+    queryFn: () => api.post<{ check: CertificationCheck | null; appellation?: CertificationCheck | null }>(farmPath(farmId, "/control/check"), JSON.parse(debounced!) as object),
     placeholderData: (prev) => prev,
     staleTime: 30_000,
   });
-  return draft ? (query.data?.check ?? null) : null;
+  return draft ? (query.data ?? null) : null;
+}
+
+export function useCertificationCheck(farmId: string, draft: object | null) {
+  return useDraftCheck(farmId, draft)?.check ?? null;
+}
+
+/** Règles d'appellation (Cognac, lot VI7) d'un brouillon : même requête que la certification. */
+export function useAppellationCheck(farmId: string, draft: object | null) {
+  return useDraftCheck(farmId, draft)?.appellation ?? null;
+}
+
+/** Constats d'appellation (Cognac) : des avertissements, jamais bloquants (V9). */
+export function AppellationCheckSection({ check, stored = false }: { check: CertificationCheck | null | undefined; stored?: boolean }) {
+  return <CertificationCheckSection check={check} stored={stored} title="Appellation (Cognac)" label="Appellation" />;
 }
 
 export function FindingList({ findings }: { findings: ControlFinding[] }) {
@@ -94,13 +109,23 @@ export function FindingList({ findings }: { findings: ControlFinding[] }) {
 }
 
 /** Constats de certification : en saisie (brouillon) ou sur la fiche (enregistrés). */
-export function CertificationCheckSection({ check, stored = false }: { check: CertificationCheck | null | undefined; stored?: boolean }) {
+export function CertificationCheckSection({
+  check,
+  stored = false,
+  title = "Certification (HVE, AB)",
+  label = "Certification",
+}: {
+  check: CertificationCheck | null | undefined;
+  stored?: boolean;
+  title?: string;
+  label?: string;
+}) {
   if (!check) return null;
   return (
-    <Paper withBorder p={stored ? "md" : "sm"} aria-label="Certification">
+    <Paper withBorder p={stored ? "md" : "sm"} aria-label={label}>
       <Group justify="space-between" mb="xs">
         <Text fw={700} size={stored ? undefined : "sm"}>
-          Certification (HVE, AB)
+          {title}
         </Text>
         <ControlLight level={check.level} />
       </Group>

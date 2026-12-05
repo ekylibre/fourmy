@@ -3,6 +3,7 @@ import { withFarm, type Database, type Tx } from "@fourmy/db";
 import {
   PLAN_REFERENTIAL,
   PROCEDURES,
+  IRRIGATION_PROCEDURES,
   rshTotal,
   type FertilizationPlan,
   type FertilizationPlanSummary,
@@ -52,7 +53,7 @@ const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 const HARVEST = PROCEDURES.filter((p) => p.shape === "harvest").map((p) => p.code);
 const FERTILIZING = PROCEDURES.filter((p) => p.shape === "fertilization" || p.code === "all_in_one_sowing" || p.code === "vine_spraying_with_fertilizing").map((p) => p.code);
-const IRRIGATION = ["watering", "plant_watering", "vine_watering"];
+const IRRIGATION = [...IRRIGATION_PROCEDURES];
 const SOWING = PROCEDURES.filter((p) => p.shape === "sowing").map((p) => p.code);
 const arr = (xs: string[]) => `{${xs.join(",")}}`;
 

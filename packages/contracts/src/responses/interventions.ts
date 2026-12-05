@@ -35,6 +35,8 @@ export const interventionsResponse = z.object({
             })
             .optional(),
           workedAreaM2: z.number().optional(),
+          /** Vigne : plantations travaillées (la surface est leur somme). */
+          plantingIds: z.array(z.string()).optional(),
           workingZone: geoJsonGeometry.optional(),
         }),
       ),
@@ -145,6 +147,19 @@ export const interventionsResponse = z.object({
           "desiccation",
         ]),
       ),
+      /** Options métier de la procédure (lot VI7). */
+      options: z.array(z.string()).optional(),
+      /** Vigne : yeux francs par pied à la taille. */
+      vine: z.object({ budsPerPlant: z.number().nullable().optional() }).nullable().optional(),
+      /** Constats des règles d'appellation (Cognac), avertissements seulement. */
+      appellationCheck: z
+        .object({
+          level: z.enum(["ok", "warning", "danger", "missing", "na"]),
+          findings: z.array(z.object({ ruleId: z.string(), level: z.enum(["ok", "warning", "danger", "missing", "na"]), message: z.string(), source: z.string() })),
+          checkedAt: z.string(),
+        })
+        .nullable()
+        .optional(),
       notes: z.string().nullable(),
       origin: z.enum(["import", "mobile", "web", "migration", "plugin"]),
       clientId: z.string().nullable(),
@@ -570,6 +585,19 @@ export const interventionsOneResponse = z.object({
       "desiccation",
     ]),
   ),
+  /** Options métier de la procédure (lot VI7). */
+  options: z.array(z.string()).optional(),
+  /** Vigne : yeux francs par pied à la taille. */
+  vine: z.object({ budsPerPlant: z.number().nullable().optional() }).nullable().optional(),
+  /** Constats des règles d'appellation (Cognac), avertissements seulement. */
+  appellationCheck: z
+    .object({
+      level: z.enum(["ok", "warning", "danger", "missing", "na"]),
+      findings: z.array(z.object({ ruleId: z.string(), level: z.enum(["ok", "warning", "danger", "missing", "na"]), message: z.string(), source: z.string() })),
+      checkedAt: z.string(),
+    })
+    .nullable()
+    .optional(),
   notes: z.string().nullable(),
   origin: z.enum(["import", "mobile", "web", "migration", "plugin"]),
   clientId: z.string().nullable(),

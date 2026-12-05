@@ -59,6 +59,7 @@ import { recordCertificationCheck } from "./certification-controls.js";
 import { addReadingInTx } from "./equipments.js";
 import { buildTrackDraft, linkTrackSessions } from "./track-sessions.js";
 import { attachSowingToCovers } from "./cover-crops.js";
+import { recordAppellationCheck, resolvePlantingTargets, writeVine, type VineBody } from "./vine-interventions.js";
 
 /**
  * Interventions (docs/interventions.md). L'API parle la forme structurée
@@ -139,6 +140,7 @@ function toIntervention(r: Record<string, unknown>): Intervention {
             ? { workedAreaM2: Number(p.zone_area_m2) }
             : {}),
         ...(p.working_zone ? { workingZone: p.working_zone as never } : {}),
+        ...(Array.isArray(a(p).plantingIds) ? { plantingIds: a(p).plantingIds as string[] } : {}),
         ...(p.ref_type === "equipment" && meters.has(p.ref_id!) ? { meter: meters.get(p.ref_id!)! } : {}),
       })),
     inputs: of("input")
@@ -181,6 +183,9 @@ function toIntervention(r: Record<string, unknown>): Intervention {
     compliance: (r.compliance as Intervention["compliance"]) ?? null,
     nitrateCheck: (r.nitrate_check as Intervention["nitrateCheck"]) ?? null,
     certificationCheck: (r.certification_check as Intervention["certificationCheck"]) ?? null,
+    appellationCheck: (r.appellation_check as Intervention["appellationCheck"]) ?? null,
+    options: (r.options as string[] | null) ?? [],
+    vine: (r.vine as Intervention["vine"]) ?? null,
     justification: (r.justification as string | null) ?? null,
     ift: (r.ift as Intervention["ift"]) ?? null,
     weather: (r.weather as Intervention["weather"]) ?? null,
@@ -238,7 +243,7 @@ async function readInterventions(tx: Tx, where: SQL, limit = 1000): Promise<Inte
     sql`
       SELECT i.id, i.farm_id, i.procedure, i.status, i.started_at, i.stopped_at, i.origin, i.client_id, i.staffing,
              fourmy_intervention_scope_share(i.id) AS scope_share,
-             i.purposes, i.notes, i.bbch, (SELECT st.label FROM ref_bbch_stages st WHERE st.code = i.bbch) AS bbch_label, i.compliance, i.nitrate_check, i.certification_check, i.justification, i.ift, i.weather, i.maintenance, i.irrigation,
+             i.purposes, i.notes, i.bbch, (SELECT st.label FROM ref_bbch_stages st WHERE st.code = i.bbch) AS bbch_label, i.compliance, i.nitrate_check, i.certification_check, i.appellation_check, i.options, i.vine, i.justification, i.ift, i.weather, i.maintenance, i.irrigation,
              i.sowing, i.period_precision, i.affects_stock, i.created_at, i.updated_at,
              (SELECT coalesce(json_agg(json_build_object('equipment_id', m.equipment_id, 'value', m.value, 'correction', m.correction,
                                                          'correction_reason', m.correction_reason)), '[]')
@@ -522,6 +527,8 @@ async function crewNames(tx: Tx, body: Body) {
 // ---------------------------------------------------------------------------
 
 async function writeBody(tx: Tx, interventionId: string, body: Body, articles: Map<string, Article>) {
+  // Vigne : cibles restreintes à des plantations, surface travaillée recalculée (lot VI7).
+  await resolvePlantingTargets(tx, body as VineBody);
   // Zone travaillée sans surface (modification qui ne renvoie pas la surface) : surface de la zone.
   for (const t of body.targets) {
     if (t.workedAreaM2 || !t.workingZone) continue;
@@ -559,7 +566,15 @@ async function writeBody(tx: Tx, interventionId: string, body: Body, articles: M
       INSERT INTO intervention_periods (id, intervention_id, started_at, stopped_at, crew_id)
       VALUES (${crypto.randomUUID()}, ${interventionId}, ${p.startedAt}::timestamptz, ${p.stoppedAt}::timestamptz, ${crewId})`);
   for (const t of body.targets) {
-    await insert("target", t.kind, t.id, null, null, t.workedAreaM2 ? { workedAreaM2: t.workedAreaM2 } : null, t.workingZone);
+    await insert(
+      "target",
+      t.kind,
+      t.id,
+      null,
+      null,
+      { ...(t.workedAreaM2 ? { workedAreaM2: t.workedAreaM2 } : {}), ...(t.plantingIds?.length ? { plantingIds: t.plantingIds } : {}) },
+      t.workingZone,
+    );
   }
   for (const i of body.inputs) {
     const a = articles.get(i.articleId)!;
@@ -779,6 +794,8 @@ async function recordCompliance(tx: Tx, ctx: DomainCtx, interventionId: string, 
   await recordNitrateCheck(tx, ctx, interventionId, body, mode);
   // Contrôles HVE et AB (lot CT1) : seulement sur une parcelle certifiée à la date.
   await recordCertificationCheck(tx, ctx, interventionId, body, mode);
+  // Règles d'appellation (Cognac, lot VI7) : avertissements seulement.
+  await recordAppellationCheck(tx, interventionId, body.procedure, body as unknown as VineBody);
   return result;
 }
 
@@ -863,6 +880,7 @@ export async function planInTx(
   await writeMaintenance(tx, farmId, ctx, id, body, false, null);
   await writeIrrigation(tx, id, body);
   await writeSowing(tx, id, body);
+  await writeVine(tx, id, input.procedure, body);
   await recordCompliance(tx, ctx, id, body, "plan");
   await audit(tx, farmId, ctx, id, "planned", { procedure: input.procedure });
   await outbox(tx, farmId, buildEvent(ctx, farmId, "intervention.planned", { interventionId: id }));
@@ -1017,6 +1035,7 @@ async function applyCompletion(
   await writeMaintenance(tx, farmId, ctx, interventionId, input, true, stoppedAt);
   await writeIrrigation(tx, interventionId, input);
   await writeSowing(tx, interventionId, input);
+  await writeVine(tx, interventionId, procedure, input);
   await recordCompliance(tx, ctx, interventionId, { ...input, procedure }, "done");
   // Contenu (re)écrit : l'IFT sera recalculé (worker, ou à la demande depuis la fiche).
   await tx.execute(sql`UPDATE interventions SET ift = NULL WHERE id = ${interventionId}`);
@@ -1198,6 +1217,7 @@ export async function updateIntervention(
       await writeMaintenance(tx, farmId, ctx, interventionId, input, false, null);
       await writeIrrigation(tx, interventionId, input);
       await writeSowing(tx, interventionId, input);
+      await writeVine(tx, interventionId, input.procedure, input);
       await recordCompliance(tx, ctx, interventionId, input, "plan");
       await tx.execute(sql`
         UPDATE interventions SET procedure = ${input.procedure},

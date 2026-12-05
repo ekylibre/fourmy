@@ -18,7 +18,8 @@ const empty = { periods: [], targets: [], inputs: [], outputs: [], purposes: [] 
 describe("catalogue des procédures", () => {
   it("chaque procédure du catalogue a son libellé officiel Ekylibre", () => {
     expect(PROCEDURES.length).toBeGreaterThan(50);
-    for (const p of PROCEDURES) expect(PROCEDURE_LABELS[p.code], p.code).toBe(p.label);
+    // Surgreffage (`vine_grafting`) : procédure propre à Fourmy, absente d'Ekylibre (lot VI7).
+    for (const p of PROCEDURES) expect(p.code === "vine_grafting" ? "Surgreffage" : PROCEDURE_LABELS[p.code], p.code).toBe(p.label);
   });
   it("couvre les 37 procédures utilisées par les fermes pilotes", () => {
     const used = "all_in_one_sowing raking spraying plowing harvesting equipment_maintenance fertilizing vine_spraying_without_fertilizing superficial_plowing vine_raking vine_soil_fertilizing vine_pruning vine_trunk_cleaning_debudding crop_residues_grinding vine_shearing vine_folding intervine_maintenance vine_spraying_with_fertilizing vine_shoot_extracting vine_lifting sowing vine_trimming generic_spraying vine_inter_row_grinding vine_trellising_construction vine_shoot_grinding vine_inter_row_sowing intervine_hill_removing vine_complanting intervine_hilling vine_plowing vine_wire_lifting_dropping hoeing installation_maintenance vine_grubbing vine_planting vine_stakes_replacing".split(" ");

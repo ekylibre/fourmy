@@ -4,8 +4,8 @@ import type { AppellationRules } from "./types.js";
 /**
  * Cahier des charges de l'AOC « Cognac », « Eau-de-vie de Cognac » ou
  * « Eau-de-vie des Charentes » (claudedocs/besoins_vigne.md §4.11). Lot VI1 :
- * entrée en production des jeunes vignes (CG-5) ; les autres règles arrivent
- * avec les lots VI7 et VI12.
+ * entrée en production des jeunes vignes (CG-5). Lot VI7 : conduite du
+ * vignoble (CG-1 à CG-4, CG-6, CG-7). Les règles du chai arrivent avec VI12.
  */
 const CDC: RefSource = {
   text: "Cahier des charges de l'AOC « Cognac » ou « Eau-de-vie de Cognac » ou « Eau-de-vie des Charentes »",
@@ -24,6 +24,41 @@ export const COGNAC_2022: AppellationRules = {
     years: 2,
     plantedBy: "07-31",
     source: { ...CDC, at: "Partie I, chapitre D, 2° e) Entrée en production des jeunes vignes" },
+  },
+  vineyard: {
+    varieties: {
+      allowed: ["COLOMBARD", "FOLLE BLANCHE", "MONTILS", "SEMILLON", "UGNI BLANC", "FOLIGNAN"],
+      limited: [{ variety: "FOLIGNAN", maxShare: 0.1 }],
+      source: { ...CDC, at: "Partie I, chapitre D, 1° Encépagement" },
+    },
+    conduct: {
+      minDensityPerHa: 2200,
+      maxRowSpacingCm: 350,
+      source: { ...CDC, at: "Partie I, chapitre D, 2° a) Densité de plantation et b) Écartement" },
+      transitional: {
+        plantedBefore: "2009-09-21",
+        untilHarvest: 2040,
+        source: { ...CDC, at: "Partie I, chapitre D, 11° a) Mesures transitoires, mode de conduite du vignoble" },
+      },
+    },
+    pruning: {
+      procedures: ["vine_pruning", "vine_pre_pruning"],
+      source: { ...CDC, at: "Partie I, chapitre D, 2° c) Type de taille" },
+    },
+    buds: { maxPerHa: 80_000, source: { ...CDC, at: "Partie I, chapitre D, 2° d) Nombre d'yeux par hectare" } },
+    missingPlants: {
+      bands: [
+        { upToDensity: 2500, maxShare: 0.2 },
+        { upToDensity: 2900, maxShare: 0.25 },
+        { upToDensity: null, maxShare: 0.35 },
+      ],
+      source: { ...CDC, at: "Partie I, chapitre D, 2° f) Pieds morts ou manquants" },
+    },
+    weeding: {
+      chemicalProcedures: ["vine_chemical_weeding"],
+      allowedZones: ["under_row"],
+      source: { ...CDC, at: "Partie I, chapitre D, 2° g) Mesures agro-environnementales" },
+    },
   },
 };
 

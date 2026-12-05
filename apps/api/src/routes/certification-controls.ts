@@ -35,6 +35,7 @@ import {
 } from "../repos/certification-controls.js";
 import { BadRequest, intQuery, problem, uuidParam } from "./helpers.js";
 import { abRegisterZip, hveBundleZip } from "../repos/certification-exports.js";
+import { checkAppellationFor } from "../repos/vine-interventions.js";
 
 const checkWrite = interventionPlanWrite.extend({ interventionId: z.string().uuid().optional() });
 
@@ -54,7 +55,11 @@ export const certificationControlRoutes = new Hono<Env>()
     const parsed = checkWrite.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
     const { interventionId, ...body } = parsed.data;
-    return c.json({ check: await checkInterventionCertificationFor(db(), c.get("farmId"), body, interventionId ?? null) });
+    return c.json({
+      check: await checkInterventionCertificationFor(db(), c.get("farmId"), body, interventionId ?? null),
+      // Règles d'appellation (Cognac, lot VI7) sur les plantations travaillées.
+      appellation: await checkAppellationFor(db(), c.get("farmId"), body.procedure, body),
+    });
   })
   .get("/settings/certification", async (c) => c.json(await getCertificationSettings(db(), c.get("farmId"))))
   .put("/settings/certification", requireOwner, async (c) => {
