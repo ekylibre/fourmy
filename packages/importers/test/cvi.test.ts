@@ -95,12 +95,12 @@ describe("CVI : lecture", () => {
 });
 
 describe("CVI : aperçu", () => {
-  it("compte les plantations et bloque l'écriture tant que VI4 n'est pas livré", () => {
+  it("compte les plantations ; rien de bloquant dans le fichier lui-même", () => {
     const preview = buildPreview(analyzeFile(NAME, bytes), { fileName: NAME, farmSiret: "00000000000018", decisions: {} });
     expect(preview.readable).toBe(true);
     expect(preview.counts.vinePlantings).toBe(12);
     expect(preview.counts.vineAreaHa).toBe(5.3);
     expect(preview.farm.siretMatches).toBe(true);
-    expect(preview.warnings.some((w) => w.level === "blocking" && w.ref === "cvi")).toBe(true);
+    expect(preview.warnings.some((w) => w.level === "blocking")).toBe(false);
   });
 });

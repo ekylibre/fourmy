@@ -134,8 +134,8 @@ export async function refreshReferences(db: Database, farmId: string, parcelId: 
   }
   await withFarm(db, farmId, async (tx) => {
     // Seules les références de cette recherche (cadastre, RPG anonyme) sont remplacées : celles
-    // importées d'un dossier PAC (TelePAC) restent.
-    await tx.execute(sql`DELETE FROM parcel_references WHERE land_parcel_id = ${parcelId} AND coalesce(attrs->>'source', '') <> 'telepac'`);
+    // importées d'un dossier PAC (TelePAC) ou d'un CVI restent.
+    await tx.execute(sql`DELETE FROM parcel_references WHERE land_parcel_id = ${parcelId} AND coalesce(attrs->>'source', '') NOT IN ('telepac', 'cvi')`);
     const shape = geo(parcel.shape);
     for (const c of cadastre) {
       await tx.execute(sql`

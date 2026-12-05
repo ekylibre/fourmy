@@ -106,8 +106,56 @@ export const importReconciliation = z.object({
     skipped: z.array(z.object({ label: z.string(), on: z.string(), reason: z.string() })),
     byProcedure: z.array(z.object({ procedure: z.string(), done: z.number().int(), planned: z.number().int() })),
   }),
+  /** CVI (lot VI4) : rattachement des parcelles cadastrales, plantations, activités. */
+  vine: z.lazy(() => vineReconciliation).nullable().optional(),
 });
 export type ImportReconciliation = z.infer<typeof importReconciliation>;
+
+/** Rattachement d'une parcelle cadastrale (claudedocs/conception_vigne.md §3.3). */
+export const vineMatchStatus = z.enum(["sure", "ambiguous", "orphan", "unknown"]);
+/** Ce que l'import fera : rattacher, créer la parcelle (forme cadastrale), ou plantations sans parcelle. */
+export const vineParcelAction = z.enum(["attach", "create", "detach"]);
+
+export const vineReconciliation = z.object({
+  /** Parcelles cadastrales du CVI. */
+  parcels: z.array(
+    z.object({
+      idu: z.string(),
+      cadastralRef: z.string(),
+      label: z.string(),
+      locality: z.string().nullable(),
+      status: vineMatchStatus,
+      action: vineParcelAction,
+      /** Parcelle de la ferme (rattachement), ou nom de la parcelle à créer. */
+      landParcelId: uuid.nullable(),
+      name: z.string().nullable(),
+      candidates: z.array(z.object({ landParcelId: uuid, name: z.string(), coverage: z.number() })),
+      plantings: z.number().int(),
+      areas: z.object({ cviM2: z.number(), cadastralM2: z.number().nullable(), contenanceCviM2: z.number().nullable() }),
+    }),
+  ),
+  counts: z.object({
+    sure: z.number().int(),
+    ambiguous: z.number().int(),
+    orphan: z.number().int(),
+    unknown: z.number().int(),
+  }),
+  /** Parcelles de la ferme : surface plantée au CVI rattachée, surface de la parcelle, écart. */
+  landParcels: z.array(z.object({ landParcelId: uuid, name: z.string(), cviM2: z.number(), parcelM2: z.number(), gapPct: z.number() })),
+  /** Parcelles de la ferme en vigne cette campagne sans plantation du CVI. */
+  vineWithoutCvi: z.array(z.object({ landParcelId: uuid, name: z.string(), areaM2: z.number() })),
+  plantings: z.object({
+    create: z.number().int(),
+    update: z.number().int(),
+    unchanged: z.number().int(),
+    /** Plantations de la ferme absentes du CVI : arrachées seulement si l'utilisateur donne une date. */
+    missing: z.array(z.object({ key: z.string(), label: z.string(), areaM2: z.number(), grubOn: z.string().nullable() })),
+  }),
+  /** Activités viticoles par groupe de produit (Q10) et productions à créer. */
+  activities: z.array(z.object({ group: z.string(), name: z.string(), action: z.enum(["create", "link"]), productions: z.number().int() })),
+  campaign: z.number().int(),
+});
+export type VineReconciliation = z.infer<typeof vineReconciliation>;
 
 /**
  * Aperçu d'un fichier analysé : ce que le fichier contient (comptes,
@@ -179,6 +227,17 @@ export const importDecisions = z
       .optional(),
     /** Personnes : personne existante, création ou rien. */
     people: z.record(z.string(), z.object({ personId: uuid.optional(), create: z.boolean().optional(), skip: z.boolean().optional() })).optional(),
+    /** CVI (lot VI4) : « ce fichier concerne bien ma ferme » malgré un numéro CVI différent. */
+    confirmCvi: z.boolean().optional(),
+    /** CVI : rattachement choisi par parcelle cadastrale (IDU), dates d'arrachage, activités par groupe de produit. */
+    vine: z
+      .object({
+        parcels: z.record(z.string(), z.object({ action: vineParcelAction, landParcelId: uuid.optional(), name: z.string().trim().min(1).max(120).optional() })).optional(),
+        grub: z.record(z.string(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
+        activities: z.record(z.string(), z.object({ activityId: uuid.optional(), name: z.string().trim().min(1).max(120).optional() })).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ImportDecisions = z.infer<typeof importDecisions>;

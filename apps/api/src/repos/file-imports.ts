@@ -5,7 +5,8 @@ import { importDecisions, type ImportDecisions, type ImportPreview, type ImportR
 import type { DomainCtx } from "@fourmy/domain";
 import { analyzeFile, buildPreview, detectFormat, isBlocked, type FileAnalysis, type ReaderOptions } from "@fourmy/importers";
 import { Conflict, NotFound } from "../routes/helpers.js";
-import { applyPlan } from "./import-apply.js";
+import { applyPlan, type ImportReport } from "./import-apply.js";
+import { applyVineImport, prepareVineImport, type VineImportReport } from "./vine-import.js";
 import { reconcile } from "./import-reconcile.js";
 import { refreshImportedParcels } from "./parcel-sheet.js";
 
@@ -105,6 +106,12 @@ async function farmSiret(tx: Tx, farmId: string): Promise<string | null> {
 async function previewOf(tx: Tx, farmId: string, analysis: FileAnalysis, fileName: string, decisions: ImportDecisions): Promise<ImportPreview> {
   const preview = buildPreview(analysis, { fileName, farmSiret: await farmSiret(tx, farmId), decisions });
   if (analysis.bundle) preview.reconciliation = (await reconcile(tx, farmId, analysis.bundle, decisions)).summary;
+  // CVI (lot VI4) : rattachement des parcelles cadastrales, plantations, activités.
+  if (analysis.bundle?.format === "cvi" && preview.reconciliation) {
+    const vine = await prepareVineImport(tx, farmId, analysis.bundle, decisions);
+    preview.reconciliation.vine = vine.summary;
+    preview.warnings.push(...vine.warnings);
+  }
   return preview;
 }
 
@@ -269,8 +276,13 @@ export async function applyRun(
     );
     const analysis = await analyze(tx, row!.name, new Uint8Array(row!.bytes));
     const parsed = importDecisions.safeParse(row!.decisions ?? {});
-    const plan = await reconcile(tx, farmId, analysis.bundle!, parsed.success ? parsed.data : {});
-    const report = await applyPlan(tx, farmId, ctx, id, analysis.bundle!, plan);
+    const decisions = parsed.success ? parsed.data : {};
+    const plan = await reconcile(tx, farmId, analysis.bundle!, decisions);
+    const report: ImportReport & { vine?: VineImportReport } = await applyPlan(tx, farmId, ctx, id, analysis.bundle!, plan);
+    // CVI (lot VI4) : rapprochement recalculé (la ferme a pu changer), puis écriture.
+    if (analysis.bundle!.format === "cvi") {
+      report.vine = await applyVineImport(tx, farmId, ctx, id, analysis.bundle!, await prepareVineImport(tx, farmId, analysis.bundle!, decisions));
+    }
     await tx.execute(sql`
       UPDATE import_runs SET status = 'completed', finished_at = now(), report = ${JSON.stringify(report)}::jsonb WHERE id = ${id}`);
   }).then(

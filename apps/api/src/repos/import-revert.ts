@@ -41,6 +41,13 @@ const STEPS: Step[] = [
   { entity: "landscape_feature", table: "farm_landscape_features", keepIf: [], reason: "élément modifié depuis l'import" },
   { entity: "cover_crop", table: "cover_crops", keepIf: [], reason: "couvert modifié depuis l'import" },
   {
+    // CVI (lot VI4) : plantations créées ; une plantation qui a changé depuis (autre version) reste.
+    entity: "vine_planting",
+    table: "vine_plantings",
+    keepIf: [sql`(SELECT count(*) FROM vine_planting_versions v WHERE v.planting_id = x.id) > 1`],
+    reason: "plantation modifiée depuis l'import (surgreffage, arrachage, nouveau CVI…)",
+  },
+  {
     entity: "production",
     table: "productions",
     keepIf: [sql`EXISTS (SELECT 1 FROM fertilization_plans f WHERE f.production_id = x.id)`],
@@ -51,6 +58,7 @@ const STEPS: Step[] = [
     table: "land_parcels",
     keepIf: [
       sql`EXISTS (SELECT 1 FROM productions p WHERE p.land_parcel_id = x.id)`,
+      sql`EXISTS (SELECT 1 FROM vine_planting_versions vp WHERE vp.land_parcel_id = x.id)`,
       sql`EXISTS (SELECT 1 FROM intervention_parameters t WHERE t.ref_id = x.id)`,
       sql`EXISTS (SELECT 1 FROM cover_crops c WHERE c.land_parcel_id = x.id)`,
       sql`EXISTS (SELECT 1 FROM fertilization_plans f WHERE f.land_parcel_id = x.id)`,

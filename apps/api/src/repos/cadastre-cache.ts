@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Database } from "@fourmy/db";
+import type { Tx } from "@fourmy/db";
 import { fetchCadastralParcelByRef, type CadastralRefQuery } from "@fourmy/geo-ign";
 
 /**
@@ -43,7 +43,7 @@ const toMulti = (g: { type: string; coordinates: unknown } | null): CadastralLoo
  * pour la validité du cache.
  */
 export async function lookupCadastralParcels(
-  db: Database,
+  db: Pick<Tx, "execute">,
   refs: CadastralRefInput[],
   opts: { fetchImpl?: typeof fetch; now?: Date } = {},
 ): Promise<Map<string, CadastralLookup>> {
