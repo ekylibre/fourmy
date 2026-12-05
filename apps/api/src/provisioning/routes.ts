@@ -4,6 +4,7 @@ import { db } from "../db.js";
 import { isUuid } from "../context.js";
 import { accountState, accountUsage, patchAccount, provisionAccount, ProvisioningConflict } from "./accounts.js";
 import { checkProvisioningToken, provisioningConfig } from "./token.js";
+import { getJob, startJob } from "./jobs.js";
 
 /**
  * API de provisioning appelée par billing (contrat commun v1, docs/provisioning.md).
@@ -68,6 +69,7 @@ provisioningRoutes.use("/accounts", requireBilling);
 provisioningRoutes.use("/accounts/*", requireBilling);
 provisioningRoutes.use("/exports/*", requireBilling);
 provisioningRoutes.use("/imports/*", requireBilling);
+provisioningRoutes.use("/jobs/*", requireBilling);
 
 provisioningRoutes.post("/accounts", async (c) => {
   const parsed = accountCreate.safeParse(await c.req.json().catch(() => null));
@@ -101,4 +103,29 @@ provisioningRoutes.get("/accounts/:farmId/usage", async (c) => {
   const farmId = c.req.param("farmId");
   if (!isUuid(farmId) || !(await accountState(db(), farmId))) return problem(404, "Introuvable", "Aucune ferme créée par billing sous cet identifiant.");
   return c.json(await accountUsage(db(), farmId));
+});
+
+const sampleRequest = z.object({
+  action: z.enum(["load", "clear"]),
+  ref: z.string().regex(/^[\w.-]{1,64}$/).optional(),
+});
+
+// Jeu d'exemple (C-12, R6) : charger le GAEC JOULIN, ou vider la ferme. Jamais sur une ferme réelle.
+provisioningRoutes.post("/accounts/:farmId/sample", async (c) => {
+  const farmId = c.req.param("farmId");
+  const parsed = sampleRequest.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return invalid(parsed.error);
+  const state = isUuid(farmId) ? await accountState(db(), farmId) : null;
+  if (!state) return problem(404, "Introuvable", "Aucune ferme créée par billing sous cet identifiant.");
+  if (state.data_mode === "real") return problem(409, "Conflit", "La ferme porte des données réelles : le jeu d'exemple n'y touche pas.");
+  const { action, ref } = parsed.data;
+  const jobId = await startJob(db(), farmId, action === "load" ? "sample_load" : "sample_clear", action === "load" ? { ref: ref ?? "latest" } : { mode: "empty" });
+  return c.json({ job_id: jobId }, 202, { location: `/api/v1/provisioning/jobs/${jobId}` });
+});
+
+// Suivi d'une opération longue (jeu d'exemple ; exports et imports ont aussi leur propre route).
+provisioningRoutes.get("/jobs/:jobId", async (c) => {
+  const jobId = c.req.param("jobId");
+  const job = isUuid(jobId) ? await getJob(db(), jobId) : null;
+  return job ? c.json(job) : problem(404, "Introuvable", "Opération inconnue.");
 });

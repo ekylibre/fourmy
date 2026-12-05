@@ -36,6 +36,8 @@ export type Env = {
     grant: EffectiveGrant;
     /** Accès restreint : seules les routes ouvertes (external/routes.ts) répondent. */
     external: boolean;
+    /** Données de la ferme (C-12) : vide, jeu d'exemple ou réelles. */
+    dataMode: "empty" | "sample" | "real";
     /** Objets écrits par la requête, pour le journal des accès externes (lot AM8). */
     written?: { proposals: string[] };
   };
@@ -98,7 +100,7 @@ export const auth: MiddlewareHandler<Env> = createMiddleware<Env>(async (c, next
 
 /** Accès d'un principal à une ferme : rôle, droits effectifs, accès externe ; sinon le refus. */
 export type FarmAccessResult =
-  | { ok: true; role: Role; grant: EffectiveGrant; external: boolean; accessId: string | null }
+  | { ok: true; role: Role; grant: EffectiveGrant; external: boolean; accessId: string | null; dataMode: "empty" | "sample" | "real" }
   | { ok: false; detail: string };
 
 /**
@@ -108,9 +110,9 @@ export type FarmAccessResult =
  */
 export async function resolveFarmAccess(farmId: string, principal: Principal): Promise<FarmAccessResult> {
   const rows = (await withFarm(db(), farmId, (tx) =>
-    tx.execute(sql`SELECT m.role, m.access_grant, f.status FROM memberships m JOIN farms f ON f.id = m.farm_id
+    tx.execute(sql`SELECT m.role, m.access_grant, f.status, f.data_mode FROM memberships m JOIN farms f ON f.id = m.farm_id
                    WHERE m.farm_id = ${farmId} AND m.user_id = ${principal.userId}`),
-  )) as unknown as { role: Role; access_grant: unknown; status: string }[];
+  )) as unknown as { role: Role; access_grant: unknown; status: string; data_mode: "empty" | "sample" | "real" }[];
   const role = rows[0]?.role;
   if (!role) return { ok: false, detail: "Vous n'êtes pas membre de cette ferme." };
   // Ferme suspendue par billing (abonnement arrêté) : aucun accès, données conservées.
@@ -144,7 +146,7 @@ export async function resolveFarmAccess(farmId: string, principal: Principal): P
   }
   const external = role === "guest" || principal.kind !== "session";
   if (external && isEmptyGrant(grant)) return { ok: false, detail: "Cet accès à la ferme ne couvre aucun module." };
-  return { ok: true, role, grant, external, accessId };
+  return { ok: true, role, grant, external, accessId, dataMode: rows[0]!.data_mode };
 }
 
 /**
@@ -166,6 +168,7 @@ export const farmScope: MiddlewareHandler<Env> = createMiddleware<Env>(async (c,
   c.set("role", external ? "guest" : role);
   c.set("grant", grant);
   c.set("external", external);
+  c.set("dataMode", access.dataMode);
   // Lecture seule (conseiller, comptable) : aucune écriture, sauf sur sa propre
   // fiche (coordonnées, photo), que la route vérifie (docs/equipe-personnes-design.md §3.2).
   // Ses propres clés d'API aussi (Q4 : en lecture seulement, plafonnées par ses droits).
@@ -173,8 +176,12 @@ export const farmScope: MiddlewareHandler<Env> = createMiddleware<Env>(async (c,
     return deny(403, "Accès refusé", "Compte en lecture seule : consultation et exports seulement.");
   }
   // Périmètre d'activités (lot AM2) : toutes les requêtes en base de la suite le portent (RLS).
-  if (grant.activities !== "all") return runWithActivityScope(grant.activities, () => next());
-  await next();
+  if (grant.activities !== "all") await runWithActivityScope(grant.activities, () => next());
+  else await next();
+  // Ferme vide (créée par billing) : la première écriture réussie la fait passer en données réelles (C-13).
+  if (access.dataMode === "empty" && !READ_METHODS.has(c.req.method) && c.res.status < 400 && !NOT_FARM_DATA_RE.test(c.req.path)) {
+    await db().execute(sql`UPDATE farms SET data_mode = 'real', updated_at = now() WHERE id = ${farmId} AND data_mode = 'empty'`);
+  }
 });
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -182,6 +189,8 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const READ_ONLY: EffectiveGrant = { modules: Object.fromEntries(accessModules.map((m) => [m, "read"])) as EffectiveGrant["modules"], activities: "all" };
 const OWN_PROFILE_RE = /\/people\/[0-9a-f-]{36}(\/photo)?$/i;
 const OWN_ACCESS_RE = /\/accesses(\/[0-9a-f-]{36})?$/i;
+/** Écritures qui ne sont pas des données de la ferme : l'assistant, le jeu d'exemple, les accès. */
+const NOT_FARM_DATA_RE = /\/(farm\/onboarding|farm\/data(\/reset)?|accesses(\/[0-9a-f-]{36})?)$/i;
 
 /** Réserve une route au rôle `owner` (parcellaire, corrections, imports…). */
 export const requireOwner: MiddlewareHandler<Env> = createMiddleware<Env>(async (c, next) => {

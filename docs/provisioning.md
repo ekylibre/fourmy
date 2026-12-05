@@ -54,6 +54,7 @@ Toutes sous `/api/v1/provisioning`. Les erreurs sont en `application/problem+jso
   par Keycloak.
 - La ferme naît comme dans l'assistant de premier démarrage : réglages, campagne de l'année,
   personne liée au compte et siège.
+- La ferme naît vide (`data_mode: "empty"`, voir plus bas).
 - Réponse `201 {"external_id", "url", "data_mode"}`. Le même appel rejoué renvoie `200` et la
   même ferme.
 - `409` si la clé d'idempotence a déjà servi pour une autre ferme, ou si une ferme Fourmy qui
@@ -62,7 +63,7 @@ Toutes sous `/api/v1/provisioning`. Les erreurs sont en `application/problem+jso
 
 ### `GET /accounts/{farm_id}`
 
-`200 {"status": "active"|"suspended", "data_mode": "real"|"sample", "created_at", "options", "quotas"}`,
+`200 {"status": "active"|"suspended", "data_mode": "empty"|"sample"|"real", "created_at", "options", "quotas"}`,
 ou `404` si la ferme n'a pas été créée par billing.
 
 ### `PATCH /accounts/{farm_id}`
@@ -83,7 +84,38 @@ rien perdre : `active` le rend.
 Les chiffres sont agrégés, sans libellé ni montant. `storage_bytes` est la somme des tailles
 des lignes de la ferme dans les tables qui portent `farm_id`, gardée en cache une heure.
 
+### `POST /accounts/{farm_id}/sample`
+
+`{"action": "load"|"clear", "ref"?: "2026.12.2"}` → `202 {"job_id"}` (en-tête `Location`).
+
+- `load` charge le jeu d'exemple du GAEC JOULIN ([ekylibre/demo-data](https://github.com/ekylibre/demo-data),
+  étiquette `ref`, `latest` par défaut), décalé à aujourd'hui, et passe la ferme en `sample`.
+  Chaque identifiant du jeu est **renuméroté** pour la ferme (UUID v5 dans l'espace de la
+  ferme) : la ferme de démo n'est pas touchée, deux fermes ne partagent rien, et un rechargement
+  redonne les mêmes identifiants. La ferme garde son nom, ses membres et ses accès ; les comptes
+  de la démo (visiteur, Duke) n'y entrent pas.
+- `clear` vide la ferme et la repasse en `empty`.
+- Les deux sont **refusés** (`409`) sur une ferme `real` : les données d'un client ne sont
+  jamais effacées par billing.
+
+### `GET /jobs/{job_id}`
+
+`{"job_id", "farm_id", "kind", "state": "queued"|"running"|"done"|"failed", "result", "error", "created_at", "finished_at"}`.
+Une opération coupée par un redémarrage de Fourmy passe en `failed` : billing la redemande.
+
+## Données de la ferme (`data_mode`)
+
+| Mode | Sens | Passage |
+|---|---|---|
+| `empty` | ferme créée par billing, rien de saisi | → `real` à la première écriture de données réussie (l'assistant de démarrage et les accès ne comptent pas) ; → `sample` par `sample load` |
+| `sample` | jeu d'exemple | → `empty` par `sample clear` ; → `real` quand le titulaire choisit « Repartir à vide pour mes données » (bandeau dans Fourmy) |
+| `real` | données du client | définitif |
+
+Exemple et réel ne se mélangent jamais : dans une ferme `sample`, l'application d'un import
+(`POST /farms/{id}/imports/{run}/apply`) est refusée (`409`) tant que le titulaire n'est pas reparti à vide.
+Les fermes créées dans Fourmy, hors billing, sont `real`.
+
 ### À venir (lot L5)
 
-`POST /accounts/{farm_id}/sample` (données d'exemple), `POST /accounts/{farm_id}/exports` et
-`GET /exports/{id}` (format `fourmy-farm/1`), `GET /imports/{id}`, `DELETE /accounts/{farm_id}`.
+`POST /accounts/{farm_id}/exports` et `GET /exports/{id}` (format `fourmy-farm/1`), `GET /imports/{id}`,
+`DELETE /accounts/{farm_id}`.

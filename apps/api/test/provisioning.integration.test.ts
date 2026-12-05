@@ -89,7 +89,7 @@ describe.skipIf(!url)("provisioning par billing (intégration)", () => {
     const body = account();
     const first = await call("POST", "/accounts", body);
     expect(first.status).toBe(201);
-    expect(await first.json()).toMatchObject({ external_id: body.farm_id, data_mode: "real" });
+    expect(await first.json()).toMatchObject({ external_id: body.farm_id, data_mode: "empty" });
     const again = await call("POST", "/accounts", body);
     expect(again.status).toBe(200);
     const [farm] = await sql`SELECT name, siret, status FROM farms WHERE id = ${body.farm_id}`;
@@ -137,7 +137,7 @@ describe.skipIf(!url)("provisioning par billing (intégration)", () => {
 
     const suspended = await call("PATCH", `/accounts/${body.farm_id}`, { status: "suspended", quotas: { users: 1 } });
     expect(suspended.status).toBe(200);
-    expect(await suspended.json()).toMatchObject({ status: "suspended", data_mode: "real", options: ["paie"], quotas: { users: 1 } });
+    expect(await suspended.json()).toMatchObject({ status: "suspended", data_mode: "empty", options: ["paie"], quotas: { users: 1 } });
     expect((await app.request(farmPath, { headers: session })).status).toBe(403);
 
     expect((await call("PATCH", `/accounts/${body.farm_id}`, { status: "active" })).status).toBe(200);

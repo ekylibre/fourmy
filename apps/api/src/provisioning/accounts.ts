@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Database, Tx } from "@fourmy/db";
 import { insertFarm } from "../repos/farms.js";
 import { SSO_PROVIDER } from "../sso.js";
+import type { DataMode } from "./sample.js";
 
 /**
  * Comptes créés par billing (plateforme Ekylibre, contrat commun v1 ; docs/provisioning.md).
@@ -28,7 +29,7 @@ export interface AccountCreate {
 export interface AccountView {
   external_id: string;
   url: string;
-  data_mode: "real" | "sample";
+  data_mode: DataMode;
 }
 
 export class ProvisioningConflict extends Error {}
@@ -79,7 +80,7 @@ export async function provisionAccount(db: Database, input: AccountCreate): Prom
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`provisioning:${input.farm_id}`}))`);
     const [byKey] = await rows<{ farm_id: string }>(tx, sql`SELECT farm_id FROM provisioning_accounts WHERE idempotency_key = ${input.idempotency_key}`);
     if (byKey && byKey.farm_id !== input.farm_id) throw new ProvisioningConflict("Clé d'idempotence déjà utilisée pour une autre ferme.");
-    const [existing] = await rows<{ data_mode: "real" | "sample"; provisioned: boolean }>(
+    const [existing] = await rows<{ data_mode: DataMode; provisioned: boolean }>(
       tx,
       sql`SELECT f.data_mode, p.farm_id IS NOT NULL AS provisioned FROM farms f
           LEFT JOIN provisioning_accounts p ON p.farm_id = f.id WHERE f.id = ${input.farm_id}`,
@@ -90,17 +91,19 @@ export async function provisionAccount(db: Database, input: AccountCreate): Prom
     const owner = await holderUser(tx, input.holder);
     await tx.execute(sql`SELECT set_config('fourmy.farm_id', ${input.farm_id}, true)`);
     await insertFarm(tx, input.farm_id, owner, { name, siret: input.farm?.siret ?? null, legalName: input.farm?.legal_name ?? null }, null);
+    // Ferme neuve de billing : vide, jusqu'à la première saisie, au premier import ou au jeu d'exemple (C-12).
+    await tx.execute(sql`UPDATE farms SET data_mode = 'empty' WHERE id = ${input.farm_id}`);
     await tx.execute(sql`
       INSERT INTO provisioning_accounts (farm_id, idempotency_key, holder_issuer, holder_sub, options, quotas)
       VALUES (${input.farm_id}, ${input.idempotency_key}, ${input.holder.issuer}, ${input.holder.sub},
               ${JSON.stringify(input.options ?? [])}::jsonb, ${JSON.stringify(input.quotas ?? {})}::jsonb)`);
-    return { created: true, account: { external_id: input.farm_id, url: farmUrl(input.farm_id), data_mode: "real" } };
+    return { created: true, account: { external_id: input.farm_id, url: farmUrl(input.farm_id), data_mode: "empty" } };
   });
 }
 
 export interface AccountState {
   status: "active" | "suspended";
-  data_mode: "real" | "sample";
+  data_mode: DataMode;
   created_at: string;
   options: string[];
   quotas: Record<string, number>;
