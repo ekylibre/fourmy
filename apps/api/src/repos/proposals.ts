@@ -15,6 +15,7 @@ import { checkCompliance } from "./phyto.js";
 import { completeInTx, planInTx } from "./interventions.js";
 import { checkApplicationTx } from "./fertilization-record.js";
 import { checkInterventionCertification } from "./certification-controls.js";
+import { checkAppellation, type VineBody } from "./vine-interventions.js";
 import { Conflict, NotFound } from "../routes/helpers.js";
 
 /**
@@ -91,6 +92,10 @@ async function assertTargetsInScope(tx: Tx, p: ProposalPayload) {
   if (scope?.scoped && p.targets.some((t) => t.kind !== "land_parcel")) {
     throw new DomainError("Cet accès est limité à certaines activités : une proposition ne peut cibler que des parcelles.");
   }
+  // Chai et cuves de vendange (lot VI13) : les contenants sont hors du périmètre d'activités.
+  if (scope?.scoped && (p.cellar || p.reception?.destinations?.length)) {
+    throw new DomainError("Cet accès est limité à certaines activités : une proposition ne peut pas désigner de contenant (chai, cuves de vendange).");
+  }
   if (!parcels.length) return;
   const ok = await rows<{ id: string }>(
     tx,
@@ -141,10 +146,13 @@ async function dryRunChecks(tx: Tx, farmId: string, p: ProposalPayload): Promise
     if (i.level === "danger" || i.level === "warning") messages.push({ level: i.level, message: `${i.parcelName ? `${i.parcelName} : ` : ""}${i.message}` });
   }
   for (const f of certification?.findings ?? []) if (f.level === "danger" || f.level === "warning") messages.push({ level: f.level, message: f.message });
+  // Appellation (lot VI13) : avertissements seulement, comme à la saisie (V9).
+  const appellation = await checkAppellation(tx, p.procedure, body as unknown as VineBody);
+  for (const f of appellation?.findings ?? []) if (f.level === "danger" || f.level === "warning") messages.push({ level: f.level, message: f.message });
   const rank = { ok: 0, info: 1, warning: 2, danger: 3 } as const;
   const levels: (keyof typeof rank)[] = [phyto.level, ...messages.map((m) => m.level)];
   const level = levels.reduce((a, b) => (rank[b] > rank[a] ? b : a), "ok" as keyof typeof rank);
-  return { level, messages, phyto: phyto.checks.length ? phyto : null, fertilization, certification, checkedAt: new Date().toISOString() };
+  return { level, messages, phyto: phyto.checks.length ? phyto : null, fertilization, certification, appellation, checkedAt: new Date().toISOString() };
 }
 
 class DryRun extends Error {}

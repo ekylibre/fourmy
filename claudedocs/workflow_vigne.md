@@ -621,3 +621,19 @@ VI11 est découpé en deux PR : VI11a (catalogue, domaine, API, règles), puis V
   - seules les interventions réalisées comptent ; les constats sont ceux calculés à la saisie (une intervention saisie avant la règle n'en porte pas) ;
   - le comptage des pieds (R-INT-6) se saisit comme un indicateur du contrôle de maturité, sans procédure dédiée ;
   - la section du cahier des charges citée pour les échéances (« Partie II, I. Obligations déclaratives ») et le sens de « récolte suivante » pour l'affectation sont à vérifier avec Fabien ; la réserve climatique reste à confirmer (Q14).
+
+### VI13 — Mobile et assistant IA (06/12/2026)
+
+- **Synchro mobile** (`contracts/sync.ts`, `repos/sync.ts`) :
+  - collection `vine_plantings` tirée seulement à la demande (`?collections=vine_plantings`, `SYNC_OPT_IN_COLLECTIONS`) : une version mobile qui ne connaît pas la table ne la reçoit pas ; plantations en place et rattachées, arrachées ou détachées dans `deleted` ; nom de collection inconnu refusé (400) ;
+  - contenants : `kind` (cuve, fût…) ;
+  - push : `options`, `vine` et `reception` (ticket saisi hors ligne ; lots créés à la synchro, une seule fois) ; `plantingIds` et `share` passaient déjà par les cibles ; le pull renvoie ces blocs dans `body_json`.
+- **API ouverte** (`external/routes.ts`, `contracts/responses/vigne.ts`) : plantations, versions, parcelles viticoles, résumé, récapitulatif de vendange (module Parcellaire) ; réception, analyses, stock d'eau-de-vie, distillation, composition d'un contenu (module Stocks) ; conformité de l'appellation (module Certifications). Schémas repris des contrats des écrans. Écritures et réglages vigne fermés.
+- **Propositions** : contrôle d'appellation à blanc (`checks.appellation`, messages compris) ; un accès limité à certaines activités ne peut pas désigner de contenant (chai, cuves de vendange : 422) ; le formulaire web relit le ticket, l'opération de chai et les options d'une proposition (`proposals/proposalDraft.ts`).
+- **MCP** (`mcp/vine-tools.ts`, `proposal-tools.ts`) : outils `plantations`, `receptions` et `chai` en lecture ; `proposer_intervention` accepte `options` (code ou libellé), `yeux_par_pied`, `vendange` (ticket, cuves par leur nom) et `chai` (sources, destinations, contenants, mesures, fractions, pertes, marc, eau, TAV visé), sans parcelle pour une opération de chai.
+- **Tests** : intégration `vine-mobile-mcp.integration.test.ts` (5 : pull à la demande et arrachage ; ticket hors ligne et re-push sans second lot ; outils de lecture ; vendange et soutirage proposés puis acceptés, refus d'un accès limité ; conformité des réponses ouvertes) ; liste des outils de `mcp.integration.test.ts` ; web `proposals.test.tsx` (vendange proposée, ticket prérempli).
+- **Point de contrôle sur les données pilotes** (local, agrégats) : 246 plantations rattachées avec les choix de l'aperçu (146 parcelles cadastrales sûres, 10 ambiguës prises au meilleur candidat, 1 créée) ; pull avec plantations en 12 ms, 187 Ko (89 Ko sans), 3 plantations sans date ; neuf routes ouvertes conformes à leur schéma ; outil `plantations` en 25 ms (4 cépages).
+- **Écarts au plan** :
+  - le bloc `cellar` ne passe pas par la synchro : une opération de chai hors ligne risquerait des volumes contradictoires ; elle se saisit sur le web ou se propose par l'assistant ;
+  - les outils de la vigne sont proposés selon les modules, même à une ferme sans vigne (ils répondent alors « 0 plantation ») ;
+  - le changement de règle d'entrée en production (réglages) ne renvoie pas les plantations au mobile ; la première récolte se relit à leur prochaine modification.

@@ -70,6 +70,7 @@ import type { Activity, InterventionWeather, MixtureDose } from "@fourmy/contrac
 import type { FeatureCollection, Geometry } from "geojson";
 import { SprayingConditions, WeatherFields, type WeatherRequestDraft } from "../weather/Weather";
 import { ProposalBanner } from "../proposals/ProposalBanner";
+import { proposalAsIntervention } from "../proposals/proposalDraft";
 
 // La carte (MapLibre, terra-draw) n'est chargée qu'en mode « Carte ».
 const ParcelPicker = lazy(() => import("./ParcelPicker").then((m) => ({ default: m.ParcelPicker })));
@@ -178,6 +179,8 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
   const [newId] = useState(() => crypto.randomUUID());
   // Proposition d'un accès externe (lot AM8) : son contenu préremplit le formulaire.
   const proposed = planned ? undefined : initial?.proposal?.payload;
+  // Blocs de vigne, de réception et de chai : une proposition se relit comme une saisie commencée (lot VI13).
+  const prefill = planned ?? (proposed ? proposalAsIntervention(proposed) : undefined);
   const [reason, setReason] = useState("");
   // Contrôle réglementaire : cible (usage E-Phy) choisie par produit, dernier résultat, motif d'un feu rouge.
   const [usageChoices, setUsageChoices] = useState<Record<string, string>>(() =>
@@ -222,13 +225,13 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
   // Entretien (lot K) : relevés, opérations du plan, nature, problème, atelier.
   const [maint, setMaint] = useState<MaintenanceDraft>(() => draftFrom(planned, initial));
   // Vigne (lot VI7) : options de la procédure, yeux par pied, plantations travaillées.
-  const [vine, setVine] = useState<VineDraft>(() => vineDraft(planned));
+  const [vine, setVine] = useState<VineDraft>(() => vineDraft(prefill));
   // Vendange : ticket de réception (lot VI9b).
   const [reception, setReception] = useState(() =>
-    receptionDraft(planned, planned?.reception ? local(planned.reception.receivedAt) : start, !planned && !!initial?.reception),
+    receptionDraft(prefill, prefill?.reception ? local(prefill.reception.receivedAt) : start, !planned && !!initial?.reception),
   );
   // Chai (lot VI10b) : sources, destinations, pertes, mesures, relevé.
-  const [cellar, setCellar] = useState<CellarDraft>(() => cellarDraft(planned, initial?.procedure, initial?.containerId));
+  const [cellar, setCellar] = useState<CellarDraft>(() => cellarDraft(prefill, initial?.procedure, initial?.containerId));
   // Irrigation (lot AC) : dose d'eau et matériel.
   const [irrigation, setIrrigation] = useState<IrrigationDraft>(() =>
     planned?.irrigation ? irrigationDraft(planned.irrigation) : irrigationDraft(initial?.depthMm ? { depthMm: initial.depthMm } : null),

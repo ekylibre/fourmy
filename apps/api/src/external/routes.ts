@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { articleKind, priceKind, proposal, proposalList, proposalStatus, proposalWrite, seedUsageBy, vegetationIndex, type AccessModule } from "@fourmy/contracts";
+import { articleKind, cellarAnalysisKind, priceKind, spiritStockGroupBy, proposal, proposalList, proposalStatus, proposalWrite, seedUsageBy, vegetationIndex, type AccessModule } from "@fourmy/contracts";
 import * as R from "@fourmy/contracts/responses";
 
 /**
@@ -94,6 +94,12 @@ export const OPEN_ROUTES: readonly OpenRoute[] = [
   get("/snapshot", "parcels", "État de la ferme à une date (parcelles, productions…)", R.snapshotResponse, [q.at]),
   // Fonds de carte IGN (données publiques relayées par la ferme) : la carte du web en dépend.
   get("/ign/tiles/:layer/:z/:x/:y", "parcels", "Tuiles de fond de carte IGN", null, [], "image/png"),
+  // Vigne (lot VI13) : plantations du CVI, parcelles viticoles, récapitulatif de vendange.
+  get("/vine/plantings", "parcels", "Plantations de vigne à une date", R.vinePlantingsResponse, [q.at, q.uuid("landParcelId", "Parcelle")]),
+  get("/vine/plantings/:id/history", "parcels", "Versions d'une plantation", R.vinePlantingsHistoryResponse),
+  get("/vine/parcels", "parcels", "Parcelles viticoles (cépage dominant, âge moyen, produit)", R.vineParcelsResponse, [q.at]),
+  get("/vine/parcels/:id/summary", "parcels", "Résumé viticole d'une parcelle", R.vineParcelsSummaryResponse, [q.at]),
+  get("/vine/harvest-summary", "parcels", "Récapitulatif de vendange par parcelle et par cru", R.vineHarvestSummaryResponse, [q.int("campaign", "Campagne viticole (1er novembre au 31 octobre), défaut la campagne en cours")]),
 
   // Activités et assolement
   get("/activities", "activities", "Activités", R.activitiesResponse, [q.year]),
@@ -147,6 +153,19 @@ export const OPEN_ROUTES: readonly OpenRoute[] = [
   get("/stock", "stocks", "État des stocks", R.stockResponse, [q.at, q.uuid("article", "Article"), q.uuid("place", "Lieu de stockage")]),
   get("/containers", "stocks", "Cuves et contenants", R.containersResponse, [q.at]),
   get("/containers/:id/contents", "stocks", "Contenu d'une cuve", R.containersContentsResponse, [q.at]),
+  // Chai (lot VI13) : réception de vendange, analyses, composition des contenus, eaux-de-vie.
+  get("/containers/:id/composition", "stocks", "Composition d'un contenu (cépage, cru, millésime, parcelle)", R.containersCompositionResponse, [q.at]),
+  get("/harvest-receptions", "stocks", "Registre de réception de vendange", R.harvestReceptionsResponse, [q.int("campaign", "Campagne viticole, défaut la campagne en cours"), q.format(["json", "csv"])]),
+  get("/cellar/analyses", "stocks", "Analyses de chai et contrôles de maturité", R.cellarAnalysesResponse, [
+    q.enumOf("kind", cellarAnalysisKind.options, "Nature d'analyse"),
+    q.uuid("containerId", "Contenant"),
+    q.uuid("interventionId", "Intervention"),
+    q.uuid("landParcelId", "Parcelle"),
+    q.dateTime("from", "Début"),
+    q.dateTime("to", "Fin"),
+  ]),
+  get("/cellar/stock", "stocks", "Stock d'eau-de-vie en alcool pur", R.cellarStockResponse, [q.at, q.enumOf("groupBy", spiritStockGroupBy.options, "Regroupement, défaut age_account")]),
+  get("/cellar/distillation", "stocks", "Campagne de distillation (chauffes, bilan, alambics)", R.cellarDistillationResponse, [q.int("campaign", "Millésime distillé, défaut la campagne en cours")]),
   get("/seeds", "stocks", "Semences", R.seedsResponse, [q.at]),
   get("/seeds/species", "stocks", "Espèces semées", R.seedsSpeciesResponse),
   get("/seeds/usage", "stocks", "Utilisation des semences", R.seedsUsageResponse, [q.campaign, q.enumOf("by", seedUsageBy.options, "Regroupement, défaut article"), q.format(["json", "csv"])]),
@@ -185,6 +204,7 @@ export const OPEN_ROUTES: readonly OpenRoute[] = [
   get("/control/hve/iae", "certifications", "Contrôle HVE : infrastructures agroécologiques", R.controlHveIaeResponse, [q.campaign]),
   get("/control/hve/irrigated", "certifications", "Contrôle HVE : irrigation", R.controlHveIrrigatedResponse, [q.campaign]),
   get("/control/hve/questionnaire", "certifications", "Contrôle HVE : questionnaire", R.controlHveQuestionnaireResponse, [q.campaign]),
+  get("/vine/compliance", "certifications", "Conformité de l'appellation (règles et échéances)", R.vineComplianceResponse, [q.int("campaign", "Campagne viticole, défaut la campagne en cours")]),
 ];
 
 /**
@@ -200,18 +220,7 @@ export const CLOSED_ROUTES: Readonly<Record<string, string>> = {
   "/imports": "imports",
   "/imports/:id": "imports",
   "/imports/:id/vine-map": "imports",
-  "/vine/plantings": "vigne",
-  "/vine/plantings/:id/history": "vigne",
-  "/vine/parcels": "vigne",
-  "/vine/parcels/:id/summary": "vigne",
-  "/farm/settings/vine": "vigne",
-  "/harvest-receptions": "vigne",
-  "/vine/harvest-summary": "vigne",
-  "/vine/compliance": "vigne",
-  "/cellar/analyses": "vigne",
-  "/cellar/stock": "vigne",
-  "/cellar/distillation": "vigne",
-  "/containers/:id/composition": "vigne",
+  "/farm/settings/vine": "réglages",
   "/farm/data": "jeu d'exemple (bandeau de l'interface)",
   "/members": "membres",
   "/accesses": "gestion des accès externes",

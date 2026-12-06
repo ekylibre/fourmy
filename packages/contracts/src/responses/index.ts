@@ -13,3 +13,4 @@ export * from "./materiels.js";
 export * from "./personnes.js";
 export * from "./economique.js";
 export * from "./certifications.js";
+export * from "./vigne.js";
