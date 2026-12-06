@@ -12,6 +12,14 @@ describe("connexion et choix de la ferme", () => {
     expect(await screen.findByRole("note")).toHaveTextContent("Environnement de test d'Ekylibre");
   });
 
+  it("recette : lien vers le support de la recette quand il est configuré", async () => {
+    const help = "mailto:support-staging@ekylibre.com";
+    server.use(http.get("*/api/v1/environment", () => HttpResponse.json({ name: "staging", helpUrl: help })));
+    renderApp("/login", { signedIn: false });
+    const link = await screen.findByRole("link", { name: "Écrire au support de la recette" });
+    expect(link).toHaveAttribute("href", help);
+  });
+
   it("hors recette : pas d'annonce", async () => {
     renderApp("/login", { signedIn: false });
     expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
