@@ -50,19 +50,9 @@ export function buildPreview(analysis: FileAnalysis, ctx: PreviewContext): Impor
 
   warnings.push(...bundle.warnings);
 
-  const fileSiret = bundle.farm.siret;
-  const siretMatches = fileSiret && ctx.farmSiret ? fileSiret === ctx.farmSiret : null;
-  if (siretMatches === false) {
-    warnings.push(
-      ctx.decisions.confirmSiret
-        ? { level: "info", message: `SIRET du fichier (${fileSiret}) différent de celui de la ferme : import confirmé.` }
-        : {
-            level: "blocking",
-            message: `Ce fichier concerne le SIRET ${fileSiret}, la ferme a le SIRET ${ctx.farmSiret} : confirmez qu'il s'agit bien de votre ferme.`,
-            ref: "siret",
-          },
-    );
-  }
+  const siret = siretCheck(bundle.farm.siret, ctx.farmSiret, !!ctx.decisions.confirmSiret);
+  if (siret.warning) warnings.push(siret.warning);
+  const siretMatches = siret.matches;
 
   const operations = new Map<string, { code: string | null; label: string; procedure: string; done: number; planned: number }>();
   for (const w of bundle.workUnits) {
@@ -106,5 +96,41 @@ export function buildPreview(analysis: FileAnalysis, ctx: PreviewContext): Impor
 }
 
 /** Un avertissement bloquant empêche l'écriture. */
+/**
+ * SIRET du fichier comparé à celui de la ferme : `null` si l'un manque.
+ * Différent et non confirmé : avertissement bloquant (`ref: "siret"`).
+ */
+export function siretCheck(
+  fileSiret: string | null,
+  farmSiret: string | null | undefined,
+  confirmed: boolean,
+): { matches: boolean | null; warning: ImportPreview["warnings"][number] | null } {
+  const matches = fileSiret && farmSiret ? fileSiret === farmSiret : null;
+  if (matches !== false) return { matches, warning: null };
+  return {
+    matches,
+    warning: confirmed
+      ? { level: "info", message: `SIRET du fichier (${fileSiret}) différent de celui de la ferme : import confirmé.` }
+      : {
+          level: "blocking",
+          message: `Ce fichier concerne le SIRET ${fileSiret}, la ferme a le SIRET ${farmSiret} : confirmez qu'il s'agit bien de votre ferme.`,
+          ref: "siret",
+        },
+  };
+}
+
+/**
+ * Aperçu enregistré remis à jour du SIRET actuel de la ferme et de la
+ * confirmation : le SIRET se corrige dans « Ma ferme » ou l'assistant après le
+ * dépôt du fichier, sans réanalyse.
+ */
+export function refreshSiret(preview: ImportPreview, farmSiret: string | null, confirmed: boolean): ImportPreview {
+  const isSiretWarning = (w: ImportPreview["warnings"][number]) => w.ref === "siret" || (w.level === "info" && w.message.startsWith("SIRET du fichier ("));
+  const siret = siretCheck(preview.farm.identity.siret, farmSiret, confirmed);
+  const warnings = preview.warnings.filter((w) => !isSiretWarning(w));
+  if (siret.warning) warnings.unshift(siret.warning);
+  return { ...preview, farm: { ...preview.farm, siretMatches: siret.matches }, warnings };
+}
+
 export const isBlocked = (preview: ImportPreview): boolean => preview.warnings.some((w) => w.level === "blocking");
 

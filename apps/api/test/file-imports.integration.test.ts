@@ -118,6 +118,19 @@ describe.skipIf(!url)("imports de fichiers (intégration)", () => {
     const decided = await (await put({ confirmSiret: true })).json();
     expect(decided.decisions).toEqual({ confirmSiret: true });
     expect(decided.preview.warnings.some((w: { level: string }) => w.level === "blocking")).toBe(false);
+
+    // SIRET de la ferme corrigé après le dépôt : l'aperçu lu en tient compte sans réanalyse.
+    await put({});
+    await sql`UPDATE farms SET siret = '12345678901234' WHERE id = ${farmId}`;
+    try {
+      const read = await (await app.request(`${base()}/imports/${run.id}`, { headers: owner.headers })).json();
+      expect(read.preview.farm.siretMatches).toBe(true);
+      expect(read.preview.warnings.some((w: { level: string }) => w.level === "blocking")).toBe(false);
+      const { items } = await (await app.request(`${base()}/imports`, { headers: owner.headers })).json();
+      expect(items.find((r: { id: string }) => r.id === run.id).preview.farm.siretMatches).toBe(true);
+    } finally {
+      await sql`UPDATE farms SET siret = '40000000000003' WHERE id = ${farmId}`;
+    }
   });
 
   it("abandon : fichier supprimé, plus de décision possible", async () => {

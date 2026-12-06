@@ -163,16 +163,17 @@ export function ImportPreview({
           </Alert>
         ))}
 
+      {/* Aussi dans l'assistant (sans boutons) : sinon un SIRET différent y bloque sans recours. */}
+      {editable && p.farm.siretMatches === false && (
+        <Checkbox
+          label="Ce fichier concerne bien ma ferme"
+          checked={!!run.decisions.confirmSiret}
+          onChange={(e) => decide.mutate(e.currentTarget.checked)}
+          disabled={decide.isPending}
+        />
+      )}
       {editable && actions && (
         <Group>
-          {p.farm.siretMatches === false && (
-            <Checkbox
-              label="Ce fichier concerne bien ma ferme"
-              checked={!!run.decisions.confirmSiret}
-              onChange={(e) => decide.mutate(e.currentTarget.checked)}
-              disabled={decide.isPending}
-            />
-          )}
           <Button onClick={() => apply.mutate()} loading={apply.isPending} disabled={blocking.length > 0 || !p.readable}>
             Importer
           </Button>
@@ -182,6 +183,44 @@ export function ImportPreview({
         </Group>
       )}
       {error && <Alert color="brique">{error instanceof ApiError ? (error.detail ?? error.title) : String(error)}</Alert>}
+    </Stack>
+  );
+}
+
+/**
+ * Avertissements bloquants d'un import et confirmation du SIRET, seuls :
+ * pour une étape de l'assistant qui ne montre pas l'aperçu entier (« Vigne »).
+ */
+export function ImportBlockers({ farmId, run, onChange }: { farmId: string; run: ImportRunView; onChange: (run: ImportRunView) => void }) {
+  const client = useQueryClient();
+  const p = run.preview as Preview | null;
+  const decide = useMutation({
+    mutationFn: (confirmSiret: boolean) => api.put<ImportRunView>(farmPath(farmId, `/imports/${run.id}/decisions`), { ...run.decisions, confirmSiret }),
+    onSuccess: (next) => {
+      void client.invalidateQueries({ queryKey: ["file-imports", farmId] });
+      onChange(next);
+    },
+  });
+  if (!p) return null;
+  const blocking = p.warnings.filter((w) => w.level === "blocking");
+  const siret = run.status === "analyzed" && p.farm.siretMatches === false;
+  if (!blocking.length && !siret) return null;
+  return (
+    <Stack gap="xs" aria-label="Points bloquants">
+      {blocking.map((w, i) => (
+        <Alert key={i} color="brique">
+          {w.message}
+        </Alert>
+      ))}
+      {siret && (
+        <Checkbox
+          label="Ce fichier concerne bien ma ferme"
+          checked={!!run.decisions.confirmSiret}
+          onChange={(e) => decide.mutate(e.currentTarget.checked)}
+          disabled={decide.isPending}
+        />
+      )}
+      {decide.error && <Alert color="brique">{decide.error instanceof ApiError ? (decide.error.detail ?? decide.error.title) : String(decide.error)}</Alert>}
     </Stack>
   );
 }

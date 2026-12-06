@@ -12,7 +12,7 @@ import { IdentityTab } from "../farm/IdentityTab";
 import { SitesTab } from "../farm/SitesTab";
 import { IgnTab } from "../farm/IgnTab";
 import { DisplaySettings } from "../farm/SettingsTabs";
-import { ImportPreview } from "../imports/ImportPreview";
+import { ImportBlockers, ImportPreview } from "../imports/ImportPreview";
 import { ImportReport } from "../imports/ImportReport";
 import { ekylibrePhase, isEkylibreBackup, RUN_STATUS_LABELS, sourceLabel, uploadImportFile } from "../imports/fileImport";
 import { EkylibreBackupUpload } from "../imports/EkylibreBackupUpload";
@@ -468,6 +468,7 @@ export function OnboardingPage() {
   const cvi = analyzed.find((r) => r.format === "cvi");
   const vine = !!cvi || step === "vine";
   const common = { step: step as StepKey, farmName: farm.name, vine };
+  const vineBlocked = !!cvi?.preview?.warnings.some((w) => w.level === "blocking");
 
   switch (step) {
     case "farm":
@@ -548,13 +549,14 @@ export function OnboardingPage() {
           intro="Vos plantations du CVI et les parcelles qui les portent. Fourmy rattache seul les parcelles cadastrales couvertes par une de vos parcelles ; vérifiez les autres sur la carte. Rien n'est écrit avant l'étape « Import »."
           onBack={() => go("matching")}
           next={
-            <Button onClick={() => go("settings")} disabled={!!cvi?.preview?.warnings.some((w) => w.level === "blocking")}>
+            <Button onClick={() => go("settings")} disabled={vineBlocked} title={vineBlocked ? "Un point bloquant du CVI reste à régler (voir en haut de l'étape)." : undefined}>
               Continuer
             </Button>
           }
         >
           {loadError}
           {saveError}
+          {cvi && <ImportBlockers farmId={farm.id} run={cvi} onChange={() => void runs.refetch()} />}
           {cvi ? (
             <Paper p="md">
               <VineMatching farmId={farm.id} run={cvi} onChange={() => void runs.refetch()} />
