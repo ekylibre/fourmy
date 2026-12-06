@@ -14,7 +14,8 @@ import {
   type CompositionPart,
   type ContainerComposition,
 } from "@fourmy/contracts";
-import { lotAgeAccount, parisDay } from "@fourmy/domain";
+import { lotAgeAccount } from "@fourmy/domain";
+import { useAt } from "../../app/at";
 import { api, farmPath } from "../../app/api";
 import { useContainerContents } from "../../app/queries";
 import { formatDate, procedureLabel } from "../../app/labels";
@@ -164,13 +165,15 @@ const ACCOUNT_OPTIONS = Array.from({ length: 22 }, (_, k) => k - 1).map((a) => (
 function SpiritLots({ farmId, containerId, at, owner }: { farmId: string; containerId: string; at: string; owner: boolean }) {
   const q = useContainerContents(farmId, containerId, at);
   const set = useSetAgeAccount(farmId);
+  // Jour de la frise : la fin de journée envoyée à l'API est locale au navigateur.
+  const { day } = useAt();
   const [editing, setEditing] = useState<{ lotId: string; code: string; account: string; asOf: string } | null>(null);
   const lots = (q.data?.composition ?? []).flatMap((p) => {
     const a = (p.attrs ?? {}) as { stage?: string; vintage?: number | string; ageAccountOverride?: AgeAccountOverride | null };
     if (a.stage !== "spirit") return [];
     const vintage = a.vintage !== undefined && /^\d+$/.test(String(a.vintage)) ? Number(a.vintage) : null;
     const override = a.ageAccountOverride ?? null;
-    return [{ lotId: p.lotId, code: p.lotCode, share: p.share, vintage, override, account: lotAgeAccount({ vintage, override }, at) }];
+    return [{ lotId: p.lotId, code: p.lotCode, share: p.share, vintage, override, account: lotAgeAccount({ vintage, override }, day) }];
   });
   if (!lots.length) return null;
   const save = (override: AgeAccountOverride | null) =>
@@ -209,7 +212,7 @@ function SpiritLots({ farmId, containerId, at, owner }: { farmId: string; contai
                     size="compact-xs"
                     variant="subtle"
                     onClick={() =>
-                      setEditing({ lotId: l.lotId, code: l.code, account: String(l.override?.account ?? l.account ?? -1), asOf: l.override?.asOf ?? parisDay(at) })
+                      setEditing({ lotId: l.lotId, code: l.code, account: String(l.override?.account ?? l.account ?? -1), asOf: l.override?.asOf ?? day })
                     }
                   >
                     Compte d'âge
