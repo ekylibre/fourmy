@@ -1,9 +1,27 @@
 # Vigne
 
 Module viticole de Fourmy : du casier viticole informatisé (CVI) et des
-déclarations PAC jusqu'aux plantations, puis (lots suivants) les
-interventions au vignoble, la vendange et le chai. Plan et journal des lots :
-`claudedocs/workflow_vigne.md`. La vinification est décrite dans [chai.md](chai.md).
+déclarations PAC jusqu'aux plantations, aux interventions au vignoble, à la
+vendange et au chai, avec le cahier des charges Cognac. La vinification, la
+distillation et les eaux-de-vie sont décrites dans [chai.md](chai.md).
+Besoins, conception, plan et journal des lots VI1 à VI14 :
+`claudedocs/besoins_vigne.md`, `claudedocs/conception_vigne.md`,
+`claudedocs/workflow_vigne.md`.
+
+Parcours d'une ferme viticole :
+
+1. **Importer** les déclarations PAC puis le CVI (assistant de premier
+   démarrage ou *Imports*) : parcelles, productions de vigne, plantations
+   rattachées aux parcelles (§ Import du CVI) ;
+2. **Vérifier** les plantations (fiche parcelle, *Vigne → Plantations*, carte)
+   et les réglages (*Ma ferme → Vigne*) ;
+3. **Déclarer le chai** : bâtiments, cuves, fûts, alambics, pressoirs ;
+4. **Saisir les travaux** au vignoble (taille, désherbage, traitements…) ;
+5. **Vendanger** avec un ticket de réception : lots de vendange en cuve ;
+6. **Vinifier** (pressurage, fermentation, soutirages), **distiller** et
+   **entonner** ([chai.md](chai.md)) ;
+7. **Suivre la conformité** au cahier des charges (*Réglementaire →
+   Conformité Cognac*) et le stock d'eau-de-vie par compte d'âge.
 
 ## Import du CVI
 
@@ -155,6 +173,11 @@ Les règles constatées à la saisie (CG-4, CG-5, CG-7, CG-9 à CG-16) reprennen
 les constats enregistrés avec les interventions **réalisées** de la campagne ;
 CG-1 et CG-2 se jugent sur les plantations en place à la fin de la campagne ;
 CG-3, CG-6 et CG-8 sont calculées sur la campagne.
+
+Les chauffes et l'entonnage d'une récolte ont lieu de novembre à mars : ils
+tombent dans la campagne viticole **suivante**. Le tableau de la campagne
+2026 juge donc les chauffes de la récolte 2025, celui de 2027 celles de la
+récolte 2026 (constaté à la recette VI14 ; voir les points ouverts).
 
 Le pavé **Échéances** rappelle les dates déclaratives de la campagne :
 libération de la réserve climatique individuelle (23 avril), revendication de
@@ -316,3 +339,17 @@ vendange) ; une vendange accepte `reception` (ticket). Elles renvoient
 lecture ; `proposer_intervention` accepte les options, les yeux par pied, le
 ticket de vendange (`vendange`) et l'opération de chai ou la chauffe (`chai`),
 contenants désignés par leur nom. Voir [acces-externes.md](acces-externes.md).
+
+## Ce que Fourmy ne fait pas encore
+
+- **Déclarations aux Douanes** : déclaration de récolte, DRM, registre de
+  cave au format réglementaire. Les données sont prêtes (registre de
+  réception, récapitulatif par cru, stock en alcool pur), les documents ne
+  sont pas produits.
+- **Ventes et facturation** : dans Lyvre. Une livraison en vrac est une
+  sortie de cuve sans prix.
+- **Pineau des Charentes** (mutage), vin rouge, mise en bouteille.
+- **Ancien format de CVI** d'Ekylibre : seul le CSV « fiche de compte » du
+  portail des Douanes est lu.
+- **Application mobile** : le serveur synchronise plantations, options,
+  yeux par pied et tickets de vendange ; l'écran du mobile reste à faire.

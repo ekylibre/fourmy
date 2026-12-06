@@ -205,3 +205,22 @@ est compté à part.
 | GET | `/cellar/stock?at=&groupBy=age_account\|container\|place` | stock d'eau-de-vie : litres, alcool pur, hl AP, TAV et compte d'âge par groupe |
 | GET | `/cellar/distillation?campaign=` | chauffes de la campagne, bilan, par alambic, date limite |
 | PATCH | `/lots/:id/age-account` | `{override: {account, asOf} \| null}` : compte d'âge imposé (responsable) |
+
+Les lectures (composition, analyses, stock d'eau-de-vie, distillation,
+registre de réception) sont ouvertes aux accès externes du module Stocks et
+décrites dans l'OpenAPI. Une opération de chai se propose par l'API ou
+l'assistant IA (`POST /proposals`, outil `proposer_intervention`) et le
+responsable la valide ; elle ne passe pas par la synchro mobile (volumes
+saisis hors ligne contradictoires).
+
+## Recette sur les données pilotes (VI14)
+
+Campagne simulée en local sur les plantations réelles de la ferme pilote :
+vendange mécanique de 2,48 ha (273 hl, 12 origines de
+plantation), pressurage, fermentation, onze premières chauffes de 23 hl,
+quatre bonnes chauffes, entonnage en six fûts de chêne. Bilan : 25 300 l de
+vin à 9,6 % vol (24,3 hl AP), 8 811 l de brouillis, 2 379 l d'eau-de-vie à
+70 % vol (16,65 hl AP, compte 00), rendement de 68,6 % en alcool pur ;
+composition des fûts remontée aux deux crus et aux deux parcelles
+vendangées, sans origine inconnue. Chaque opération répond en moins d'une
+demi-seconde.
