@@ -567,3 +567,24 @@ VI10 est découpé en deux PR, comme VI9 : VI10a (catalogue, domaine, API), puis
   - la section du cahier des charges citée pour CG-9 et CG-10 (« chapitre IX, 1° ») est à vérifier avec Fabien ;
   - « pendant les fermentations » est lu sur le stade du lot (moût) à la date de consultation, pas sur un historique daté ;
   - la courbe de fermentation ne trace que la densité (la température est dans le tableau des relevés).
+
+### VI11a — Distillation et eaux-de-vie : catalogue, domaine, API (06/12/2026)
+
+VI11 est découpé en deux PR : VI11a (catalogue, domaine, API, règles), puis VI11b (formulaire de chauffe, pages Distillation et Eaux-de-vie, inventaire d'un fût).
+
+- **Catalogue** : forme `distillation` (`first_heating`, `second_heating`), `isCellarShape` (cible contenant, bloc `cellar`) ; `spirit_casking` et `spirit_reduction` dans `cellar`. Libellés Fourmy.
+- **Contrats** (`cellar.ts`) : `cellarSource.abv` (TAV de la charge), `fractions[]` (nature, volume, TAV, contenant), `waterL` et `targetAbv` (réduction) ; forme enregistrée avec `fractions[].lotId` et `balance` ; `spiritStock`, `distillationCampaign`, `ageAccountOverride`.
+- **Domaine** :
+  - `cellar/distillation.ts` : `distill` (charge vidée, un lot enfant par fraction gardée, filiation au prorata de l'alcool pur, avertissement au-delà de 100 % de rendement) et `reduce` (eau au prorata des lots, alcool pur inchangé) ;
+  - `cellar/age-account.ts` : `ageAccount`, `lotAgeAccount` (compte imposé qui vieillit), `contentAgeAccount` (le plus jeune), campagne de distillation ;
+  - `cellar/balance.ts` : bilan de campagne ;
+  - `appellation/evaluate.ts` : `evaluateDistillation` (CG-11 à CG-15) et `evaluateAgeing` (CG-16).
+- **Références** : `DistillationRules` dans `cognac-2022.ts` (seuils cités).
+- **API** : chauffe et réduction jouées à la réalisation (lots « Brouillis », « Eau-de-vie », « Têtes, secondes et queues », filiation, millésime le plus jeune) ; constats CG-11 à CG-16 avec l'intervention ; `GET /cellar/stock`, `GET /cellar/distillation`, `PATCH /lots/:id/age-account`.
+- **Tests** : domaine `cellar-distillation.test.ts` (8 : 10 chauffes avec recyclage des têtes et des secondes, alcool pur conservé et filiation ; refus ; bilan ; réduction ; compte d'âge aux bornes du 31 mars et du 1ᵉʳ avril, en heure de Paris ; assemblage) ; `appellation.test.ts` (+5 : CG-11 à CG-16) ; intégration `distillation.integration.test.ts` (2 : vin → 4 premières chauffes → bonne chauffe → entonnage → réduction → inventaire, alcool pur, compte d'âge, constats, bilan ; refus).
+- **Écarts au plan** :
+  - les sections du cahier des charges citées pour CG-11 à CG-16 et le compte d'âge (« chapitre IX, 2° ») sont à vérifier avec Fabien, comme la règle du compte d'âge (Q2) ;
+  - la campagne de distillation d'un millésime N court du 1ᵉʳ août N au 31 juillet N+1 (et non sur la campagne viticole) ;
+  - CG-14 ne contrôle pas l'Esprit de Cognac (80 à 85 % vol) et CG-16 ne suit pas la réserve climatique ; CG-15 compare les crus des fractions recyclées à ceux du reste de la charge ;
+  - le compte d'âge d'un contenu est le plus jeune de ses lots, sans pondération par l'alcool pur ;
+  - le formulaire web affiche pour l'instant une chauffe comme une opération de chai, sans les fractions (VI11b).

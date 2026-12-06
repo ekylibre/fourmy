@@ -213,7 +213,7 @@ describe.skipIf(!url)("interventions (intégration)", () => {
 
   it("le catalogue des procédures suggère ce que la ferme utilise", async () => {
     const r = await get("/procedures");
-    expect(Object.keys(r.shapes)).toHaveLength(7);
+    expect(Object.keys(r.shapes)).toHaveLength(8);
     const spray = r.items.find((p: { code: string }) => p.code === "spraying");
     expect(spray).toMatchObject({ shape: "treatment", inputKinds: ["phyto"] });
     expect(spray.usage).toBe(2); // 3 réalisés, dont 1 annulé depuis

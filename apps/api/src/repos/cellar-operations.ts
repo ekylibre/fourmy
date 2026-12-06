@@ -2,7 +2,11 @@ import { sql } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
 import {
   cellarOperationOf,
+  FRACTION_STAGE,
+  FRACTIONS_BY_HEATING,
   getProcedure,
+  isCellarShape,
+  type ArticleKind,
   type CellarAnalysisKind,
   type CellarOperation,
   type CellarOperationWrite,
@@ -17,9 +21,12 @@ import {
   composition,
   containerContents,
   deliver,
+  distill,
   inventory,
   press,
+  reduce,
   transfer,
+  type ChildLot,
   type CellarMovement,
   type ContentLot,
   type DomainCtx,
@@ -59,6 +66,9 @@ export function containersOf(c: CellarOperationWrite): string[] {
       ...(c.destinations ?? []).map((d) => d.containerId),
       ...(c.measured ?? []).map((m) => m.containerId),
       ...(c.containers ?? []),
+      ...(c.fractions ?? []).flatMap((f) =>
+        f.containerId ? [f.containerId] : [],
+      ),
     ]),
   ];
 }
@@ -68,7 +78,7 @@ export function prepareCellarTargets(
   procedure: string,
   body: CellarBody,
 ): void {
-  if (getProcedure(procedure).shape !== "cellar" || !body.cellar) return;
+  if (!isCellarShape(getProcedure(procedure).shape) || !body.cellar) return;
   const have = new Set(
     body.targets.filter((t) => t.kind === "container").map((t) => t.id),
   );
@@ -106,6 +116,25 @@ export async function writeCellar(
     if (!c.destinations?.length)
       throw new BadRequest("Choisissez au moins un contenant de destination.");
   }
+  if (op === "distill") {
+    if (!c.sources?.length)
+      throw new BadRequest("Choisissez au moins un contenant pour la charge.");
+    if (!c.fractions?.length)
+      throw new BadRequest("Indiquez au moins une fraction sortie de la chauffe.");
+    const allowed = FRACTIONS_BY_HEATING[procedure] ?? [];
+    if (c.fractions.some((f) => !allowed.includes(f.kind)))
+      throw new BadRequest(
+        procedure === "first_heating"
+          ? "Première chauffe : brouillis, têtes ou queues."
+          : "Bonne chauffe : têtes, cœur, secondes ou queues.",
+      );
+  }
+  if (op === "reduce") {
+    if (c.containers?.length !== 1)
+      throw new BadRequest("Réduction : choisissez le contenant réduit (un seul).");
+    if (!c.waterL && !c.targetAbv)
+      throw new BadRequest("Réduction : volume d'eau ajouté ou TAV visé.");
+  }
   if (op === "delivery" && !c.sources?.length)
     throw new BadRequest("Choisissez le contenant livré.");
   if (op === "inventory" && !c.measured?.length)
@@ -128,11 +157,19 @@ export async function writeCellar(
       d.lotId ?? null,
     ]),
   );
+  // Fractions : un lot déjà créé est repris pour la même fraction dans le même contenant.
+  const fractionLot = new Map(
+    (prev?.cellar?.fractions ?? []).map((f) => [
+      `${f.kind}:${f.containerId ?? ""}`,
+      f.lotId ?? null,
+    ]),
+  );
   const stored: CellarOperation = {
     at: c.at ?? null,
     sources: (c.sources ?? []).map((s) => ({
       containerId: s.containerId,
       ...(s.volumeL !== undefined ? { volumeL: s.volumeL } : {}),
+      ...(s.abv !== undefined ? { abv: s.abv } : {}),
     })),
     destinations: (c.destinations ?? []).map((d) => ({
       ...d,
@@ -143,6 +180,20 @@ export async function writeCellar(
     measured: c.measured ?? [],
     containers: c.containers ?? [],
     analysis: c.analysis ?? null,
+    ...(op === "distill"
+      ? {
+          fractions: (c.fractions ?? []).map((f) => ({
+            ...f,
+            containerId: f.containerId ?? null,
+            lotId: f.containerId
+              ? (fractionLot.get(`${f.kind}:${f.containerId}`) ?? null)
+              : null,
+          })),
+        }
+      : {}),
+    ...(op === "reduce"
+      ? { waterL: c.waterL ?? null, targetAbv: c.targetAbv ?? null }
+      : {}),
     ...(prev?.cellar?.fermentedLotIds
       ? { fermentedLotIds: prev.cellar.fermentedLotIds }
       : {}),
@@ -177,28 +228,103 @@ export async function contentsAt(
   return out;
 }
 
-/** Article des lots de moût : celui de la ferme, créé au besoin (unité litre). */
-async function mustArticle(
+/** Article des lots créés au chai (moût, brouillis, eau-de-vie…) : celui de la ferme, créé au besoin (unité litre). */
+async function cellarArticle(
   tx: Tx,
   farmId: string,
   ctx: DomainCtx,
+  kind: ArticleKind,
+  name: string,
 ): Promise<string> {
   const [a] = await rows<{ id: string }>(
     tx,
-    sql`SELECT id FROM articles WHERE kind = 'must' AND name = 'Moût' LIMIT 1`,
+    sql`SELECT id FROM articles WHERE kind = ${kind} AND name = ${name} LIMIT 1`,
   );
   if (a) return a.id;
   const id = ctx.newId();
   await tx.execute(
-    sql`INSERT INTO articles (id, farm_id, name, kind, unit) VALUES (${id}, ${farmId}, 'Moût', 'must', 'Litre')`,
+    sql`INSERT INTO articles (id, farm_id, name, kind, unit) VALUES (${id}, ${farmId}, ${name}, ${kind}, 'Litre')`,
   );
   return id;
+}
+
+/** Article par stade d'un lot créé par une chauffe. */
+const FRACTION_ARTICLE = {
+  brouillis: { kind: "spirit", name: "Brouillis" },
+  spirit: { kind: "spirit", name: "Eau-de-vie" },
+  fraction: { kind: "byproduct", name: "Têtes, secondes et queues" },
+} as const;
+
+/**
+ * Lots enfants d'une transformation (pressurage, chauffe) : un lot repris
+ * (correction) garde son identifiant et voit sa filiation réécrite ; sinon
+ * il est créé. Renvoie la clé `new:<n>` → identifiant du lot.
+ */
+async function writeChildLots(
+  tx: Tx,
+  farmId: string,
+  ctx: DomainCtx,
+  children: ChildLot[],
+  lot: (
+    child: ChildLot,
+    i: number,
+  ) => {
+    lotId: string | null;
+    articleId: string;
+    code: string;
+    attrs: Record<string, unknown>;
+  },
+): Promise<{ keys: Map<string, string>; lotIds: string[] }> {
+  const keys = new Map<string, string>();
+  const lotIds: string[] = [];
+  for (const [i, child] of children.entries()) {
+    const l = lot(child, i);
+    let lotId = l.lotId;
+    if (lotId) {
+      await tx.execute(
+        sql`UPDATE lots SET attrs = coalesce(attrs, '{}'::jsonb) || ${JSON.stringify(l.attrs)}::jsonb, updated_at = now() WHERE id = ${lotId}`,
+      );
+      await tx.execute(
+        sql`DELETE FROM lot_lineage WHERE child_lot_id = ${lotId}`,
+      );
+    } else {
+      lotId = ctx.newId();
+      await tx.execute(
+        sql`INSERT INTO lots (id, farm_id, article_id, code, attrs) VALUES (${lotId}, ${farmId}, ${l.articleId}, ${l.code}, ${JSON.stringify(l.attrs)}::jsonb)`,
+      );
+    }
+    for (const p of child.parents) {
+      await tx.execute(
+        sql`INSERT INTO lot_lineage (id, child_lot_id, parent_lot_id, share) VALUES (${ctx.newId()}, ${lotId}, ${p.lotId}, ${p.share})`,
+      );
+    }
+    keys.set(child.key, lotId);
+    lotIds.push(lotId);
+  }
+  return { keys, lotIds };
+}
+
+/** Millésime le plus jeune de lots (filiation d'une chauffe : le compte d'âge suit le plus jeune). */
+async function youngestVintage(
+  tx: Tx,
+  lotIds: string[],
+): Promise<number | null> {
+  if (!lotIds.length) return null;
+  const [r] = await rows<{ v: number | null }>(
+    tx,
+    sql`SELECT max((attrs->>'vintage')::int) AS v FROM lots WHERE id IN (${inList(lotIds)}) AND attrs->>'vintage' ~ '^[0-9]+$'`,
+  );
+  return r?.v ?? null;
 }
 
 const ANALYSIS_KIND: Partial<Record<string, CellarAnalysisKind>> = {
   grape_pressing: "must",
   must_settling: "must",
   fermentation: "fermentation",
+  first_heating: "spirit",
+  second_heating: "spirit",
+  spirit_casking: "spirit",
+  spirit_reduction: "spirit",
 };
 
 /**
@@ -232,6 +358,9 @@ export async function applyCellarStock(
       ...c.destinations.map((d) => d.containerId),
       ...c.measured.map((m) => m.containerId),
       ...c.containers,
+      ...(c.fractions ?? []).flatMap((f) =>
+        f.containerId ? [f.containerId] : [],
+      ),
     ]),
   ];
   const info = new Map(
@@ -307,37 +436,67 @@ export async function applyCellarStock(
       parentLots
         .map((l) => l.attrs?.vintage)
         .find((v) => typeof v === "number") ?? null;
-    const articleId = await mustArticle(tx, farmId, ctx);
-    const keys = new Map<string, string>();
-    for (const [i, child] of r.children.entries()) {
-      const dest = c.destinations[i]!;
-      let lotId = dest.lotId ?? null;
-      const attrs = { vintage, stage: "must" };
-      if (lotId) {
-        await tx.execute(
-          sql`UPDATE lots SET attrs = ${JSON.stringify(attrs)}::jsonb, updated_at = now() WHERE id = ${lotId}`,
-        );
-        await tx.execute(
-          sql`DELETE FROM lot_lineage WHERE child_lot_id = ${lotId}`,
-        );
-      } else {
-        lotId = ctx.newId();
-        const code = `Moût ${info.get(child.containerId)!.name} ${at.slice(0, 10)}`;
-        await tx.execute(
-          sql`INSERT INTO lots (id, farm_id, article_id, code, attrs) VALUES (${lotId}, ${farmId}, ${articleId}, ${code}, ${JSON.stringify(attrs)}::jsonb)`,
-        );
-        dest.lotId = lotId;
-      }
-      for (const p of child.parents) {
-        await tx.execute(
-          sql`INSERT INTO lot_lineage (id, child_lot_id, parent_lot_id, share) VALUES (${ctx.newId()}, ${lotId}, ${p.lotId}, ${p.share})`,
-        );
-      }
-      keys.set(child.key, lotId);
-    }
+    const articleId = await cellarArticle(tx, farmId, ctx, "must", "Moût");
+    const { keys } = await writeChildLots(tx, farmId, ctx, r.children, (child, i) => ({
+      lotId: c.destinations[i]!.lotId ?? null,
+      articleId,
+      code: `Moût ${info.get(child.containerId)!.name} ${at.slice(0, 10)}`,
+      attrs: { vintage, stage: "must" },
+    }));
+    r.children.forEach((child, i) => {
+      c.destinations[i]!.lotId = keys.get(child.key)!;
+    });
     movements = r.movements.map((m) =>
       keys.has(m.lotId) ? { ...m, lotId: keys.get(m.lotId)! } : m,
     );
+  } else if (op === "distill") {
+    const fractions = c.fractions ?? [];
+    const r = distill(
+      procedure,
+      c.sources.map((s) => ({
+        containerId: s.containerId,
+        lots: contents.get(s.containerId)!,
+        volumeL: s.volumeL ?? null,
+        abv: s.abv ?? null,
+      })),
+      fractions.map((f) => ({ ...f, containerId: f.containerId ?? null })),
+    );
+    warnings.push(...r.warnings);
+    const vintage = await youngestVintage(tx, [
+      ...new Set(r.children.flatMap((ch) => ch.parents.map((p) => p.lotId))),
+    ]);
+    const articles = new Map<string, string>();
+    for (const [stage, a] of Object.entries(FRACTION_ARTICLE))
+      articles.set(stage, await cellarArticle(tx, farmId, ctx, a.kind, a.name));
+    const { keys } = await writeChildLots(tx, farmId, ctx, r.children, (child) => {
+      const i = Number(child.key.slice(4));
+      const f = fractions[i]!;
+      const stage = FRACTION_STAGE[f.kind];
+      return {
+        lotId: f.lotId ?? null,
+        articleId: articles.get(stage)!,
+        code: `${FRACTION_ARTICLE[stage].name} ${info.get(child.containerId)!.name} ${at.slice(0, 10)}`,
+        attrs: { vintage, stage, fraction: f.kind },
+      };
+    });
+    for (const child of r.children)
+      fractions[Number(child.key.slice(4))]!.lotId = keys.get(child.key)!;
+    c.balance = {
+      chargeL: r.chargeL,
+      chargePureAlcoholL: r.chargePureAlcoholL,
+      outputPureAlcoholL: r.outputPureAlcoholL,
+    };
+    movements = r.movements.map((m) =>
+      keys.has(m.lotId) ? { ...m, lotId: keys.get(m.lotId)! } : m,
+    );
+  } else if (op === "reduce") {
+    const id = c.containers[0]!;
+    const r = reduce(
+      { containerId: id, lots: contents.get(id)! },
+      { waterL: c.waterL ?? null, targetAbv: c.targetAbv ?? null },
+    );
+    movements = r.movements;
+    c.waterL = r.waterL;
   } else if (op === "ferment") {
     // Fermentation : les lots de moût des contenants passent au stade vin (sans mouvement de volume).
     const lotIds = [
@@ -384,6 +543,7 @@ export async function applyCellarStock(
   if (c.analysis && Object.keys(c.analysis).length) {
     const containerId =
       c.destinations[0]?.containerId ??
+      c.fractions?.find((f) => f.containerId)?.containerId ??
       c.containers[0] ??
       c.sources[0]?.containerId ??
       c.measured[0]?.containerId ??

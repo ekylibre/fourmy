@@ -17,6 +17,7 @@ export const procedureShape = z.enum([
   "harvest",
   "maintenance",
   "cellar",
+  "distillation",
 ]);
 export type ProcedureShape = z.infer<typeof procedureShape>;
 
@@ -110,7 +111,12 @@ export const SHAPE_LABELS: Record<ProcedureShape, string> = {
   harvest: "Récolte",
   maintenance: "Entretien",
   cellar: "Chai",
+  distillation: "Distillation",
 };
+
+/** Formes du chai : la cible est un contenant, le bloc `cellar` porte l'opération. */
+export const isCellarShape = (shape: ProcedureShape): boolean =>
+  shape === "cellar" || shape === "distillation";
 
 type Def = [
   code: string,
@@ -219,6 +225,11 @@ const DEFINITIONS: Def[] = [
   ["enological_addition", "cellar", "cellar", ["other"]],
   ["cellar_inventory", "cellar", "cellar"],
   ["bulk_delivery", "cellar", "cellar"],
+  // --- Chai : eaux-de-vie et distillation (lot VI11, §5.1, §5.4) ---
+  ["spirit_casking", "cellar", "cellar"],
+  ["spirit_reduction", "cellar", "cellar"],
+  ["first_heating", "distillation", "cellar"],
+  ["second_heating", "distillation", "cellar"],
   // --- Matériel et bâtiments ---
   ["equipment_maintenance", "maintenance", "equipment", MAINTENANCE_SUPPLIES],
   [
@@ -337,6 +348,10 @@ export const FOURMY_LABELS: Readonly<Record<string, string>> = {
   enological_addition: "Ajout œnologique",
   cellar_inventory: "Inventaire de cuve",
   bulk_delivery: "Livraison en vrac",
+  spirit_casking: "Entonnage",
+  spirit_reduction: "Réduction",
+  first_heating: "Première chauffe",
+  second_heating: "Bonne chauffe",
 };
 const labelOf = (code: string) =>
   FOURMY_LABELS[code] ?? PROCEDURE_LABELS[code] ?? humanize(code);
