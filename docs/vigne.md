@@ -211,6 +211,14 @@ Le ticket s'affiche sur la fiche de l'intervention.
 - les **contrôles de maturité** au vignoble : parcelle, date, TAV probable,
   acidité totale, pH, poids de 100 baies, état sanitaire.
 
+### Distillation et eaux-de-vie
+
+Le menu Vigne donne aussi **Distillation** (campagne d'un millésime : bilan,
+chauffes par alambic, chauffes hors délai) et **Eaux-de-vie** (stock en hl
+d'alcool pur par compte d'âge, contenant ou emplacement). La saisie d'une
+chauffe, d'une réduction et le compte d'âge sont décrits dans
+[chai.md](chai.md).
+
 ## Réglages vigne (Ma ferme → Vigne)
 
 - taux de conversion kg de raisin par hl ;

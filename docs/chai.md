@@ -117,6 +117,31 @@ Les autres opérations des eaux-de-vie sont de la forme Chai :
 - **Inventaire de cuve** : l'écart mesuré sur un fût sort en perte (part des
   anges), avec le TAV mesuré.
 
+### Saisie d'une chauffe
+
+Depuis **Vigne → Distillation** (boutons « Première chauffe » et « Bonne
+chauffe ») ou depuis la fiche d'un contenant, le formulaire d'intervention
+présente :
+
+- l'**alambic** choisi dans « Matériels », avec sa chaudière et sa charge ;
+- la **charge** : contenant, volume (vide : tout le contenu) et TAV ; le
+  contenu du contenant s'affiche, et son TAV connu sert d'indication ;
+- les **fractions**, une ligne par nature admise pour la chauffe : volume,
+  TAV et contenant (vide : fraction écartée) ;
+- le **bilan** pendant la saisie : charge, alcool pur chargé et sorti,
+  rendement.
+
+Les refus de l'enregistrement s'annoncent avant l'envoi : fraction remise
+dans un contenant de la charge, deux fractions dans un même contenant,
+fractions plus volumineuses que la charge. Une charge au-delà de celle
+déclarée pour l'alambic, ou un alambic de première chauffe à la bonne
+chauffe, sont signalés sans bloquer.
+
+La **réduction** se saisit par l'eau ajoutée ou par le TAV visé ; l'aperçu
+donne l'eau nécessaire, le volume et le TAV obtenus. L'**inventaire** d'un
+fût affiche le contenu attendu et l'écart mesuré, en volume et en alcool pur
+(part des anges).
+
 ### Compte d'âge
 
 Le compte d'âge d'une eau-de-vie se calcule à partir de son millésime, en
@@ -124,7 +149,9 @@ heure de Paris : **compte 00** jusqu'au 31 mars qui suit la vendange,
 **compte 0** à partir du 1ᵉʳ avril, puis un compte de plus chaque 1ᵉʳ avril.
 Un contenu prend le compte **le plus jeune** de ses lots (assemblage). Un
 compte peut être imposé à un lot (reprise d'un stock) : il vaut à sa date,
-puis vieillit de même. La règle est une donnée du cahier des charges, à
+puis vieillit de même. Le responsable l'impose depuis la fiche du contenant
+(bloc « Eau-de-vie », bouton « Compte d'âge »), ou rend le calcul par
+millésime. La règle est une donnée du cahier des charges, à
 valider avec la ferme pilote.
 
 ### Campagne de distillation
@@ -134,6 +161,13 @@ donne les charges et l'alcool pur des premières et des bonnes chauffes, le
 brouillis et le cœur produits, l'alcool pur des têtes, secondes et queues,
 et le rendement (alcool pur du cœur / alcool pur des premières chauffes).
 Les chauffes après la date limite (31 mars N+1 en Cognac) sont marquées.
+
+**Vigne → Distillation** affiche la campagne d'un millésime : bilan,
+chauffes par alambic, liste des chauffes (« hors délai » après la date
+limite) et rappel de la date limite pendant la campagne. **Vigne →
+Eaux-de-vie** donne le stock à la date de la frise, en litres, alcool pur et
+hl AP, par compte d'âge, contenant ou emplacement, avec l'entonnage, la
+réduction et l'inventaire des fûts à portée de bouton.
 
 ### Cahier des charges Cognac (CG-11 à CG-16)
 

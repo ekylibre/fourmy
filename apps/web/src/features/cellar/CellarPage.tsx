@@ -160,7 +160,7 @@ export function CellarPage() {
               </Group>
             )}
             <TankContents farmId={farm.id} containerId={tank.id} at={at} capacityL={tank.version.capacityL} />
-            <ContainerSheet farmId={farm.id} containerId={tank.id} at={at} canOperate={canWrite} />
+            <ContainerSheet farmId={farm.id} containerId={tank.id} at={at} canOperate={canWrite} owner={owner} />
           </Stack>
         )}
       </Drawer>
