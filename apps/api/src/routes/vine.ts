@@ -20,6 +20,7 @@ import {
   receptionsCsv,
   vineHarvestSummary,
 } from "../repos/vine-reception.js";
+import { vineCompliance } from "../repos/vine-compliance.js";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import {
@@ -145,6 +146,10 @@ export const vineRoutes = new Hono<Env>()
       );
     return c.json({ campaign, items });
   })
+  // Tableau de conformité de l'appellation (lot VI12) : règles CG-n et échéances.
+  .get("/vine/compliance", async (c) =>
+    c.json(await vineCompliance(db(), c.get("farmId"), campaignOf(c.req.query("campaign")))),
+  )
   .get("/vine/harvest-summary", async (c) =>
     c.json(
       await vineHarvestSummary(

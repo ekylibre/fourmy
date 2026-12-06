@@ -81,7 +81,7 @@ export async function writeVine(tx: Tx, interventionId: string, procedure: strin
     WHERE id = ${interventionId}`);
 }
 
-const toAppellation = (p: VinePlanting): AppellationPlanting => ({
+export const toAppellation = (p: VinePlanting): AppellationPlanting => ({
   id: p.id,
   landParcelId: p.landParcelId,
   varietyLabel: p.varietyLabel,

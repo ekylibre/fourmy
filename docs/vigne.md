@@ -119,11 +119,12 @@ dont le produit est destiné au Cognac.
 | --- | --- | --- |
 | CG-1 | cépages admis ; folignan au plus 10 % de l'encépagement de la ferme | onglet Plantations |
 | CG-2 | au moins 2 200 pieds/ha, au plus 3,50 m entre rangs (vignes plantées avant le 21/09/2009 admises jusqu'à la récolte 2040) | onglet Plantations |
-| CG-3 | taille chaque année | calcul prêt, affiché par le tableau de conformité (VI12) |
+| CG-3 | taille chaque année | tableau de conformité : parcelle en production sans taille dans la campagne |
 | CG-4 | au plus 80 000 yeux francs par hectare (yeux par pied × densité) | saisie d'une taille |
 | CG-5 | une jeune vigne pas encore en production ne vendange pas pour l'appellation | saisie d'une vendange |
-| CG-6 | pieds morts ou manquants : 20, 25 ou 35 % selon la densité | calcul prêt, comptage des pieds en VI9 |
+| CG-6 | pieds morts ou manquants : 20, 25 ou 35 % selon la densité | tableau de conformité : dernier comptage des pieds de la parcelle (contrôle de maturité) |
 | CG-7 | désherbage chimique seulement sur le rang | désherbage chimique, pulvérisation herbicide |
+| CG-8 | rendement annuel maximal, calculé par cru (butoir de 160 hl/ha à 10 % vol) | page Vendanges, tableau de conformité |
 | CG-9 | pas de pompe centrifuge à palettes pour transférer la vendange ; pas de pressoir continu | vendange, pressurage (type du matériel outil) |
 | CG-10 | aucun enrichissement ; pas d'anhydride sulfureux pendant les fermentations | ajout œnologique (voir [chai.md](chai.md)) |
 | CG-11 | vin à distiller de 7 à 12 % vol, acidité volatile d'au plus 12,25 meq/l | première chauffe |
@@ -136,6 +137,29 @@ dont le produit est destiné au Cognac.
 Dans le formulaire, les constats apparaissent dans le bloc « Appellation
 (Cognac) » pendant la saisie ; ils sont gardés avec l'intervention et
 affichés sur sa fiche.
+
+### Tableau de conformité
+
+**Réglementaire → Conformité Cognac** (`/control/cognac`, fermes viticoles)
+rassemble les seize règles sur une campagne viticole (1ᵉʳ novembre au
+31 octobre). Chaque règle a un état :
+
+- **Respectée** : saisies contrôlées sans avertissement, ou interdiction sans
+  saisie concernée (aucun désherbage chimique, aucun ajout en cuve) ;
+- **Avertissement** : le détail cite chaque constat, avec un lien vers la
+  parcelle ou l'intervention en cause ;
+- **Non évaluable** : rien ne permet d'en juger (aucune chauffe, aucun
+  comptage des pieds, taille sans le nombre d'yeux par pied…).
+
+Les règles constatées à la saisie (CG-4, CG-5, CG-7, CG-9 à CG-16) reprennent
+les constats enregistrés avec les interventions **réalisées** de la campagne ;
+CG-1 et CG-2 se jugent sur les plantations en place à la fin de la campagne ;
+CG-3, CG-6 et CG-8 sont calculées sur la campagne.
+
+Le pavé **Échéances** rappelle les dates déclaratives de la campagne :
+libération de la réserve climatique individuelle (23 avril), revendication de
+la récolte précédente (1ᵉʳ mai), affectation des parcelles (1ᵉʳ juillet).
+Fourmy ne produit pas ces déclarations.
 
 ## Chai : contenants
 
@@ -209,7 +233,8 @@ Le ticket s'affiche sur la fiche de l'intervention.
 - le récapitulatif par parcelle et cépage, les grandeurs estimées marquées ;
 - le **registre de réception**, exportable en CSV ou imprimable (PDF) ;
 - les **contrôles de maturité** au vignoble : parcelle, date, TAV probable,
-  acidité totale, pH, poids de 100 baies, état sanitaire.
+  acidité totale, pH, poids de 100 baies, pieds morts ou manquants (%, pour
+  CG-6), état sanitaire.
 
 ### Distillation et eaux-de-vie
 
@@ -249,6 +274,7 @@ viticoles ; il ne se change pas ici.
 | PUT | `/equipments/:id/cellar` | alambic `{still: {boilerHl, chargeHl, firstHeatingOnly}}`, pressoir `{press: {kind}}` ou pompe `{pump: {kind}}` |
 | GET | `/harvest-receptions?campaign=&format=csv\|pdf` | registre de réception d'une campagne viticole |
 | GET | `/vine/harvest-summary?campaign=` | récapitulatif de vendange et rendement par cru (CG-8) |
+| GET | `/vine/compliance?campaign=` | tableau de conformité de l'appellation : état de chaque règle, constats et liens (`labels`), échéances |
 | GET, POST | `/cellar/analyses` | analyses et relevés (maturité au vignoble, vendange, moût, fermentation, vin, eau-de-vie) |
 
 Ces routes sont fermées aux accès externes.

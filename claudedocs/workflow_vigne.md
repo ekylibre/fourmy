@@ -606,3 +606,18 @@ VI11 est découpé en deux PR : VI11a (catalogue, domaine, API, règles), puis V
   - la capacité de l'alambic est celle déclarée sur sa fiche ; les seuils de l'appellation (CG-13) restent ceux des constats de l'API ;
   - le relevé « TAV » n'est plus proposé à la chauffe (les fractions portent le leur) ;
   - l'inventaire des fûts reprend l'opération d'inventaire existante ; pas d'écran de saisie en série des fûts.
+
+### VI12 — Tableau de conformité Cognac (06/12/2026)
+
+- **Contrats** (`certification.ts`) : `appellationCompliance` (campagne, période, appellation, règles, échéances, libellés), `appellationComplianceRule` (état `ok`, `warning`, `unknown`, note, constats, source), `appellationDeadline` ; indicateur d'analyse `missing_plants` (%).
+- **Références** (`cognac-2022.ts`) : `catalog` (CG-1 à CG-16 : libellé, lieu du constat ; source propre pour CG-8) et `deadlines` (réserve climatique 04-23, revendication 05-01, affectation 07-01).
+- **Domaine** `appellation/compliance.ts` : `appellationCompliance` (fonction pure) ; CG-1 et CG-2 sur les plantations, CG-3 par la taille, CG-6 par le dernier comptage des pieds, CG-8 par le rendement par cru ; les autres règles reprennent les constats enregistrés, avec l'intervention en lien ; une règle sans saisie est non évaluable, sauf les interdictions (CG-7, CG-10) respectées.
+- **API** `GET /vine/compliance?campaign=` (`repos/vine-compliance.ts`) : interventions réalisées de la campagne, parcelles taillées, comptages (`cellar_analyses` de maturité), récapitulatif de vendange ; libellés des parcelles et interventions citées.
+- **Web** : Réglementaire → **Conformité Cognac** (`/control/cognac`, fermes viticoles) : bilan, échéances, une ligne par règle avec état et liens ; le contrôle de maturité saisit les pieds morts ou manquants.
+- **Mocks** : `demoVineCompliance`, handler `GET /vine/compliance`.
+- **Tests** : domaine `appellation-compliance.test.ts` (6 : une infraction par règle donne seize avertissements reliés ; sans saisie ; saisies conformes ; jeune vigne et mesure transitoire ; sans plantation ; échéances) ; intégration `vine-compliance.integration.test.ts` (2 : saisies hors règles enregistrées, tableau et liens ; campagne sans plantation) ; web `vine-compliance.test.tsx` (2).
+- **Écarts au plan** :
+  - l'onglet est une page du menu Réglementaire, à côté des contrôles HVE et AB, et non un onglet de leur page (leur rapport a une autre forme) ;
+  - seules les interventions réalisées comptent ; les constats sont ceux calculés à la saisie (une intervention saisie avant la règle n'en porte pas) ;
+  - le comptage des pieds (R-INT-6) se saisit comme un indicateur du contrôle de maturité, sans procédure dédiée ;
+  - la section du cahier des charges citée pour les échéances (« Partie II, I. Obligations déclaratives ») et le sens de « récolte suivante » pour l'affectation sont à vérifier avec Fabien ; la réserve climatique reste à confirmer (Q14).

@@ -11,6 +11,7 @@ import type {
   Production,
   ContainerContents,
   DistillationCampaign,
+  AppellationCompliance,
   SpiritStock,
   TrackCoverage,
 } from "@fourmy/contracts";
@@ -566,3 +567,64 @@ export function demoParcelCropModel(parcelId: string, at: string): ParcelCropSer
   const { state, days } = demoMaize(parcelId, parcel?.name ?? "Parcelle", at);
   return { at, state, days, reason: null };
 }
+
+/**
+ * Tableau de conformité Cognac de la campagne 2027 (lot VI12), données
+ * inventées : une parcelle sans taille (CG-3), une chauffe hors délai
+ * (CG-12), le reste respecté ou non évaluable.
+ */
+const COMPLIANCE_RULES: [string, string, string, "ok" | "warning" | "unknown", string | null][] = [
+  ["CG-1", "Cépages admis ; folignan limité à 10 % de l'encépagement", "Import du CVI, fiche de la parcelle", "ok", "3 plantations contrôlées."],
+  ["CG-2", "Densité d'au moins 2 200 pieds/ha ; écartement d'au plus 3,50 m", "Import du CVI, plantation", "ok", "3 plantations contrôlées."],
+  ["CG-3", "Taille obligatoire chaque année", "Parcelle sans taille dans la campagne", "warning", null],
+  ["CG-4", "Au plus 80 000 yeux francs par hectare", "Taille, avec les yeux par pied", "unknown", "Aucune taille avec le nombre d'yeux par pied."],
+  ["CG-5", "Entrée en production des jeunes vignes", "Vendange d'une plantation pas encore en production", "unknown", "Aucune vendange saisie."],
+  ["CG-6", "Pieds morts ou manquants limités selon la densité", "Comptage des pieds (contrôle de maturité)", "unknown", "Aucun comptage des pieds dans la campagne."],
+  ["CG-7", "Désherbage chimique du rang seulement", "Traitement herbicide, désherbage chimique", "ok", "Aucun désherbage chimique saisi."],
+  ["CG-8", "Rendement annuel maximal, calculé par cru", "Récapitulatif de vendange", "unknown", "Aucune vendange réceptionnée dans la campagne."],
+  ["CG-9", "Ni pompe centrifuge à palettes pour la vendange, ni presse continue", "Vendange, pressurage (type du matériel)", "unknown", "Aucune vendange ni pressurage saisi."],
+  ["CG-10", "Aucun enrichissement ; pas de SO₂ pendant les fermentations", "Ajout d'intrants en cuve", "ok", "Aucun ajout d'intrant en cuve saisi."],
+  ["CG-11", "Vin à distiller de 7 à 12 % vol, acidité volatile limitée", "Première chauffe (analyse de la cuve)", "ok", "2 saisies contrôlées."],
+  ["CG-12", "Distillation terminée le 31 mars qui suit la vendange", "Chauffe", "warning", null],
+  ["CG-13", "Alambic charentais : chaudière et charge limitées", "Chauffe (fiche de l'alambic)", "ok", "3 saisies contrôlées."],
+  ["CG-14", "Eau-de-vie à 73,7 % vol au plus", "Bonne chauffe", "ok", "1 saisie contrôlée."],
+  ["CG-15", "Têtes et secondes d'un autre cru : 8 % de la charge au plus", "Chauffe qui recycle un autre cru", "ok", "3 saisies contrôlées."],
+  ["CG-16", "Vieillissement en chêne, commencé à temps", "Entonnage", "unknown", "Aucun entonnage dans la campagne."],
+];
+const CDC_SOURCE = "Cahier des charges de l'AOC « Cognac » (NOR AGRT2226500A)";
+const COMPLIANCE_PARCEL = "00000000-0000-7000-8000-0000000000a0";
+const COMPLIANCE_HEATING = "00000000-0000-7000-8000-000000000401";
+export const demoVineCompliance: AppellationCompliance = {
+  campaign: 2027,
+  period: { from: "2026-11-01", to: "2027-10-31" },
+  appellation: { id: "cognac", label: "Cognac" },
+  rules: COMPLIANCE_RULES.map(([code, label, where, state, note]) => ({
+    code,
+    label,
+    where,
+    state,
+    note,
+    findings:
+      code === "CG-3"
+        ? [{ ruleId: "cognac.CG-3", level: "warning", message: "Cognac : 1 parcelle(s) sans taille enregistrée pour la campagne 2027.", refs: { parcelIds: [COMPLIANCE_PARCEL] }, source: CDC_SOURCE }]
+        : code === "CG-12"
+          ? [
+              {
+                ruleId: "cognac.CG-12",
+                level: "warning",
+                message: "Cognac : chauffe du 2027-04-03 : la distillation du millésime 2025 doit être terminée le 2026-03-31.",
+                refs: { interventionIds: [COMPLIANCE_HEATING] },
+                source: CDC_SOURCE,
+              },
+            ]
+          : [],
+    source: `${CDC_SOURCE}, ${code}`,
+  })),
+  deadlines: [
+    { id: "reserve_release", label: "Libération de la réserve climatique individuelle", due: "2027-04-23", daysLeft: 138, source: CDC_SOURCE },
+    { id: "claim", label: "Déclaration de revendication de la récolte 2026, en volume d'alcool pur", due: "2027-05-01", daysLeft: 146, source: CDC_SOURCE },
+    { id: "assignment", label: "Déclaration d'affectation des parcelles, pour la récolte suivante", due: "2027-07-01", daysLeft: 207, source: CDC_SOURCE },
+  ],
+  labels: { [COMPLIANCE_PARCEL]: "Parcelle sans taille", [COMPLIANCE_HEATING]: "Bonne chauffe du 03/04/2027" },
+  computedAt: "2026-12-06T10:00:00Z",
+};

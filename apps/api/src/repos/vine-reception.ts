@@ -235,7 +235,7 @@ export async function applyReceptionStock(tx: Tx, farmId: string, ctx: DomainCtx
 // --- Registre et récapitulatif ------------------------------------------------
 
 /** Bornes d'une campagne viticole N : du 1er novembre N-1 au 31 octobre N (heure de Paris). */
-const campaignBounds = (campaign: number) => ({ from: `${campaign - 1}-11-01T00:00:00+01:00`, to: `${campaign}-11-01T00:00:00+01:00` });
+export const campaignBounds = (campaign: number) => ({ from: `${campaign - 1}-11-01T00:00:00+01:00`, to: `${campaign}-11-01T00:00:00+01:00` });
 
 type ReceptionRow = { id: string; procedure: string; status: string; reception: HarvestReception };
 

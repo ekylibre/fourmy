@@ -7,6 +7,7 @@ import type { AppellationRules } from "./types.js";
  * entrée en production des jeunes vignes (CG-5). Lot VI7 : conduite du
  * vignoble (CG-1 à CG-4, CG-6, CG-7). Lot VI10b : chai (CG-9, CG-10).
  * Lot VI11 : distillation et vieillissement (CG-11 à CG-16), compte d'âge.
+ * Lot VI12 : catalogue des règles et échéances déclaratives.
  */
 const CDC: RefSource = {
   text: "Cahier des charges de l'AOC « Cognac » ou « Eau-de-vie de Cognac » ou « Eau-de-vie des Charentes »",
@@ -106,6 +107,44 @@ export const COGNAC_2022: AppellationRules = {
     },
     ageAccount: { changeOn: "04-01", source: { ...CDC, at: "Partie I, chapitre IX, 2° b) Élevage, comptes d'âge" } },
   },
+  catalog: [
+    { code: "CG-1", label: "Cépages admis ; folignan limité à 10 % de l'encépagement", where: "Import du CVI, fiche de la parcelle" },
+    { code: "CG-2", label: "Densité d'au moins 2 200 pieds/ha ; écartement d'au plus 3,50 m", where: "Import du CVI, plantation" },
+    { code: "CG-3", label: "Taille obligatoire chaque année", where: "Parcelle sans taille dans la campagne" },
+    { code: "CG-4", label: "Au plus 80 000 yeux francs par hectare", where: "Taille, avec les yeux par pied" },
+    { code: "CG-5", label: "Entrée en production des jeunes vignes", where: "Vendange d'une plantation pas encore en production" },
+    { code: "CG-6", label: "Pieds morts ou manquants limités selon la densité", where: "Comptage des pieds (contrôle de maturité)" },
+    { code: "CG-7", label: "Désherbage chimique du rang seulement", where: "Traitement herbicide, désherbage chimique" },
+    { code: "CG-8", label: "Rendement annuel maximal, calculé par cru", where: "Récapitulatif de vendange", source: { ...CDC, at: "Partie I, chapitre VIII, Rendements" } },
+    { code: "CG-9", label: "Ni pompe centrifuge à palettes pour la vendange, ni presse continue", where: "Vendange, pressurage (type du matériel)" },
+    { code: "CG-10", label: "Aucun enrichissement ; pas de SO₂ pendant les fermentations", where: "Ajout d'intrants en cuve" },
+    { code: "CG-11", label: "Vin à distiller de 7 à 12 % vol, acidité volatile limitée", where: "Première chauffe (analyse de la cuve)" },
+    { code: "CG-12", label: "Distillation terminée le 31 mars qui suit la vendange", where: "Chauffe" },
+    { code: "CG-13", label: "Alambic charentais : chaudière et charge limitées", where: "Chauffe (fiche de l'alambic)" },
+    { code: "CG-14", label: "Eau-de-vie à 73,7 % vol au plus", where: "Bonne chauffe" },
+    { code: "CG-15", label: "Têtes et secondes d'un autre cru : 8 % de la charge au plus", where: "Chauffe qui recycle un autre cru" },
+    { code: "CG-16", label: "Vieillissement en chêne, commencé à temps", where: "Entonnage" },
+  ],
+  deadlines: [
+    {
+      id: "reserve_release",
+      label: "Libération de la réserve climatique individuelle",
+      monthDay: "04-23",
+      source: { ...CDC, at: "Partie II, I. Obligations déclaratives" },
+    },
+    {
+      id: "claim",
+      label: "Déclaration de revendication de la récolte {N-1}, en volume d'alcool pur",
+      monthDay: "05-01",
+      source: { ...CDC, at: "Partie II, I. Obligations déclaratives" },
+    },
+    {
+      id: "assignment",
+      label: "Déclaration d'affectation des parcelles, pour la récolte suivante",
+      monthDay: "07-01",
+      source: { ...CDC, at: "Partie II, I. Obligations déclaratives" },
+    },
+  ],
 };
 
 /** Appellations connues, dans l'ordre où l'on cherche le libellé produit. */

@@ -8,6 +8,7 @@ import { Loading } from "../components/states";
 import { CellarPage } from "../features/cellar/CellarPage";
 import { DistillationPage } from "../features/cellar/DistillationPage";
 import { SpiritsPage } from "../features/cellar/SpiritsPage";
+import { CognacCompliancePage } from "../features/certification/CognacCompliancePage";
 import { PlantingsPage } from "../features/vine/PlantingsPage";
 import { HarvestPage } from "../features/vine/HarvestPage";
 import { HarvestPrintPage } from "../features/vine/HarvestPrintPage";
@@ -392,6 +393,7 @@ const pages = [
       { path: "vine/plantings", element: <PlantingsPage /> },
       { path: "vine/harvest", element: <HarvestPage /> },
       { path: "register", element: <RegisterPage /> },
+      { path: "control/cognac", element: <CognacCompliancePage /> },
       {
         path: "control/:kind",
         element: (

@@ -208,6 +208,13 @@ export const NAVIGATION: NavEntry[] = [
         when: "ab",
         module: "certifications",
       },
+      {
+        path: "/control/cognac",
+        label: "Conformité Cognac",
+        icon: BadgeCheck,
+        when: "vine",
+        module: "certifications",
+      },
     ],
   },
   {

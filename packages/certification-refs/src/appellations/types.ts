@@ -105,6 +105,29 @@ export interface DistillationRules {
   ageAccount: Sourced & { changeOn: string };
 }
 
+/** Une règle du cahier des charges, telle que le tableau de conformité la présente (lot VI12). */
+export interface AppellationRuleInfo {
+  /** « CG-1 ». */
+  code: string;
+  label: string;
+  /** Où l'avertissement apparaît. */
+  where: string;
+  /** Source propre, pour une règle sans paramètres dans ce référentiel (CG-8). */
+  source?: RefSource;
+}
+
+/**
+ * Échéance déclarative rappelée par le tableau de conformité (lot VI12) : jour
+ * « MM-JJ » de l'année N de la campagne viticole N. Dans le libellé, `{N-1}`
+ * devient l'année de la récolte précédente.
+ */
+export interface AppellationDeadlineRule {
+  id: string;
+  label: string;
+  monthDay: string;
+  source: RefSource;
+}
+
 export interface AppellationRules {
   /** Identifiant stable (« cognac »). */
   id: string;
@@ -120,4 +143,7 @@ export interface AppellationRules {
   vineyard: VineyardRules;
   cellar: CellarRules;
   distillation: DistillationRules;
+  /** Règles dans l'ordre du cahier des charges (CG-1 à CG-16). */
+  catalog: AppellationRuleInfo[];
+  deadlines: AppellationDeadlineRule[];
 }
