@@ -1,7 +1,7 @@
-# Chai : vinification
+# Chai : vinification et eaux-de-vie
 
 Le chai suit le volume, l'alcool pur et l'origine de chaque lot, de la
-vendange au vin. Les contenants (cuves, foudres, fûts) se gèrent depuis
+vendange au vin, puis du vin à l'eau-de-vie en fût. Les contenants (cuves, foudres, fûts) se gèrent depuis
 **Chai** (voir [vigne.md](vigne.md), section « Chai : contenants ») ; la
 vendange y entre par le ticket de réception.
 
@@ -87,6 +87,71 @@ Cognac.
 Les constats sont gardés avec l'intervention et affichés sur sa fiche, dans le
 bloc « Appellation (Cognac) ».
 
+## Distillation et eaux-de-vie
+
+Une chauffe est une intervention de la forme **Distillation** :
+**première chauffe** (vin → brouillis) ou **bonne chauffe** (brouillis →
+cœur). L'alambic est un matériel outil, avec sa fiche chai (chaudière et
+charge en hl, « première chauffe seulement »).
+
+- **La charge** : les contenants vidés dans la chaudière, avec un volume
+  (sinon tout le contenu) et le **TAV** de la charge. Le TAV est
+  indispensable quand l'alcool pur du contenu n'est pas connu (vin sorti de
+  fermentation) ; saisi, il fait foi.
+- **Les fractions** : nature (brouillis, têtes et queues à la première
+  chauffe ; têtes, cœur, secondes et queues à la bonne chauffe), volume, TAV
+  et contenant. Une fraction sans contenant est écartée. Une fraction gardée
+  devient un lot : brouillis, eau-de-vie (cœur) ou « têtes, secondes et
+  queues », qu'une chauffe suivante peut recharger (recyclage).
+- **La filiation suit l'alcool pur** apporté par chaque lot de la charge, pas
+  son volume. Le millésime d'une fraction est le plus jeune de la charge.
+- **Contrôle** : l'alcool pur sorti ne dépasse pas celui de la charge (à 1 %
+  près) ; au-delà, un avertissement demande de vérifier volumes et TAV. Le
+  volume, lui, ne se conserve pas : la vinasse reste dans la chaudière.
+
+Les autres opérations des eaux-de-vie sont de la forme Chai :
+
+- **Entonnage** : un soutirage de la cuve d'eau-de-vie vers les fûts ;
+- **Réduction** : de l'eau ajoutée à un contenant, en litres ou jusqu'à un
+  TAV visé ; le volume monte, l'alcool pur ne change pas ;
+- **Inventaire de cuve** : l'écart mesuré sur un fût sort en perte (part des
+  anges), avec le TAV mesuré.
+
+### Compte d'âge
+
+Le compte d'âge d'une eau-de-vie se calcule à partir de son millésime, en
+heure de Paris : **compte 00** jusqu'au 31 mars qui suit la vendange,
+**compte 0** à partir du 1ᵉʳ avril, puis un compte de plus chaque 1ᵉʳ avril.
+Un contenu prend le compte **le plus jeune** de ses lots (assemblage). Un
+compte peut être imposé à un lot (reprise d'un stock) : il vaut à sa date,
+puis vieillit de même. La règle est une donnée du cahier des charges, à
+valider avec la ferme pilote.
+
+### Campagne de distillation
+
+La campagne d'un millésime N va du 1ᵉʳ août N au 31 juillet N+1. Son bilan
+donne les charges et l'alcool pur des premières et des bonnes chauffes, le
+brouillis et le cœur produits, l'alcool pur des têtes, secondes et queues,
+et le rendement (alcool pur du cœur / alcool pur des premières chauffes).
+Les chauffes après la date limite (31 mars N+1 en Cognac) sont marquées.
+
+### Cahier des charges Cognac (CG-11 à CG-16)
+
+Avertissements, jamais de blocage :
+
+- **CG-11** : à la première chauffe, vin de 7 à 12 % vol et acidité volatile
+  d'au plus 12,25 meq/l (TAV saisi à la charge, sinon dernière analyse du
+  contenant) ;
+- **CG-12** : chauffe après le 31 mars qui suit la vendange ;
+- **CG-13** : alambic charentais, chaudière d'au plus 30 hl et charge d'au
+  plus 25 hl (5 % de tolérance) ; 140 et 120 hl pour une chaudière de
+  première chauffe seulement, qui ne fait pas de bonne chauffe ;
+- **CG-14** : cœur au-delà de 73,7 % vol ;
+- **CG-15** : têtes et secondes d'un autre cru que la charge au-delà de 8 %
+  de son volume ;
+- **CG-16** : entonnage dans un contenant qui n'est pas en chêne (matériau du
+  contenant), ou plus d'un mois après la fin de la campagne (30 avril N+1).
+
 ## Composition
 
 La composition d'un contenu remonte la filiation jusqu'aux lots de vendange,
@@ -100,4 +165,9 @@ est compté à part.
 |---|---|---|
 | POST, PUT | `/interventions`, `/interventions/:id/complete`, `/interventions/:id` | bloc `cellar` : `sources[] {containerId, volumeL?}`, `destinations[] {containerId, volumeL}`, `lossL`, `pomaceKg`, `measured[] {containerId, volumeL, abv?}`, `containers[]`, `analysis`, `at` |
 | GET | `/containers/:id/composition?at=` | composition par cépage, cru, millésime et parcelle |
-| GET | `/cellar/analyses?interventionId=` ou `?containerId=` | analyses d'une opération (moût, fermentation, vin) ou d'un contenant |
+| GET | `/cellar/analyses?interventionId=` ou `?containerId=` | analyses d'une opération (moût, fermentation, vin, eau-de-vie) ou d'un contenant |
+| POST, PUT | `/interventions…` (chauffe) | bloc `cellar` : `sources[] {containerId, volumeL?, abv?}`, `fractions[] {kind, volumeL, abv, containerId?}` ; enregistré avec `fractions[].lotId` et `balance {chargeL, chargePureAlcoholL, outputPureAlcoholL}` |
+| POST, PUT | `/interventions…` (réduction) | bloc `cellar` : `containers [id]`, `waterL` ou `targetAbv` |
+| GET | `/cellar/stock?at=&groupBy=age_account\|container\|place` | stock d'eau-de-vie : litres, alcool pur, hl AP, TAV et compte d'âge par groupe |
+| GET | `/cellar/distillation?campaign=` | chauffes de la campagne, bilan, par alambic, date limite |
+| PATCH | `/lots/:id/age-account` | `{override: {account, asOf} \| null}` : compte d'âge imposé (responsable) |

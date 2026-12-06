@@ -1,13 +1,20 @@
 import { Hono } from "hono";
 import {
+  ageAccountOverrideWrite,
   cellarAnalysisKind,
   cellarAnalysisWrite,
+  spiritStockGroupBy,
   vinePlantingMove,
   vinePlantingPatch,
   vineSettings,
 } from "@fourmy/contracts";
-import { vineCampaignOf } from "@fourmy/domain";
+import { distillationVintageOf, vineCampaignOf } from "@fourmy/domain";
 import { createAnalysis, listAnalyses } from "../repos/cellar-analyses.js";
+import {
+  distillationCampaignOf,
+  setAgeAccountOverride,
+  spiritStockAt,
+} from "../repos/spirits.js";
 import {
   harvestReceptions,
   receptionsCsv,
@@ -182,6 +189,50 @@ export const vineRoutes = new Hono<Env>()
     return c.json(
       await createAnalysis(db(), c.get("farmId"), domainCtx(c), parsed.data),
       201,
+    );
+  })
+  // Eaux-de-vie (lot VI11) : stock en alcool pur, campagne de distillation, compte d'âge imposé.
+  .get("/cellar/stock", async (c) => {
+    const groupBy = spiritStockGroupBy.safeParse(
+      c.req.query("groupBy") ?? "age_account",
+    );
+    if (!groupBy.success)
+      throw new BadRequest(
+        "Paramètre « groupBy » : age_account, container ou place.",
+      );
+    return c.json(
+      await spiritStockAt(
+        db(),
+        c.get("farmId"),
+        atOf(c.req.query("at")) ?? new Date().toISOString(),
+        groupBy.data,
+      ),
+    );
+  })
+  .get("/cellar/distillation", async (c) => {
+    const raw = c.req.query("campaign");
+    if (raw && !/^\d{4}$/.test(raw))
+      throw new BadRequest("Paramètre « campaign » : une année (millésime).");
+    const campaign = raw
+      ? Number(raw)
+      : distillationVintageOf(new Date().toISOString());
+    return c.json(
+      await distillationCampaignOf(db(), c.get("farmId"), campaign),
+    );
+  })
+  .patch("/lots/:id/age-account", requireOwner, async (c) => {
+    const parsed = ageAccountOverrideWrite.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    if (!parsed.success)
+      return problem(c, 400, "Corps invalide", parsed.error.message);
+    return c.json(
+      await setAgeAccountOverride(
+        db(),
+        c.get("farmId"),
+        uuidParam(c, "id"),
+        parsed.data.override,
+      ),
     );
   })
   .get("/farm/settings/vine", async (c) =>

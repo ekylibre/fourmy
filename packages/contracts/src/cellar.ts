@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isoDateTime, uuid } from "./primitives.js";
+import { isoDate, isoDateTime, uuid } from "./primitives.js";
 
 /**
  * Chai et réception de vendange (lot VI9, claudedocs/conception_vigne.md
@@ -407,6 +407,11 @@ export const CELLAR_OPERATIONS = {
   enological_addition: "addition",
   cellar_inventory: "inventory",
   bulk_delivery: "delivery",
+  // Eaux-de-vie et distillation (lot VI11).
+  spirit_casking: "transfer",
+  spirit_reduction: "reduce",
+  first_heating: "distill",
+  second_heating: "distill",
 } as const satisfies Record<string, string>;
 export type CellarOperationKind =
   (typeof CELLAR_OPERATIONS)[keyof typeof CELLAR_OPERATIONS];
@@ -415,10 +420,15 @@ export const cellarOperationOf = (
 ): CellarOperationKind | null =>
   (CELLAR_OPERATIONS as Record<string, CellarOperationKind>)[procedure] ?? null;
 
-/** Contenant source : un volume prélevé (l), ou tout son contenu sans volume. */
+/**
+ * Contenant source : un volume prélevé (l), ou tout son contenu sans volume.
+ * À la distillation, le TAV de la charge (`abv`) donne son alcool pur quand
+ * celui du contenu n'est pas connu (vin sorti de fermentation).
+ */
 export const cellarSource = z.object({
   containerId: uuid,
   volumeL: z.number().positive().max(10_000_000).optional(),
+  abv: z.number().min(0).max(100).optional(),
 });
 export const cellarDestination = z.object({
   containerId: uuid,
@@ -430,6 +440,64 @@ export const cellarMeasure = z.object({
   volumeL: z.number().min(0).max(10_000_000),
   abv: z.number().min(0).max(100).optional(),
 });
+
+// ---------------------------------------------------------------------------
+// Distillation (lot VI11, §3.4, §5.4, R-DIS-1)
+// ---------------------------------------------------------------------------
+
+/** Fractions d'une chauffe. */
+export const distillationFractionKind = z.enum([
+  "brouillis",
+  "heads",
+  "hearts",
+  "seconds",
+  "tails",
+]);
+export type DistillationFractionKind = z.infer<
+  typeof distillationFractionKind
+>;
+export const DISTILLATION_FRACTION_LABELS: Record<
+  DistillationFractionKind,
+  string
+> = {
+  brouillis: "Brouillis",
+  heads: "Têtes",
+  hearts: "Cœur (eau-de-vie)",
+  seconds: "Secondes",
+  tails: "Queues",
+};
+/** Fractions admises par chauffe : la première donne le brouillis, la bonne chauffe le cœur. */
+export const FRACTIONS_BY_HEATING: Record<
+  string,
+  readonly DistillationFractionKind[]
+> = {
+  first_heating: ["brouillis", "heads", "tails"],
+  second_heating: ["heads", "hearts", "seconds", "tails"],
+};
+/** Stade du lot créé par une fraction gardée en contenant. */
+export const FRACTION_STAGE: Record<
+  DistillationFractionKind,
+  "brouillis" | "spirit" | "fraction"
+> = {
+  brouillis: "brouillis",
+  hearts: "spirit",
+  heads: "fraction",
+  seconds: "fraction",
+  tails: "fraction",
+};
+
+/**
+ * Fraction d'une chauffe : volume (l) et TAV mesurés, donc son alcool pur.
+ * Gardée dans un contenant (cuve de brouillis, fût, cuve de secondes à
+ * recycler), elle y devient un lot enfant ; sans contenant, elle est écartée.
+ */
+export const distillationFraction = z.object({
+  kind: distillationFractionKind,
+  volumeL: z.number().positive().max(10_000_000),
+  abv: z.number().min(0).max(100),
+  containerId: uuid.nullable().optional(),
+});
+export type DistillationFraction = z.infer<typeof distillationFraction>;
 
 /**
  * Opération saisie (bloc `cellar` d'une intervention de chai). Les pertes
@@ -446,9 +514,14 @@ export const cellarOperationWrite = z.object({
   /** Pressurage : masse de marc (kg), pour mémoire. */
   pomaceKg: z.number().min(0).max(10_000_000).optional(),
   measured: z.array(cellarMeasure).max(50).default([]),
-  /** Contenants traités sans mouvement de volume (fermentation, ajout). */
+  /** Contenants traités sans mouvement de volume (fermentation, ajout) ; contenants réduits. */
   containers: z.array(uuid).max(50).default([]),
   analysis: analysisValues.optional(),
+  /** Chauffe : fractions sorties de l'alambic. */
+  fractions: z.array(distillationFraction).max(20).default([]),
+  /** Réduction : eau ajoutée (l), ou TAV visé (l'eau s'en déduit). */
+  waterL: z.number().positive().max(10_000_000).optional(),
+  targetAbv: z.number().positive().max(100).optional(),
 });
 export type CellarOperationWrite = z.input<typeof cellarOperationWrite>;
 
@@ -471,8 +544,142 @@ export const cellarOperation = z.object({
     .optional(),
   /** Lots passés du stade moût au stade vin. */
   fermentedLotIds: z.array(uuid).optional(),
+  /** Chauffe : fractions et lots créés. */
+  fractions: z
+    .array(distillationFraction.extend({ lotId: uuid.nullable().optional() }))
+    .optional(),
+  /** Réduction : eau ajoutée (l), résolue à la réalisation, et TAV visé. */
+  waterL: z.number().nullable().optional(),
+  targetAbv: z.number().nullable().optional(),
+  /** Chauffe réalisée : charge et alcool pur entré, alcool pur sorti (litres). */
+  balance: z
+    .object({
+      chargeL: z.number(),
+      chargePureAlcoholL: z.number(),
+      outputPureAlcoholL: z.number(),
+    })
+    .nullable()
+    .optional(),
 });
 export type CellarOperation = z.infer<typeof cellarOperation>;
+
+// ---------------------------------------------------------------------------
+// Eaux-de-vie : stock en alcool pur, compte d'âge, bilan de distillation (VI11)
+// ---------------------------------------------------------------------------
+
+/** Compte d'âge : -1 pour le compte 00, puis 0, 1, 2… */
+export const ageAccountLabel = (account: number): string =>
+  account < 0 ? "00" : String(account);
+
+/** Compte d'âge imposé à un lot : sa valeur à une date, qui avance ensuite chaque année. */
+export const ageAccountOverride = z.object({
+  account: z.number().int().min(-1).max(100),
+  asOf: isoDate,
+});
+export type AgeAccountOverride = z.infer<typeof ageAccountOverride>;
+/** PATCH /lots/:id/age-account : null rend le calcul par millésime. */
+export const ageAccountOverrideWrite = z.object({
+  override: ageAccountOverride.nullable(),
+});
+
+export const spiritStockGroupBy = z.enum(["age_account", "container", "place"]);
+export type SpiritStockGroupBy = z.infer<typeof spiritStockGroupBy>;
+
+/** Ligne du stock d'eau-de-vie (GET /cellar/stock). */
+export const spiritStockRow = z.object({
+  key: z.string(),
+  label: z.string(),
+  volumeL: z.number(),
+  pureAlcoholL: z.number(),
+  /** Hectolitres d'alcool pur. */
+  hlPureAlcohol: z.number(),
+  abv: z.number().nullable(),
+  /** Compte d'âge du groupe (le plus jeune) ; null sans millésime connu. */
+  ageAccount: z.number().nullable(),
+  containers: z.number().int(),
+});
+export type SpiritStockRow = z.infer<typeof spiritStockRow>;
+export const spiritStock = z.object({
+  at: isoDateTime,
+  groupBy: spiritStockGroupBy,
+  rows: z.array(spiritStockRow),
+  totals: z.object({
+    volumeL: z.number(),
+    pureAlcoholL: z.number(),
+    hlPureAlcohol: z.number(),
+  }),
+  /** Eau-de-vie dont l'alcool pur n'est pas connu (litres), comptée à part. */
+  unknownAlcoholL: z.number(),
+});
+export type SpiritStock = z.infer<typeof spiritStock>;
+
+/** Chauffe d'une campagne de distillation (GET /cellar/distillation). */
+export const distillationHeating = z.object({
+  interventionId: uuid,
+  procedure: z.string(),
+  at: isoDateTime,
+  stillIds: z.array(uuid),
+  stillNames: z.array(z.string()),
+  chargeL: z.number(),
+  chargePureAlcoholL: z.number(),
+  outputPureAlcoholL: z.number(),
+  fractions: z.array(
+    z.object({
+      kind: distillationFractionKind,
+      volumeL: z.number(),
+      abv: z.number(),
+      pureAlcoholL: z.number(),
+      containerId: uuid.nullable(),
+    }),
+  ),
+  /** Après la date limite de la campagne (CG-12). */
+  late: z.boolean(),
+});
+export type DistillationHeating = z.infer<typeof distillationHeating>;
+
+export const distillationBalance = z.object({
+  /** Première chauffe : charge (vin, recyclages compris). */
+  firstHeating: z.object({
+    heatings: z.number().int(),
+    chargeL: z.number(),
+    chargePureAlcoholL: z.number(),
+    brouillisL: z.number(),
+    brouillisPureAlcoholL: z.number(),
+  }),
+  secondHeating: z.object({
+    heatings: z.number().int(),
+    chargeL: z.number(),
+    chargePureAlcoholL: z.number(),
+    heartsL: z.number(),
+    heartsPureAlcoholL: z.number(),
+  }),
+  /** Alcool pur des têtes, secondes et queues (toutes chauffes). */
+  byproductPureAlcoholL: z.number(),
+  /** Eau-de-vie (cœur) / alcool pur des premières chauffes ; null sans première chauffe. */
+  yield: z.number().nullable(),
+});
+export type DistillationBalance = z.infer<typeof distillationBalance>;
+
+export const distillationCampaign = z.object({
+  /** Millésime distillé : campagne du 1er août au 31 juillet suivant. */
+  campaign: z.number().int(),
+  from: z.string(),
+  to: z.string(),
+  /** Date limite de distillation (CG-12) ; null sans appellation. */
+  deadline: z.string().nullable(),
+  heatings: z.array(distillationHeating),
+  balance: distillationBalance,
+  byStill: z.array(
+    z.object({
+      stillId: z.string().nullable(),
+      name: z.string(),
+      heatings: z.number().int(),
+      chargeL: z.number(),
+      outputPureAlcoholL: z.number(),
+    }),
+  ),
+});
+export type DistillationCampaign = z.infer<typeof distillationCampaign>;
 
 /** Composition d'un contenu, remontée jusqu'aux lots de vendange (GET /containers/:id/composition). */
 export const compositionPart = z.object({

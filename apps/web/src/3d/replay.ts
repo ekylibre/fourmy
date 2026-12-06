@@ -124,6 +124,7 @@ export const SWATH_COLORS: Record<ProcedureShape, string> = {
   harvest: "#B5651D",
   maintenance: "#6C757D",
   cellar: "#7B2D43",
+  distillation: "#9C6644",
 };
 
 /** Forme de travail d'un outil sans intervention, d'après son gabarit. */

@@ -44,6 +44,9 @@ const ANALYSIS_BY_OPERATION: Record<CellarOperationKind, AnalysisIndicator[]> = 
   addition: ["so2_free", "so2_total"],
   inventory: [],
   delivery: ["abv"],
+  // Eaux-de-vie (lot VI11) : la saisie des fractions et de la réduction vient en VI11b.
+  reduce: ["abv"],
+  distill: ["abv"],
 };
 
 /** Bloc `cellar` tel que le formulaire l'envoie (tableaux présents). */
@@ -106,6 +109,7 @@ export function cellarBody(code: string | null, d: CellarDraft): { cellar?: Cell
               .map((m) => ({ containerId: m.containerId!, volumeL: parsed(m.volumeL)!, ...(parsed(m.abv) !== undefined ? { abv: parsed(m.abv) } : {}) }))
           : [],
       containers: op === "ferment" || op === "addition" ? d.containers : [],
+      fractions: [],
       ...(Object.keys(analysis).length ? { analysis } : {}),
     },
   };

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { COGNAC_2022 } from "@fourmy/certification-refs";
 import {
   appellationCheck,
+  evaluateAgeing,
   evaluateCellarIntervention,
+  evaluateDistillation,
   evaluateMissingPlants,
   evaluatePlantings,
   evaluatePruning,
@@ -12,6 +14,7 @@ import {
   type AppellationIntervention,
   type CellarAppellationInput,
   type AppellationPlanting,
+  type DistillationAppellationInput,
 } from "../src/index.js";
 
 /** Règles Cognac au vignoble (lot VI7) : plantations et parcelles inventées. */
@@ -147,5 +150,60 @@ describe("règles du chai (CG-9, CG-10, lot VI10b)", () => {
     const [x] = evaluateCellarIntervention(base({ procedure: "enological_addition", inputNames: ["Métabisulfite de potassium"], fermenting: true }));
     expect(x).toMatchObject({ level: "warning", message: expect.stringContaining("Métabisulfite") });
     expect(add({ options: ["yeasting"], inputNames: ["Levures sèches"], fermenting: true })).toEqual([]);
+  });
+});
+
+describe("règles Cognac de la distillation (lot VI11)", () => {
+  const ids = (fs: { ruleId: string }[]) => fs.map((x) => x.ruleId);
+  const heating = (over: Partial<DistillationAppellationInput>): DistillationAppellationInput => ({
+    procedure: "first_heating",
+    at: "2026-01-15T08:00:00Z",
+    appellations: [COGNAC_2022],
+    vintage: 2025,
+    stills: [{ name: "Alambic 1", boilerHl: 25, chargeHl: 23, firstHeatingOnly: false }],
+    chargeL: 2300,
+    wines: [{ name: "Cuve 1", abv: 9.5, volatileAcidity: 8 }],
+    fractions: [{ kind: "brouillis", abv: 28 }],
+    otherCruRecycledL: 0,
+    ...over,
+  });
+
+  it("une chauffe dans les règles ne donne aucun constat ; sans appellation, rien", () => {
+    expect(evaluateDistillation(heating({}))).toEqual([]);
+    expect(evaluateDistillation(heating({ appellations: [], wines: [{ name: "Cuve 1", abv: 14, volatileAcidity: 20 }] }))).toEqual([]);
+  });
+
+  it("CG-11 vin hors titre ou trop d'acidité volatile ; CG-12 après le 31 mars (heure de Paris)", () => {
+    expect(ids(evaluateDistillation(heating({ wines: [{ name: "Cuve 1", abv: 6.5, volatileAcidity: 13 }] })))).toEqual(["cognac.CG-11", "cognac.CG-11"]);
+    // Le vin n'est contrôlé qu'à la première chauffe.
+    expect(evaluateDistillation(heating({ procedure: "second_heating", wines: [{ name: "Cuve 1", abv: 6.5, volatileAcidity: null }], fractions: [] }))).toEqual([]);
+    expect(evaluateDistillation(heating({ at: "2026-03-31T21:00:00Z" }))).toEqual([]);
+    const [late] = evaluateDistillation(heating({ at: "2026-03-31T22:30:00Z" }));
+    expect(late).toMatchObject({ ruleId: "cognac.CG-12", level: "warning", message: expect.stringContaining("2026-03-31") });
+  });
+
+  it("CG-13 alambic : chaudière, charge (5 % de tolérance), alambic de première chauffe seulement", () => {
+    expect(evaluateDistillation(heating({ chargeL: 2620 }))).toEqual([]);
+    expect(ids(evaluateDistillation(heating({ chargeL: 2700 })))).toEqual(["cognac.CG-13"]);
+    expect(ids(evaluateDistillation(heating({ stills: [{ name: "Grand", boilerHl: 35, chargeHl: 30, firstHeatingOnly: false }] })))).toEqual(["cognac.CG-13"]);
+    const big = { name: "Grand", boilerHl: 130, chargeHl: 110, firstHeatingOnly: true };
+    expect(evaluateDistillation(heating({ stills: [big], chargeL: 11_000 }))).toEqual([]);
+    expect(ids(evaluateDistillation(heating({ procedure: "second_heating", stills: [big], chargeL: 2000, fractions: [] })))).toEqual(["cognac.CG-13"]);
+  });
+
+  it("CG-14 cœur au-delà de 73,7 % vol ; CG-15 plus de 8 % de têtes et secondes d'un autre cru", () => {
+    const second = (over: Partial<DistillationAppellationInput>) => heating({ procedure: "second_heating", ...over });
+    expect(evaluateDistillation(second({ fractions: [{ kind: "hearts", abv: 72 }] }))).toEqual([]);
+    expect(ids(evaluateDistillation(second({ fractions: [{ kind: "hearts", abv: 74 }, { kind: "heads", abv: 80 }] })))).toEqual(["cognac.CG-14"]);
+    expect(evaluateDistillation(second({ otherCruRecycledL: 184 }))).toEqual([]);
+    expect(ids(evaluateDistillation(second({ otherCruRecycledL: 200 })))).toEqual(["cognac.CG-15"]);
+  });
+
+  it("CG-16 entonnage : fût en chêne, au plus un mois après la fin de la campagne", () => {
+    const cask = { procedure: "spirit_casking", at: "2026-04-20T08:00:00Z", appellations: [COGNAC_2022], vintage: 2025, destinations: [{ name: "Fût 001", material: "oak" }] };
+    expect(evaluateAgeing(cask)).toEqual([]);
+    expect(ids(evaluateAgeing({ ...cask, destinations: [{ name: "Cuve inox", material: "stainless" }, { name: "Fût 002", material: null }] }))).toEqual(["cognac.CG-16"]);
+    expect(ids(evaluateAgeing({ ...cask, at: "2026-05-02T08:00:00Z" }))).toEqual(["cognac.CG-16"]);
+    expect(evaluateAgeing({ ...cask, procedure: "partial_wine_transfer", destinations: [{ name: "Cuve inox", material: "stainless" }] })).toEqual([]);
   });
 });

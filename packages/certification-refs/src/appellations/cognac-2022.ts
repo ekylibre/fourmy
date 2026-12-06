@@ -6,6 +6,7 @@ import type { AppellationRules } from "./types.js";
  * « Eau-de-vie des Charentes » (claudedocs/besoins_vigne.md §4.11). Lot VI1 :
  * entrée en production des jeunes vignes (CG-5). Lot VI7 : conduite du
  * vignoble (CG-1 à CG-4, CG-6, CG-7). Lot VI10b : chai (CG-9, CG-10).
+ * Lot VI11 : distillation et vieillissement (CG-11 à CG-16), compte d'âge.
  */
 const CDC: RefSource = {
   text: "Cahier des charges de l'AOC « Cognac » ou « Eau-de-vie de Cognac » ou « Eau-de-vie des Charentes »",
@@ -84,6 +85,26 @@ export const COGNAC_2022: AppellationRules = {
       inputPattern: "so2|so₂|sulfit|sulfureux|bisulfite",
       source: { ...CDC, at: "Partie I, chapitre IX, 1° b) Pratiques œnologiques" },
     },
+  },
+  distillation: {
+    wine: { minAbv: 7, maxAbv: 12, maxVolatileAcidityMeq: 12.25, source: { ...CDC, at: "Partie I, chapitre IX, 1° b) Pratiques œnologiques, vins mis en œuvre" } },
+    deadline: { monthDay: "03-31", source: { ...CDC, at: "Partie I, chapitre IX, 2° a) Distillation" } },
+    still: {
+      maxBoilerHl: 30,
+      maxChargeHl: 25,
+      chargeTolerance: 0.05,
+      firstHeatingOnly: { maxBoilerHl: 140, maxChargeHl: 120 },
+      source: { ...CDC, at: "Partie I, chapitre IX, 2° a) Distillation, alambic charentais" },
+    },
+    spirit: { maxAbv: 73.7, source: { ...CDC, at: "Partie I, chapitre IX, 2° a) Distillation" } },
+    cruChange: { maxRecycledShare: 0.08, source: { ...CDC, at: "Partie I, chapitre IX, 2° a) Distillation, changement de cru" } },
+    ageing: {
+      materials: ["oak"],
+      monthsAfterDeadline: 1,
+      procedures: ["spirit_casking"],
+      source: { ...CDC, at: "Partie I, chapitre IX, 2° b) Élevage" },
+    },
+    ageAccount: { changeOn: "04-01", source: { ...CDC, at: "Partie I, chapitre IX, 2° b) Élevage, comptes d'âge" } },
   },
 };
 

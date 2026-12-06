@@ -67,6 +67,44 @@ export interface CellarRules {
   sulfur: Sourced & { procedures: string[]; options: string[]; inputPattern: string };
 }
 
+/**
+ * Distillation et vieillissement (lot VI11) : vin à distiller (CG-11), date
+ * limite (CG-12), alambic (CG-13), titre de l'eau-de-vie (CG-14),
+ * changement de cru (CG-15), vieillissement en chêne (CG-16), compte d'âge.
+ * Dates en « MM-JJ » de l'année qui suit la vendange.
+ */
+export interface DistillationRules {
+  /** CG-11 : TAV du vin distillé et acidité volatile au plus. */
+  wine: Sourced & { minAbv: number; maxAbv: number; maxVolatileAcidityMeq: number };
+  /** CG-12 : distillation terminée au plus tard ce jour de l'année N+1 (« 03-31 »). */
+  deadline: Sourced & { monthDay: string };
+  /**
+   * CG-13 : alambic charentais. Chaudière et charge par chauffe au plus (hl),
+   * avec une tolérance sur la charge ; limites plus hautes si la chaudière
+   * ne sert qu'à la première chauffe.
+   */
+  still: Sourced & {
+    maxBoilerHl: number;
+    maxChargeHl: number;
+    chargeTolerance: number;
+    firstHeatingOnly: { maxBoilerHl: number; maxChargeHl: number };
+  };
+  /** CG-14 : titre de l'eau-de-vie au plus à la fin de la double distillation (% vol à 20 °C). */
+  spirit: Sourced & { maxAbv: number };
+  /** CG-15 : têtes et secondes d'un autre cru réincorporées, part de la charge au plus. */
+  cruChange: Sourced & { maxRecycledShare: number };
+  /**
+   * CG-16 : vieillissement en chêne, commencé au plus tard `monthsAfterDeadline`
+   * mois après la fin de la campagne de distillation (la date limite).
+   */
+  ageing: Sourced & { materials: string[]; monthsAfterDeadline: number; procedures: string[] };
+  /**
+   * Compte d'âge : 00 jusqu'à la veille de `changeOn` de l'année N+1, puis 0,
+   * et un compte de plus chaque `changeOn`. Règle à valider avec la ferme (Q2).
+   */
+  ageAccount: Sourced & { changeOn: string };
+}
+
 export interface AppellationRules {
   /** Identifiant stable (« cognac »). */
   id: string;
@@ -81,4 +119,5 @@ export interface AppellationRules {
   youngVines: YoungVineRule;
   vineyard: VineyardRules;
   cellar: CellarRules;
+  distillation: DistillationRules;
 }

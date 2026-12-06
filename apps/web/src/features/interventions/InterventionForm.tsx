@@ -38,7 +38,7 @@ import type {
   Snapshot,
   TreatmentPurpose,
 } from "@fourmy/contracts";
-import { isHarvestReception, isIrrigation } from "@fourmy/contracts";
+import { isCellarShape, isHarvestReception, isIrrigation } from "@fourmy/contracts";
 import { irrigationBody, irrigationDraft, IrrigationFields, type IrrigationDraft } from "./IrrigationFields";
 import { kgN, nitrogenNote, useFertilizers } from "../fertilization/fertilization";
 import type { FertilizationCheckRequest } from "@fourmy/contracts";
@@ -192,6 +192,8 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
   const [code, setCode] = useState<string | null>(planned?.procedure ?? initial?.procedure ?? null);
   const procedure: ProcedureCatalogueItem | undefined = catalogue.items.find((p) => p.code === code);
   const shape = procedure?.shape;
+  // Chai et distillation : contenants et volumes, sans parcelle ni météo.
+  const atCellar = !!shape && isCellarShape(shape);
   const proposedStart = proposed?.periods[0]?.startedAt ?? proposed?.plannedAt;
   const start = planned?.startedAt ? local(planned.startedAt) : proposedStart ? local(proposedStart) : `${defaultDay}T08:00`;
   // Nouvelle intervention : réalisée si son début est passé, à planifier sinon (modifiable).
@@ -400,7 +402,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
 
   const body = () => {
     const shares = code && isHarvestReception(code) ? receptionShares(reception, parcels) : null;
-    const cellarPart = shape === "cellar" ? cellarBody(code, cellar) : {};
+    const cellarPart = atCellar ? cellarBody(code, cellar) : {};
     const quantity = (rows: QuantityRow[]) => rows.filter((r) => r.articleId && r.quantity !== "");
     const location = (to: string | null) => {
       if (!to) return undefined;
@@ -410,7 +412,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
     return {
       periods: inCrews ? [] : periods.map((p) => ({ startedAt: toIso(p.startedAt), stoppedAt: toIso(p.stoppedAt) })),
       targets:
-        shape === "cellar"
+        atCellar
           ? cellarTargets(cellarPart.cellar)
           : shape === "maintenance"
           ? maintained.map((id) => ({
@@ -987,11 +989,11 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
             )}
 
             {procedure && (
-              <Divider label={shape === "maintenance" ? "3 · Matériel entretenu" : shape === "cellar" ? "3 · Contenants et volumes" : "3 · Parcelles et produits"} labelPosition="left" />
+              <Divider label={shape === "maintenance" ? "3 · Matériel entretenu" : atCellar ? "3 · Contenants et volumes" : "3 · Parcelles et produits"} labelPosition="left" />
             )}
-            {procedure && shape === "cellar" && <CellarFields procedure={procedure.code} value={cellar} onChange={setCellar} containers={snapshot.containers} />}
+            {procedure && atCellar && <CellarFields procedure={procedure.code} value={cellar} onChange={setCellar} containers={snapshot.containers} />}
             {procedure &&
-              shape !== "cellar" &&
+              !atCellar &&
               (shape === "maintenance" ? (
                 <MaintenanceFields
                   farmId={farmId}
@@ -1129,14 +1131,14 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
             {shape === "treatment" && <BbchField farmId={farmId} activities={parcelActivities.map((p) => p.activity)} value={bbch} onChange={setBbch} />}
 
 
-            {procedure && shape !== "maintenance" && shape !== "cellar" && (
+            {procedure && shape !== "maintenance" && !atCellar && (
               <>
                 <Divider label="4 · Météo" labelPosition="left" />
                 <WeatherFields farmId={farmId} request={weatherRequest} value={weather} onChange={setWeather} />
               </>
             )}
 
-            <Divider label={shape === "maintenance" || shape === "cellar" ? "4 · Notes" : "5 · Notes"} labelPosition="left" />
+            <Divider label={shape === "maintenance" || atCellar ? "4 · Notes" : "5 · Notes"} labelPosition="left" />
             <Textarea label="Notes" autosize minRows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} />
             {certificationCheck && (shape === "treatment" || inputs.length > 0) && (
               <Textarea

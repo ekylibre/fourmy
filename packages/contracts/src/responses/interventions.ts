@@ -1208,6 +1208,7 @@ export const proceduresResponse = z.object({
         "treatment",
         "harvest",
         "cellar",
+        "distillation",
       ]),
       category: z.enum(["equipment", "vine", "crops", "cellar", "general"]),
       inputKinds: z.array(

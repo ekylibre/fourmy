@@ -126,6 +126,12 @@ dont le produit est destiné au Cognac.
 | CG-7 | désherbage chimique seulement sur le rang | désherbage chimique, pulvérisation herbicide |
 | CG-9 | pas de pompe centrifuge à palettes pour transférer la vendange ; pas de pressoir continu | vendange, pressurage (type du matériel outil) |
 | CG-10 | aucun enrichissement ; pas d'anhydride sulfureux pendant les fermentations | ajout œnologique (voir [chai.md](chai.md)) |
+| CG-11 | vin à distiller de 7 à 12 % vol, acidité volatile d'au plus 12,25 meq/l | première chauffe |
+| CG-12 | distillation terminée le 31 mars qui suit la vendange | chauffe |
+| CG-13 | alambic charentais : chaudière ≤ 30 hl, charge ≤ 25 hl (± 5 %) ; 140 et 120 hl en première chauffe seulement | chauffe (fiche de l'alambic) |
+| CG-14 | eau-de-vie au plus à 73,7 % vol | bonne chauffe |
+| CG-15 | têtes et secondes d'un autre cru ≤ 8 % de la charge | chauffe qui recycle |
+| CG-16 | vieillissement en chêne, commencé au plus tard un mois après la fin de la campagne | entonnage |
 
 Dans le formulaire, les constats apparaissent dans le bloc « Appellation
 (Cognac) » pendant la saisie ; ils sont gardés avec l'intervention et

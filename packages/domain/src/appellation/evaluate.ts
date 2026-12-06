@@ -1,6 +1,7 @@
 import type { ControlFinding, ControlLevel } from "@fourmy/contracts";
 import { appellationOfProduct, cite, type AppellationRules } from "@fourmy/certification-refs";
 import { worstControlLevel } from "../certification/report.js";
+import { parisDay } from "../meter.js";
 
 /**
  * Règles d'appellation au vignoble (lot VI7, claudedocs/conception_vigne.md
@@ -295,4 +296,118 @@ export function evaluateCellarIntervention(i: CellarAppellationInput): ControlFi
 export function appellationCheck(findings: ControlFinding[], checkedAt: string): { level: ControlLevel; findings: ControlFinding[]; checkedAt: string } | null {
   if (!findings.length) return null;
   return { level: worstControlLevel(findings.map((x) => x.level)), findings, checkedAt };
+}
+
+/** Alambic outil d'une chauffe (fiche chai du matériel). */
+export interface StillTool {
+  name: string;
+  boilerHl: number;
+  chargeHl: number;
+  firstHeatingOnly: boolean;
+}
+
+/** Ce que les règles de distillation lisent d'une chauffe (lot VI11). */
+export interface DistillationAppellationInput {
+  procedure: string;
+  /** Instant de la chauffe (ISO). */
+  at: string;
+  appellations: AppellationRules[];
+  /** Millésime distillé, le plus jeune de la charge (CG-12) ; null s'il n'est pas connu. */
+  vintage: number | null;
+  stills: StillTool[];
+  chargeL: number;
+  /** Vins chargés à la première chauffe : TAV et acidité volatile connus (CG-11). */
+  wines: { name: string; abv: number | null; volatileAcidity: number | null }[];
+  /** Fractions sorties : le cœur de la bonne chauffe est contrôlé (CG-14). */
+  fractions: { kind: string; abv: number }[];
+  /** Volume de têtes et secondes recyclées venues d'un autre cru que la charge (CG-15). */
+  otherCruRecycledL: number;
+}
+
+const fr = (x: number, d = 2) => (Math.round(x * 10 ** d) / 10 ** d).toLocaleString("fr-FR");
+const pctOf = (x: number) => `${fr(x * 100, 1)} %`;
+
+/**
+ * Constats d'une chauffe : CG-11 (vin à distiller), CG-12 (date limite),
+ * CG-13 (alambic charentais), CG-14 (titre de l'eau-de-vie), CG-15
+ * (changement de cru). Avertissements seulement (V9).
+ */
+export function evaluateDistillation(i: DistillationAppellationInput): ControlFinding[] {
+  const out: ControlFinding[] = [];
+  const day = parisDay(i.at);
+  for (const rules of new Set(i.appellations)) {
+    const d = rules.distillation;
+    if (i.procedure === "first_heating") {
+      for (const w of i.wines) {
+        if (w.abv !== null && (w.abv < d.wine.minAbv || w.abv > d.wine.maxAbv))
+          out.push(f(rules, "CG-11", "warning", `vin à distiller (${w.name}) à ${fr(w.abv)} % vol : de ${d.wine.minAbv} à ${d.wine.maxAbv} % vol.`, d.wine.source, { value: w.abv }));
+        if (w.volatileAcidity !== null && w.volatileAcidity > d.wine.maxVolatileAcidityMeq)
+          out.push(
+            f(rules, "CG-11", "warning", `acidité volatile du vin (${w.name}) de ${fr(w.volatileAcidity)} meq/l : au plus ${fr(d.wine.maxVolatileAcidityMeq)} meq/l.`, d.wine.source, {
+              value: w.volatileAcidity,
+              threshold: d.wine.maxVolatileAcidityMeq,
+            }),
+          );
+      }
+    }
+    if (i.vintage !== null) {
+      const deadline = `${i.vintage + 1}-${d.deadline.monthDay}`;
+      if (day > deadline) out.push(f(rules, "CG-12", "warning", `chauffe du ${day} : la distillation du millésime ${i.vintage} doit être terminée le ${deadline}.`, d.deadline.source));
+    }
+    for (const s of i.stills) {
+      const lim = s.firstHeatingOnly ? d.still.firstHeatingOnly : d.still;
+      const chargeHl = i.chargeL / 100;
+      if (s.boilerHl > lim.maxBoilerHl) out.push(f(rules, "CG-13", "warning", `chaudière de ${fr(s.boilerHl)} hl (${s.name}) : au plus ${lim.maxBoilerHl} hl.`, d.still.source, { value: s.boilerHl, threshold: lim.maxBoilerHl }));
+      if (chargeHl > lim.maxChargeHl * (1 + d.still.chargeTolerance))
+        out.push(
+          f(rules, "CG-13", "warning", `charge de ${fr(chargeHl)} hl (${s.name}) : au plus ${lim.maxChargeHl} hl par chauffe, ${pctOf(d.still.chargeTolerance)} de tolérance.`, d.still.source, {
+            value: chargeHl,
+            threshold: lim.maxChargeHl,
+          }),
+        );
+      if (s.firstHeatingOnly && i.procedure === "second_heating") out.push(f(rules, "CG-13", "warning", `${s.name} ne sert qu'à la première chauffe.`, d.still.source));
+    }
+    if (i.procedure === "second_heating") {
+      for (const x of i.fractions.filter((x) => x.kind === "hearts" && x.abv > d.spirit.maxAbv)) {
+        out.push(f(rules, "CG-14", "warning", `eau-de-vie à ${fr(x.abv, 1)} % vol : au plus ${fr(d.spirit.maxAbv, 1)} % vol à la fin de la double distillation.`, d.spirit.source, { value: x.abv, threshold: d.spirit.maxAbv }));
+      }
+    }
+    if (i.chargeL > 0 && i.otherCruRecycledL / i.chargeL > d.cruChange.maxRecycledShare + 1e-9) {
+      const share = i.otherCruRecycledL / i.chargeL;
+      out.push(
+        f(rules, "CG-15", "warning", `têtes et secondes d'un autre cru : ${pctOf(share)} de la charge, au plus ${pctOf(d.cruChange.maxRecycledShare)}.`, d.cruChange.source, {
+          value: share,
+          threshold: d.cruChange.maxRecycledShare,
+        }),
+      );
+    }
+  }
+  return out;
+}
+
+/** Ce que CG-16 lit d'un entonnage : contenants reçus, millésime de l'eau-de-vie. */
+export interface AgeingAppellationInput {
+  procedure: string;
+  at: string;
+  appellations: AppellationRules[];
+  vintage: number | null;
+  destinations: { name: string; material: string | null }[];
+}
+
+/** CG-16 : vieillissement en chêne, commencé au plus tard un mois après la fin de la campagne. */
+export function evaluateAgeing(i: AgeingAppellationInput): ControlFinding[] {
+  const out: ControlFinding[] = [];
+  const day = parisDay(i.at);
+  for (const rules of new Set(i.appellations)) {
+    const a = rules.distillation.ageing;
+    if (!a.procedures.includes(i.procedure)) continue;
+    const bad = i.destinations.filter((c) => !c.material || !a.materials.includes(c.material));
+    if (bad.length) out.push(f(rules, "CG-16", "warning", `vieillissement en chêne : ${bad.map((c) => c.name).join(", ")} ${bad.length > 1 ? "ne sont pas" : "n'est pas"} en chêne (matériau à renseigner sur le contenant).`, a.source));
+    if (i.vintage !== null) {
+      const [m, dd] = rules.distillation.deadline.monthDay.split("-").map(Number) as [number, number];
+      const limit = new Date(Date.UTC(i.vintage + 1, m - 1 + a.monthsAfterDeadline, dd)).toISOString().slice(0, 10);
+      if (day > limit) out.push(f(rules, "CG-16", "warning", `entonnage du ${day} : le vieillissement du millésime ${i.vintage} commence au plus tard le ${limit}.`, a.source));
+    }
+  }
+  return out;
 }
