@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import type { Proposal } from "@fourmy/contracts";
+import { demoContainersAt } from "@fourmy/mocks";
 import { server } from "./setup";
 import { FARM, renderApp } from "./render";
 
@@ -105,6 +106,52 @@ describe("propositions à valider", () => {
     // Réalisée : création, puis réalisation avec le contenu et la proposition acceptée.
     expect(calls[0]).toMatchObject({ procedure: "spraying" });
     expect(calls[1]).toMatchObject({ proposal: ID, targets: [{ kind: "land_parcel", id: PARCEL }], inputs: [{ articleId: FONGICIDE, quantity: 1.5, per: "hectare" }] });
+  });
+
+  it("vendange proposée par l'assistant (lot VI13) : le ticket de réception est prérempli et part avec l'enregistrement", async () => {
+    const tank = demoContainersAt[0]!;
+    const harvest = proposal({
+      payload: {
+        procedure: "manual_vine_harvest",
+        staffing: "free",
+        crews: [],
+        periods: [{ startedAt: "2026-10-05T06:00:00.000Z", stoppedAt: "2026-10-05T09:00:00.000Z" }],
+        targets: [{ kind: "land_parcel", id: PARCEL }],
+        inputs: [],
+        outputs: [],
+        tools: [],
+        doers: [],
+        purposes: [],
+        reception: { receivedAt: "2026-10-05T09:00:00.000Z", massKg: 2600, destinations: [{ containerId: tank.id, volumeHl: 20 }], analysis: { potential_abv: 10.2 } },
+      },
+      checks: { level: "ok", messages: [], phyto: null, fertilization: null, certification: null, appellation: null, checkedAt: "2026-10-05T10:00:00.000Z" },
+    });
+    const calls: Record<string, unknown>[] = [];
+    server.use(
+      http.get("*/proposals", () => HttpResponse.json({ items: [harvest], pending: 1 })),
+      http.get("*/crew-templates", () => HttpResponse.json({ items: [] })),
+      http.post("*/interventions", async ({ request }) => HttpResponse.json(calls.push((await request.json()) as Record<string, unknown>) && {}, { status: 201 })),
+      http.post("*/interventions/:id/complete", async ({ request }) => {
+        calls.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ intervention: {}, movements: [], warnings: [] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/a-valider`);
+    await user.click(await screen.findByRole("button", { name: "Vérifier et enregistrer" }));
+    const form = await screen.findByRole("form", { name: "Saisie de l'intervention" });
+    const block = await within(form).findByLabelText("Réception de vendange");
+    expect(within(block).getByRole("switch", { name: "Ticket de réception" })).toBeChecked();
+    // Séparateur des milliers selon la locale : on compare sans les espaces.
+    expect((within(block).getByRole("textbox", { name: "Poids (kg)" }) as HTMLInputElement).value.replace(/\s/g, "")).toBe("2600");
+    expect(within(block).getByRole("textbox", { name: "Volume en cuve 1" })).toHaveValue("20");
+    expect(within(block).getByRole("textbox", { name: /TAV probable/ })).toHaveValue("10,2");
+    await user.click(within(form).getByRole("button", { name: "Enregistrer" }));
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toMatchObject({
+      proposal: ID,
+      reception: { massKg: 2600, destinations: [{ containerId: tank.id, volumeHl: 20 }], analysis: { potential_abv: 10.2 } },
+    });
   });
 
   it("sans proposition en attente : le logo, sans indicateur", async () => {

@@ -103,12 +103,12 @@ describe.skipIf(!url)("serveur MCP (intégration)", () => {
   it("outils listés selon les droits : tout, parcelles et interventions, stock seul", async () => {
     const all = await connect({ "x-api-key": (await key({ modules: Object.fromEntries(["farm", "parcels", "activities", "interventions", "phyto", "stocks", "equipments", "certifications"].map((m) => [m, "read"])), activities: "all" })).key });
     expect((await all.listTools()).tools.map((t) => t.name).sort()).toEqual(
-      ["activites", "assolement", "controles_certification", "detail_intervention", "etat_propositions", "fermes", "fiche_parcelle", "interventions_periode", "interventions_prevues", "materiels", "parcelles", "registre_phyto", "stock"].sort(),
+      ["activites", "assolement", "chai", "controles_certification", "detail_intervention", "etat_propositions", "fermes", "fiche_parcelle", "interventions_periode", "interventions_prevues", "materiels", "parcelles", "plantations", "receptions", "registre_phyto", "stock"].sort(),
     );
     const some = await connect({ "x-api-key": (await key({ modules: { parcels: "read", interventions: "read" }, activities: "all" })).key });
-    expect((await some.listTools()).tools.map((t) => t.name).sort()).toEqual(["detail_intervention", "etat_propositions", "fermes", "fiche_parcelle", "interventions_periode", "interventions_prevues", "parcelles"]);
+    expect((await some.listTools()).tools.map((t) => t.name).sort()).toEqual(["detail_intervention", "etat_propositions", "fermes", "fiche_parcelle", "interventions_periode", "interventions_prevues", "parcelles", "plantations"]);
     const stock = await connect({ "x-api-key": (await key({ modules: { stocks: "read" }, activities: "all" })).key });
-    expect((await stock.listTools()).tools.map((t) => t.name).sort()).toEqual(["fermes", "stock"]);
+    expect((await stock.listTools()).tools.map((t) => t.name).sort()).toEqual(["chai", "fermes", "receptions", "stock"]);
     // Outil absent de la liste : refusé.
     const r = await call(stock, "parcelles");
     expect(r.isError).toBe(true);

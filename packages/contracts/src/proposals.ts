@@ -47,6 +47,8 @@ export const proposalChecks = z.object({
   phyto: complianceResult.nullable(),
   fertilization: z.object({ level: z.string(), indicators: z.array(z.object({ level: z.string(), message: z.string(), parcelName: z.string().nullable().optional() })) }).nullable(),
   certification: certificationCheck.nullable(),
+  /** Cahier des charges de l'appellation (lot VI13) : vigne, vendange, chai, distillation. */
+  appellation: certificationCheck.nullable().optional(),
   checkedAt: z.string(),
 });
 export type ProposalChecks = z.infer<typeof proposalChecks>;

@@ -6,12 +6,14 @@ import {
   syncInterventionPushed,
   syncMeterReadingPushed,
   type SyncChanges,
+  type SyncOptInCollection,
   type SyncPullResponse,
   type SyncPushRequest,
   type SyncPushResult,
 } from "@fourmy/contracts";
 import { planInTx, completeInTx, readInterventionsWhere } from "./interventions.js";
 import { addReadingInTx } from "./equipments.js";
+import { plantingsAt } from "./vine-plantings.js";
 import { BadRequest, Conflict, NotFound } from "../routes/helpers.js";
 
 /**
@@ -25,7 +27,7 @@ import { BadRequest, Conflict, NotFound } from "../routes/helpers.js";
 const rows = async <T>(tx: Tx, q: SQL) => (await tx.execute(q)) as unknown as T[];
 const ms = (v: unknown) => (v === null || v === undefined ? null : new Date(v as string).getTime());
 
-export async function pull(db: Database, farmId: string, lastPulledAt: string | null): Promise<SyncPullResponse> {
+export async function pull(db: Database, farmId: string, lastPulledAt: string | null, optIn: readonly SyncOptInCollection[] = []): Promise<SyncPullResponse> {
   return withFarm(db, farmId, async (tx) => {
     // Le pilote peut rendre un timestamptz en chaîne ou en Date : on normalise.
     const [{ now }] = (await rows<{ now: Date | string }>(tx, sql`SELECT now() AS now`)) as [{ now: Date | string }];
@@ -74,7 +76,7 @@ export async function pull(db: Database, farmId: string, lastPulledAt: string | 
     );
     const containers = await rows<Record<string, unknown>>(
       tx,
-      sql`SELECT c.id, c.name, c.place_id, c.updated_at, v.capacity_l, v.id IS NOT NULL AS current
+      sql`SELECT c.id, c.name, c.place_id, c.updated_at, v.capacity_l, v.kind, v.id IS NOT NULL AS current
           FROM containers c
           LEFT JOIN container_versions v ON v.container_id = c.id AND v.valid @> now()
           WHERE c.updated_at > ${since}::timestamptz`,
@@ -84,6 +86,10 @@ export async function pull(db: Database, farmId: string, lastPulledAt: string | 
       sql`SELECT id, equipment_id, read_at, value, origin, correction, updated_at FROM meter_readings
           WHERE updated_at > ${since}::timestamptz ${first ? sql`AND read_at > now() - interval '365 days'` : sql``}`,
     );
+    // Plantations (lot VI13, à la demande) : celles modifiées depuis le dernier pull, lues à cet instant.
+    const vine = optIn.includes("vine_plantings");
+    const changedPlantings = vine ? await rows<{ id: string; updated_at: string }>(tx, sql`SELECT id, updated_at FROM vine_plantings WHERE updated_at > ${since}::timestamptz`) : [];
+    const plantingsNow = changedPlantings.length ? new Map((await plantingsAt(tx, new Date(now).toISOString())).map((p) => [p.id, p])) : new Map();
     const interventions = await readInterventionsWhere(
       tx,
       sql`i.updated_at > ${since}::timestamptz
@@ -101,6 +107,7 @@ export async function pull(db: Database, farmId: string, lastPulledAt: string | 
       containers: bucket(),
       interventions: bucket(),
       meter_readings: bucket(),
+      ...(vine ? { vine_plantings: bucket() } : {}),
     };
     const put = (collection: keyof SyncChanges, record: Record<string, unknown>) =>
       changes[collection]![first ? "created" : "updated"].push(record);
@@ -179,12 +186,34 @@ export async function pull(db: Database, farmId: string, lastPulledAt: string | 
         name: c.name,
         place_id: c.place_id ?? null,
         capacity_l: c.capacity_l === null ? null : Number(c.capacity_l),
+        kind: c.kind ?? null,
         updated_at_server: ms(c.updated_at),
+      });
+    }
+    for (const { id, updated_at } of changedPlantings) {
+      const p = plantingsNow.get(id);
+      // Arrachée ou sans parcelle : rien à travailler sur le mobile.
+      if (!p || p.status !== "planted" || !p.landParcelId) {
+        if (!first) changes.vine_plantings!.deleted.push(id);
+        continue;
+      }
+      put("vine_plantings", {
+        id,
+        land_parcel_id: p.landParcelId,
+        variety_label: p.varietyLabel,
+        color: p.color,
+        area_m2: p.areaM2,
+        planted_on: p.plantedOn,
+        density_per_ha: p.densityPerHa,
+        first_production_campaign: p.firstProductionCampaign,
+        product_label: p.productLabel,
+        cru: p.cru,
+        updated_at_server: ms(updated_at),
       });
     }
     for (const i of interventions) {
       // Forme aplatie (anciennes versions, en lecture seule si attelages), plus le mode et les attelages.
-      const { periods, targets, inputs, outputs, tools, doers, purposes, notes, staffing, crews } = i;
+      const { periods, targets, inputs, outputs, tools, doers, purposes, notes, staffing, crews, options, vine: vineBlock, reception } = i;
       put("interventions", {
         id: i.id,
         procedure: i.procedure,
@@ -193,7 +222,22 @@ export async function pull(db: Database, farmId: string, lastPulledAt: string | 
         stopped_at: ms(i.stoppedAt),
         origin: i.origin,
         client_id: i.clientId,
-        body_json: JSON.stringify({ periods, targets, inputs, outputs, tools, doers, purposes, notes, staffing, crews }),
+        // Vigne (lot VI13) : options, yeux par pied et ticket de réception, absents hors vigne.
+        body_json: JSON.stringify({
+          periods,
+          targets,
+          inputs,
+          outputs,
+          tools,
+          doers,
+          purposes,
+          notes,
+          staffing,
+          crews,
+          ...(options?.length ? { options } : {}),
+          ...(vineBlock ? { vine: vineBlock } : {}),
+          ...(reception ? { reception } : {}),
+        }),
         updated_at_server: ms(i.updatedAt),
       });
     }

@@ -11,6 +11,7 @@ import { FarmApi, ToolError, type Fetch, type McpFarm } from "./client.js";
 import { fold } from "./format.js";
 import { TOOLS, type ToolDef } from "./tools.js";
 import { PROPOSAL_TOOLS } from "./proposal-tools.js";
+import { VINE_TOOLS } from "./vine-tools.js";
 
 /**
  * Serveur MCP de Fourmy (lot AM6, conception_api_mcp.md §7.2) : Streamable
@@ -111,7 +112,7 @@ function buildServer(fetch: Fetch, credentials: Headers, farms: McpFarm[]) {
 
   const allows = (f: McpFarm, t: ToolDef) => (t.level === "write" ? f.grant.modules[t.module] === "write" : opened(f).includes(t.module));
   const available = (t: ToolDef) => farms.some((f) => allows(f, t));
-  for (const tool of [...TOOLS, ...PROPOSAL_TOOLS].filter(available)) {
+  for (const tool of [...TOOLS, ...VINE_TOOLS, ...PROPOSAL_TOOLS].filter(available)) {
     server.registerTool(
       tool.name,
       {

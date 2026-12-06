@@ -9,8 +9,10 @@ import {
   workPeriod,
   staffing,
   interventionCrew,
+  vineBlock,
 } from "./entities/interventions.js";
 import { treatmentPurpose } from "./procedures.js";
+import { harvestReceptionWrite } from "./cellar.js";
 
 /**
  * Protocole de synchronisation mobile (ADR-13), au format WatermelonDB :
@@ -20,7 +22,7 @@ import { treatmentPurpose } from "./procedures.js";
  * de zero-mobile ; instants en millisecondes (WatermelonDB).
  */
 
-/** Collections synchronisées (pull) ; seules les interventions remontent (push). */
+/** Collections synchronisées (pull) ; seules les interventions et les relevés remontent (push). */
 export const syncCollection = z.enum([
   "land_parcels",
   "articles",
@@ -30,8 +32,17 @@ export const syncCollection = z.enum([
   "containers",
   "interventions",
   "meter_readings",
+  "vine_plantings",
 ]);
 export type SyncCollection = z.infer<typeof syncCollection>;
+
+/**
+ * Collections tirées seulement à la demande (`?collections=vine_plantings`,
+ * lot VI13) : une version mobile qui ne connaît pas la table ne la reçoit
+ * pas (WatermelonDB refuse une table inconnue).
+ */
+export const SYNC_OPT_IN_COLLECTIONS = ["vine_plantings"] as const satisfies readonly SyncCollection[];
+export type SyncOptInCollection = (typeof SYNC_OPT_IN_COLLECTIONS)[number];
 
 /** Jeu de changements WatermelonDB pour une collection. */
 const changeSet = z.object({
@@ -118,12 +129,35 @@ export const syncPerson = z.object({
 /** Lieu (bâtiment, stockage) : destination possible d'une récolte. */
 export const syncPlace = z.object({ id: uuid, name: z.string(), updated_at_server: z.number() });
 
-/** Cuve en service : destination possible d'une vendange. */
+/** Contenant en service (cuve, fût…) : destination possible d'une vendange. */
 export const syncContainer = z.object({
   id: uuid,
   name: z.string(),
   place_id: uuid.nullable(),
   capacity_l: z.number().nullable(),
+  /** Nature (lot VI13) : `tank`, `vat`, `cask`, `barrel`, `silo` ; null sans version en service. */
+  kind: z.string().nullable(),
+  updated_at_server: z.number(),
+});
+
+/**
+ * Plantation de vigne en place (lot VI13), pour choisir les rangs travaillés
+ * (`plantingIds` d'une cible) et proposer les parts d'une vendange. Tirée
+ * seulement à la demande (`SYNC_OPT_IN_COLLECTIONS`). Une plantation arrachée,
+ * ou qui n'est plus rattachée à une parcelle, arrive dans `deleted`.
+ */
+export const syncVinePlanting = z.object({
+  id: uuid,
+  land_parcel_id: uuid,
+  variety_label: z.string(),
+  color: z.string().nullable(),
+  area_m2: z.number(),
+  /** AAAA-MM-JJ ; null : date inconnue. */
+  planted_on: z.string().nullable(),
+  density_per_ha: z.number().nullable(),
+  first_production_campaign: z.number().nullable(),
+  product_label: z.string().nullable(),
+  cru: z.string().nullable(),
   updated_at_server: z.number(),
 });
 
@@ -135,12 +169,19 @@ export const syncInterventionPulled = z.object({
   stopped_at: z.number().nullable(),
   origin: z.string(),
   client_id: z.string().nullable(),
-  /** Corps structuré (périodes, cibles, intrants, sorties, matériels, personnes, motifs) sérialisé. */
+  /**
+   * Corps structuré sérialisé : périodes, cibles, intrants, sorties, matériels,
+   * personnes, motifs ; vigne (lot VI13) : options, yeux par pied, ticket de réception.
+   */
   body_json: z.string(),
   updated_at_server: z.number(),
 });
 
-export const syncPullQuery = z.object({ lastPulledAt: isoDateTime.optional() });
+export const syncPullQuery = z.object({
+  lastPulledAt: isoDateTime.optional(),
+  /** Collections à la demande, séparées par des virgules (`vine_plantings`). */
+  collections: z.string().optional(),
+});
 
 export const syncPullResponse = z.object({
   changes: syncChanges,
@@ -171,6 +212,15 @@ export const syncInterventionPushed = z.object({
    */
   staffing: staffing.optional(),
   crews: z.array(interventionCrew).optional(),
+  /** Vigne (lot VI13) : options de la procédure (mode de taille, zone désherbée…). */
+  options: z.array(z.string().max(40)).max(20).optional(),
+  /** Vigne : yeux francs laissés par pied à la taille (CG-4). */
+  vine: vineBlock.optional(),
+  /**
+   * Vendange (lot VI13) : ticket de réception saisi hors ligne. Les lots de
+   * vendange naissent à la synchro, une seule fois (re-push sans effet).
+   */
+  reception: harvestReceptionWrite.optional(),
 });
 export type SyncInterventionPushed = z.infer<typeof syncInterventionPushed>;
 

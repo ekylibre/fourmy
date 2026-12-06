@@ -276,10 +276,43 @@ viticoles ; il ne se change pas ici.
 | GET | `/vine/harvest-summary?campaign=` | récapitulatif de vendange et rendement par cru (CG-8) |
 | GET | `/vine/compliance?campaign=` | tableau de conformité de l'appellation : état de chaque règle, constats et liens (`labels`), échéances |
 | GET, POST | `/cellar/analyses` | analyses et relevés (maturité au vignoble, vendange, moût, fermentation, vin, eau-de-vie) |
+| GET | `/cellar/stock?at=&groupBy=` | stock d'eau-de-vie en alcool pur |
+| GET | `/cellar/distillation?campaign=` | campagne de distillation d'un millésime |
+| GET | `/containers/:id/composition?at=` | composition d'un contenu par cépage, cru, millésime et parcelle |
 
-Ces routes sont fermées aux accès externes.
+Accès externes (lot VI13) : les lectures sont ouvertes aux clés d'API et aux
+applications, et décrites dans l'OpenAPI. Les plantations, les parcelles
+viticoles et le récapitulatif de vendange relèvent du module Parcellaire ; la
+réception, les analyses, le stock d'eau-de-vie, la distillation et la
+composition des contenus, du module Stocks ; la conformité de l'appellation,
+du module Certifications. Les écritures et `/farm/settings/vine` restent
+fermés. Un accès limité à certaines activités ne voit que les plantations de
+ses parcelles, et aucun contenant.
 
 Les interventions acceptent `options` (valeurs du catalogue), `vine.budsPerPlant`
 (taille) et, par cible de parcelle, `plantingIds` et `share` (part d'une
 vendange) ; une vendange accepte `reception` (ticket). Elles renvoient
 `appellationCheck` et `reception`.
+
+## Mobile et assistant IA
+
+**Synchro mobile** (`/sync/pull`, `/sync/push`, protocole WatermelonDB) :
+
+- `?collections=vine_plantings` ajoute au pull les plantations en place
+  rattachées à une parcelle (cépage, surface, date de plantation, densité,
+  première récolte, produit, cru). Une version mobile qui ne la demande pas ne
+  la reçoit pas. Une plantation arrachée ou détachée de sa parcelle arrive
+  dans `deleted`. Le changement de la règle d'entrée en production (réglages)
+  ne renvoie pas les plantations : la première récolte se relit au pull suivant
+  d'une plantation modifiée ;
+- les contenants portent leur nature (`kind` : cuve, fût…) ;
+- une intervention poussée accepte `options`, `vine.budsPerPlant` et
+  `reception` (ticket saisi hors ligne) ; ses cibles acceptent déjà
+  `plantingIds` et `share`. Les lots de vendange naissent à la synchro, une
+  seule fois : un re-push est sans effet. Le pull renvoie ces blocs dans
+  `body_json`.
+
+**Assistant IA (MCP)** : outils `plantations`, `receptions` et `chai` en
+lecture ; `proposer_intervention` accepte les options, les yeux par pied, le
+ticket de vendange (`vendange`) et l'opération de chai ou la chauffe (`chai`),
+contenants désignés par leur nom. Voir [acces-externes.md](acces-externes.md).
