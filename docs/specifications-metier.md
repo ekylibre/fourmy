@@ -32,6 +32,7 @@ Le plan de test qui s'appuie sur ces règles est dans `claudedocs/plan_de_test_g
 6. [Interventions](#6-interventions)
    - [6 bis. Itinéraires techniques](#6-bis-itinéraires-techniques)
 7. [Stocks](#7-stocks)
+   - [7 bis. Vigne et chai](#7-bis-vigne-et-chai)
 8. [Phytosanitaire : contrôles, registre et IFT](#8-phytosanitaire--contrôles-registre-et-ift)
 9. [Météo](#9-météo)
 10. [Fertilisation azotée (directive nitrates)](#10-fertilisation-azotée-directive-nitrates)
@@ -291,6 +292,31 @@ Le plan de test qui s'appuie sur ces règles est dans `claudedocs/plan_de_test_g
   Le lot le mieux pourvu est utilisé. Une surconsommation est acceptée et signalée (stock négatif). Une sortie exige un lieu. (architecture §4.4, §5.1)
 - **RG-STK-3** : écran **Stocks → État des stocks**, en lecture seule. (inventaire)
 - ⏳ Achats et ventes saisis, synchronisation Lyvre (FR-STK-3).
+
+## 7 bis. Vigne et chai
+
+Sources : `docs/vigne.md`, `docs/chai.md`, `claudedocs/besoins_vigne.md` (règles R-…), `claudedocs/conception_vigne.md`. Ferme pilote : viticulture en Cognac.
+
+**Import et plantations**
+- **RG-VITI-1** : le CSV « fiche de compte » du CVI (portail des Douanes) donne une **plantation** par ligne : référence cadastrale et numéro d'ordre (clé), cépage, porte-greffe, produit, cru, surface, écartements, date de plantation. Le numéro CVI est comparé à celui de la ferme (bloquant sauf confirmation). Un CVI plus récent met à jour sans dupliquer ; une plantation absente est arrachée à la date choisie. (R-CVI-1 à 7)
+- **RG-VITI-2** : chaque parcelle cadastrale est cherchée à l'IGN puis rapprochée des parcelles de la ferme par recouvrement : **sûre**, **ambiguë** (rattachement proposé, à vérifier), **orpheline** (parcelle créée sur la forme cadastrale) ou **inconnue** (plantations sans parcelle). L'aperçu montre les trois surfaces (PAC, CVI, cadastre) et les écarts ; rien n'est écrit avant l'application. (R-RAP-1 à 5)
+- **RG-VITI-3** : un code culture vigne de la PAC (`VRC`…) donne une production de vigne ; l'activité viticole a sa **campagne du 1ᵉʳ novembre N-1 au 31 octobre N** ; la production est reconduite chaque campagne, sans recréer de parcelle. (R-PAC-1 à 4, R-PLT-5)
+- **RG-VITI-4** : une plantation est versionnée dans le temps : correction, surgreffage, déplacement vers une autre parcelle, arrachage partiel ou total, avec historique et audit. (R-PLT-3)
+- **RG-VITI-5** : la **première campagne de production** suit la règle de l'appellation (Cognac), sinon celle de la ferme (délai et date limite de plantation), sinon une saisie manuelle. Avant elle, la plantation est une **jeune vigne**, hors des rendements. (R-PLT-4)
+
+**Interventions au vignoble**
+- **RG-VITI-6** : les procédures viticoles ont leurs **options** (mode de taille, zone désherbée…) ; une intervention vise des parcelles ou certaines de leurs plantations (surface travaillée = somme de leurs surfaces). La taille porte le nombre d'yeux par pied. (R-INT-1 à 3)
+- **RG-VITI-7** : le cahier des charges **Cognac** (CG-1 à CG-16) **avertit et ne bloque jamais** une saisie (V9). Les constats sont enregistrés avec l'intervention, citent leur source et se retrouvent dans le tableau de conformité de la campagne : respectée, avertissement (avec lien), non évaluable. (vigne « Cahier des charges Cognac »)
+
+**Vendange et chai**
+- **RG-VITI-8** : une vendange porte un **ticket de réception** : poids et/ou volume (l'un manquant est estimé par le taux kg/hl), parts des parcelles (au prorata des surfaces par défaut, somme égale à 100 %), cuves de destination, **TAV probable obligatoire**. Réalisée, elle crée un **lot de vendange** par cuve, qui hérite des origines (parcelles, plantations, millésime, produit, cru). (R-REC-1 à 6)
+- **RG-VITI-9** : le **récapitulatif de vendange** donne, par parcelle, cépage et cru, les volumes ramenés à 10 % vol et le rendement par hectare en production, comparé au rendement de la campagne (CG-8, avertissement). (R-REC-7)
+- **RG-VITI-10** : une opération de chai (pressurage, débourbage, fermentation, soutirage, assemblage, ajout, inventaire, livraison) vise des contenants ; le volume se conserve à 0,5 % près, les pertes en sont la différence ; un pressurage ou un assemblage crée des lots enfants avec leur **filiation** ; la composition d'un contenu remonte aux cépages, crus, millésimes et parcelles. Les volumes ne se mélangent jamais aux masses. (R-CHAI-1 à 5)
+- **RG-VITI-11** : une **chauffe** vide sa charge et crée un lot par fraction gardée (brouillis, têtes, cœur, secondes, queues), filiation au prorata de l'alcool pur ; une **réduction** ajoute de l'eau sans changer l'alcool pur. Le stock d'eau-de-vie se lit en **hl d'alcool pur** par compte d'âge, contenant ou emplacement, à toute date ; le compte d'âge se calcule (compte 00 jusqu'au 31 mars suivant la récolte) ou s'impose. (R-DIS-1, 3, 4)
+
+**Accès**
+- **RG-VITI-12** : les lectures de la vigne relèvent du module Parcellaire, celles du chai du module Stocks, la conformité du module Certifications ; un accès limité à certaines activités ne voit que les plantations de ses parcelles et **aucun contenant**. Une proposition (API, assistant IA) peut porter un ticket de vendange ou une opération de chai, validée par le responsable. (acces-externes)
+- ⏳ Déclaration de récolte, DRM et registre de cave réglementaires (FR-VITI-3, FR-VITI-4) ; Pineau des Charentes ; écran mobile de la vigne.
 
 ## 8. Phytosanitaire : contrôles, registre et IFT
 
@@ -840,7 +866,8 @@ L'encadré « Directive nitrates » du formulaire se met à jour pendant la sais
 
 - **RG-SYNC-1** : chaque intervention est envoyée en tout ou rien. Le résultat est `applied` ou `failed` avec un motif. Un renvoi ne crée pas de doublon. (architecture §5.3)
 - **RG-SYNC-2** : si le serveur a modifié l'intervention depuis le dernier pull, la réponse est 409 et le mobile refait un pull. Une intervention à attelages modifiée par un mobile ancien est refusée avec un message. Les relevés de compteur sont idempotents. (architecture §5.3 ; FR-ATT-8)
-- 🟡 L'application mobile (dépôt séparé) ne connaît pas encore les feux réglementaires ni les attelages.
+- **RG-SYNC-3** : les plantations ne sont tirées que si le mobile les demande (`?collections=vine_plantings`) ; une intervention poussée peut porter options, yeux par pied et ticket de vendange, dont les lots ne naissent qu'une fois même si le mobile renvoie l'intervention. Les opérations de chai ne passent pas par la synchro. (vigne « Mobile et assistant IA »)
+- 🟡 L'application mobile (dépôt séparé) ne connaît pas encore les feux réglementaires, les attelages ni la vigne.
 
 ## 21. Site public fourmy.org
 
@@ -853,7 +880,7 @@ L'encadré « Directive nitrates » du formulaire se met à jour pendant la sais
 
 - **Hors périmètre** : CUMA/ETA, réservation et facturation de matériel, prix et coûts (relevant de Lyvre), comptabilité.
 - **Prévu** :
-  - viticulture et registres (FR-VITI) ;
+  - déclarations viticoles aux Douanes : déclaration de récolte, DRM, registre de cave (FR-VITI-3 et 4 ; la viticulture et le chai sont réalisés, §7 bis) ;
   - élevage ;
   - planification de campagne ;
   - plugins ;

@@ -13,6 +13,11 @@ Chaque point se lit ainsi : **titre** : description. *nature · priorité · sou
 
 **Numérotation :** les points 1 à 94 gardent leur numéro du 12/11. Les points nouveaux commencent à 95 et sont rangés dans leur thème.
 
+## Mise à jour du 2026-12-06
+
+- **Vigne et chai (VI1 à VI14, PR #193 à #213 et la PR de VI14)** : import du CVI rapproché du cadastre et de la PAC, plantations, étape « Vigne » de l'assistant, interventions viticoles, cahier des charges Cognac, vendange, vinification, distillation, entonnage, stock en alcool pur, API, MCP et synchro mobile (`docs/vigne.md`, `docs/chai.md`). Point 88 fait ; nouveaux points 151 à 163 (thème 19).
+- **Recette locale VI14** sur les données de la ferme pilote viticole (hors dépôt) : import, travaux, vendange, vinification, distillation et entonnage simulés de bout en bout, chiffres agrégés dans `claudedocs/workflow_vigne.md`. Pas encore d'import sur dev.fourmy.org : il attend l'accord de l'exploitant (point 162).
+
 ## Mise à jour du 2026-11-22
 
 - **dev.fourmy.org** : prix d'intrants Lexicon chargés (bundle `fourmy`, clé dans Dokploy) ; OSRM en service (137) ; ITK de l'exploitant testeur recréés (135) ; ferme de la GAEC copiée depuis la base de développement, avec le compte de son responsable et l'intégration Traccar (synchro sans boîtier pour l'instant : boîtiers à partager côté Traccar).
@@ -121,7 +126,8 @@ Besoins : `claudedocs/besoins_agrirouter.md` ; conception et lots : `claudedocs/
 | 15. Itinéraires techniques | 0 | 1 | 5 | 6 |
 | 16. Imports, contrôles HVE et AB | 0 | 4 | 0 | 4 |
 | 17. Assolement prévisionnel | 0 | 3 | 4 | 7 |
-| **Total** | **10** | **41** | **74** | **125** |
+| 19. Vigne et chai | 0 | 6 | 7 | 13 |
+| **Total** | **10** | **47** | **81** | **138** |
 
 Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du total.
 
@@ -298,7 +304,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 
 ## 14. Nouveaux domaines
 
-88. **Viticulture** : interventions, déclaration de récolte, registre de cave et DRM, parcellaire viticole. *évolution · P3 · FR-VITI-1..4*
+88. ~~**Viticulture**~~ : **faite le 06/12** (lots VI1 à VI14) pour le parcellaire, les interventions, la vendange et le chai ; restent les déclarations aux Douanes (point 151). *évolution · P3 · FR-VITI-1..4*
 89. **Élevage** : N1 (lots), puis N2 (individus et registre), puis N3 (EDE/BDNI). *évolution · P3 · requirements §4.2*
 90. **Plugins** : manifeste de permissions, isolation. *évolution · P3 · FR-PLG-1..5*
 91. **Planification de campagne**. *évolution · P3 · FR-PLAN-1*
@@ -366,3 +372,21 @@ Besoins, conception et plan : `claudedocs/besoins_semences.md`, `claudedocs/conc
 132. **Semences de ferme** : suivre le triage à façon et la CVO (contribution volontaire obligatoire) ? *décision · P3 · besoins_semences §7 q4* — issue #132
 133. **Application mobile : semences** : unités de semis (grains/m², kg/ha, doses) avec le champ `seed` synchronisé, et espèces d'un mélange (non encore synchronisées) pour saisir la dose de chaque espèce. *évolution · P2 · conception_semences §6, workflow_semences SE8* — issue #133
 134. **Rattachement des semences de l'exploitant testeur** : 42 propositions sur la ferme test des imports (23 sûres par le code GNIS), à confirmer avec lui avant de les appliquer. *donnée · P2 · recette SE8* — issue #134
+
+## 19. Vigne et chai
+
+Besoins, conception et plan : `claudedocs/besoins_vigne.md`, `claudedocs/conception_vigne.md`, `claudedocs/workflow_vigne.md`. Mode d'emploi : `docs/vigne.md`, `docs/chai.md`. Les questions Q1 à Q15 renvoient à `besoins_vigne.md` §8.
+
+151. **Déclarations aux Douanes** : déclaration de récolte, DRM et registre de cave au format réglementaire. Les données sont prêtes (registre de réception, récapitulatif par cru, mouvements de chai, stock en alcool pur par compte d'âge), les documents ne sont pas produits ; partage du volet fiscal avec Lyvre à arbitrer. *évolution · P2 · FR-VITI-3 et 4*
+152. **Écran mobile de la vigne** : le serveur synchronise plantations, options, yeux par pied et tickets de vendange (VI13) ; l'application mobile ne les affiche ni ne les saisit encore. *évolution · P2 · vigne « Mobile et assistant IA »*
+153. **Campagne des chauffes** : les chauffes et l'entonnage d'une récolte (novembre à mars) tombent dans la campagne viticole suivante ; le tableau de conformité de la récolte N juge donc les chauffes de la récolte N-1. Faut-il un rattachement à la campagne de distillation (millésime des lots) ? *décision · P2 · recette VI14*
+154. **Fûts et compte d'âge** : nombre de fûts, identification, capacités, règle de compte d'âge appliquée par la ferme (Q2) ; nombre d'alambics et capacité (Q1). *donnée · P2 · besoins_vigne Q1, Q2*
+155. **Taux kg/hl habituel** de la ferme pour estimer le poids ou le volume d'une vendange (Q6). *donnée · P2 · besoins_vigne Q6*
+156. **Rendement annuel Cognac** : saisi par la ferme chaque campagne (réglage actuel) ou tiré de l'arrêté publié (Q13) ; **réserve climatique individuelle** à suivre ou non (Q14). *décision · P2 · besoins_vigne Q13, Q14*
+157. **Précision PAC `VRC` 001 / 003** : signification dans la nomenclature (Q7) ; elle est lue et conservée, sans effet. *décision · P3 · besoins_vigne Q7*
+158. **Ancien format CVI d'Ekylibre** (Q8) : seul le CSV « fiche de compte » du portail des Douanes est lu. *décision · P3 · besoins_vigne Q8*
+159. **Pineau des Charentes et vin rouge** (Q9) : mutage, assemblage, mise en bouteille non couverts. *évolution · P3 · besoins_vigne Q9, R-DIS-5*
+160. **Activités viticoles** : une seule activité ou une par destination (Cognac, Pineau, vin) pour comparer les marges (Q10) ; l'import du CVI propose une activité par groupe de produits. *décision · P3 · besoins_vigne Q10*
+161. **Référentiels Lexicon** : cépages (`vine_varieties`, réservé aux adhérents, Q11) et lien des produits avec les signes de qualité INAO ; aujourd'hui, libellés du CVI. Cru déduit du libellé produit ou de la commune (Q15). *externe · P3 · besoins_vigne Q11, Q15*
+162. **Import des données pilotes sur dev.fourmy.org** : seulement avec l'accord écrit de l'exploitant ; puis recette avec lui des rattachements ambigus (une dizaine de parcelles cadastrales) et de la parcelle orpheline. *juridique · P2 · recette VI14*
+163. **Matériel de chai** (pressoir, alambic, pompes) suivi comme matériel Fourmy (entretien, compteurs) (Q12) ; aujourd'hui, la fiche technique de chai de l'équipement seulement. Section du cahier des charges citée pour CG-9 et CG-10 à vérifier. *décision · P3 · besoins_vigne Q12, workflow VI10b*

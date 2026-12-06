@@ -89,6 +89,19 @@ Identifiants : `FR-<domaine>-<n>`. Priorité : **M** (v1 obligatoire),
   récapitulative mensuelle). Le volet fiscal et douanier reste à arbitrer
   avec Lyvre.
 
+*État au 2026-12-06 (lots VI1 à VI14, `docs/vigne.md`, `docs/chai.md`) :*
+- *FR-PARC-4 et FR-VITI-1 : ✅ plantations importées du CVI (cépage,
+  porte-greffe, écartements, densité, année), interventions viticoles avec
+  options, vendange avec ticket de réception, rendement par parcelle, cépage
+  et cru ;*
+- *FR-VITI-2 : ✅ contenants versionnés, réception en cuve, pressurage,
+  soutirages, assemblages, livraisons, inventaires, distillation et
+  entonnage, composition remontée aux parcelles ;*
+- *FR-VITI-3 : 🟡 registre de réception et récapitulatif par cru prêts ; la
+  déclaration de récolte aux Douanes n'est pas produite ;*
+- *FR-VITI-4 : 🟡 mouvements de chai et stock en alcool pur par compte d'âge
+  prêts ; registre de cave réglementaire et DRM non produits.*
+
 ### 4.2 ter Élevage — niveaux proposés
 | Niveau | Contenu | Priorité |
 |---|---|---|

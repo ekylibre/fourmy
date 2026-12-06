@@ -58,6 +58,7 @@ Licence : AGPL-3.0. Site du projet : fourmy.org. Présentation : ekylibre.com.
 | [`docs/economie.md`](docs/economie.md) · [`claudedocs/conception_assolement_eco.md`](claudedocs/conception_assolement_eco.md) | Module économique : prix datés de la ferme, références Lexicon et prix de marché, rendement et prix par défaut, marges de l'assolement, comparaison au réalisé N-1 (lots E1 à E6) |
 | [`docs/semences.md`](docs/semences.md) · [`claudedocs/conception_assolement_itk.md`](claudedocs/conception_assolement_itk.md) | Semences (catalogue officiel, PMG, semis, mélanges) ; itinéraires techniques de la ferme, interventions prévues, temps de travaux et besoins en intrants (lots IT1 à IT6) |
 | [`docs/controles-hve-ab.md`](docs/controles-hve-ab.md) · [`claudedocs/conception_controle_hve_ab.md`](claudedocs/conception_controle_hve_ab.md) | Contrôles HVE (niveau 3) et Agriculture biologique : ce qui est contrôlé, où, exports ; besoins, conception, plan (lots CT1 à CT6) et état |
+| [`docs/vigne.md`](docs/vigne.md) · [`docs/chai.md`](docs/chai.md) · [`claudedocs/conception_vigne.md`](claudedocs/conception_vigne.md) | Vigne et chai : import du CVI et de la PAC, plantations, interventions au vignoble, cahier des charges Cognac, vendange, vinification, distillation, eaux-de-vie par compte d'âge ; besoins, conception, plan (lots VI1 à VI14) |
 | [`docs/specifications-metier.md`](docs/specifications-metier.md) | Spécification métier : toutes les règles de gestion (RG-…), par domaine |
 | [`claudedocs/besoins_ma_ferme.md`](claudedocs/besoins_ma_ferme.md) · [`claudedocs/conception_ma_ferme.md`](claudedocs/conception_ma_ferme.md) | « Ma ferme » : fiche de l'exploitation, sites, cache IGN sur le serveur, copie hors ligne dans le navigateur |
 | [`claudedocs/besoins_itineraires_techniques.md`](claudedocs/besoins_itineraires_techniques.md) · [`claudedocs/conception_itineraires_techniques.md`](claudedocs/conception_itineraires_techniques.md) | Itinéraires techniques d'une parcelle et d'une activité (TIKA, fork `ekylibre/itineraire-technique` et reversement à OSFarm) |
@@ -65,7 +66,7 @@ Licence : AGPL-3.0. Site du projet : fourmy.org. Présentation : ekylibre.com.
 | [`claudedocs/besoins_navigation_compte.md`](claudedocs/besoins_navigation_compte.md) | Navigation : menu du compte, onglets Équipe et Préférences de « Ma ferme », version en pied de menu |
 | [`claudedocs/points_ouverts.md`](claudedocs/points_ouverts.md) | Points ouverts, par thème et priorité (alimente la roadmap GitHub) |
 
-## État du projet (2026-11-28)
+## État du projet (2026-12-06)
 
 | Étape | État |
 |---|---|
@@ -107,6 +108,7 @@ Licence : AGPL-3.0. Site du projet : fourmy.org. Présentation : ekylibre.com.
 | Registre phyto imprimable (22/11) | ✅ édition au format réglementaire en A4 paysage, en-tête de la ferme commun avec le plan de fumure, `?format=pdf` (#162) (`docs/phyto.md`) |
 | Déploiement du 22/11 | ✅ CI de `main` de nouveau verte (#151) ; OSRM en service sur dev.fourmy.org (graphe Aquitaine + Pays de la Loire) ; nginx résout l'API à chaque requête (#154, après une panne de 502) ; prix d'intrants Lexicon chargés (clé `bundle:fourmy`) (`docs/deploiement.md`) |
 | API ouverte et serveur MCP (lots AM0 à AM8, 27-28/11) | ✅ droits par module (aucun, lecture, lecture et propositions) et par activité, appliqués par la RLS ; invité restreint ; clés d'API et applications OAuth (consentement, une ferme) ; journal et débit ; serveur MCP (`/mcp`, 14 outils) ; `openapi.json` et page `/developpeurs` ; propositions d'interventions contrôlées à blanc et validées dans « À valider ». Connecteur Claude et recette R5 validés sur dev.fourmy.org. Suites : outil MCP des marges (#178), page « Mes accès » (#179) (`docs/acces-externes.md`) |
+| Vigne et chai (lots VI1 à VI14, 05-06/12) | ✅ import du CVI rapproché du cadastre et de la PAC, plantations versionnées, étape « Vigne » de l'assistant, interventions viticoles, cahier des charges Cognac (CG-1 à CG-16, avertissements) et tableau de conformité, réception de vendange, vinification, distillation, entonnage et stock en alcool pur ; API, MCP et synchro mobile. Recette locale sur les données de la ferme pilote viticole ; restent les déclarations aux Douanes et l'écran mobile (`docs/vigne.md`, `docs/chai.md`) |
 | Migration réelle et recette | ✅ trois fermes reprises (08/11) ; recettes des 11 et 12/11 sur la ferme pilote de grandes cultures (`claudedocs/plan_de_test_global.md`), spécification métier (`docs/specifications-metier.md`) |
 
 ### À reprendre

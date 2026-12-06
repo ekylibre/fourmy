@@ -637,3 +637,19 @@ VI11 est découpé en deux PR : VI11a (catalogue, domaine, API, règles), puis V
   - le bloc `cellar` ne passe pas par la synchro : une opération de chai hors ligne risquerait des volumes contradictoires ; elle se saisit sur le web ou se propose par l'assistant ;
   - les outils de la vigne sont proposés selon les modules, même à une ferme sans vigne (ils répondent alors « 0 plantation ») ;
   - le changement de règle d'entrée en production (réglages) ne renvoie pas les plantations au mobile ; la première récolte se relit à leur prochaine modification.
+
+### VI14 — Recette sur les données pilotes et documentation (06/12/2026)
+
+- **Recette locale** sur les données de la ferme pilote viticole (hors dépôt, base de test effacée ensuite, script temporaire supprimé ; chiffres agrégés seulement) :
+  - **import** : PAC 2025 et 2026 puis CVI, chacun en environ 1 s ; 157 parcelles cadastrales trouvées à l'IGN (146 sûres, 10 ambiguës prises au meilleur candidat, 1 orpheline) ; 246 plantations, 87,8 ha, toutes rattachées ; une activité viticole ; 60 à 63 productions de vigne par campagne (2025 à 2027) ;
+  - **travaux 2026** : 60 parcelles viticoles dont 57 en production (84,4 ha) ; taille en guyot double sur les 57 en 0,2 s sans constat ; taille trop chargée (40 yeux par pied) → CG-4 ; désherbage chimique en plein → CG-7 (un traitement réalisé sans produit est refusé, comme ailleurs) ; travail du sol ; contrôle de maturité avec pieds manquants ;
+  - **vendange** mécanique de 2 parcelles (2,48 ha, 273 hl, 12 plantations d'origine) en un lot ; récapitulatif par cru (2 crus, rendement conforme), registre CSV ;
+  - **vinification** : pressurage (546 l de pertes), fermentation (lot passé en vin), analyse ;
+  - **distillation** : 11 premières chauffes de 2 300 l et 4 bonnes chauffes, chacune sous 0,5 s ; bilan de campagne : 25 300 l de vin (24,3 hl AP), 8 811 l de brouillis, 2 379 l d'eau-de-vie (16,65 hl AP), rendement 68,6 % ; date limite 31/03/2027 ;
+  - **entonnage** en 6 fûts de 400 l ; stock : 16,65 hl AP en compte 00 ; composition d'un fût remontée à 1 cépage, 2 crus, 2 parcelles, millésime 2026, aucune part inconnue ;
+  - **conformité** : campagne 2026 en 14 ms, avertissements CG-4 et CG-7 seulement ; CG-11 à CG-16 non évaluables en 2026 et respectées en 2027 (voir écarts) ; registre phyto disponible.
+- **Documentation** : parcours d'une ferme viticole et limites (`docs/vigne.md`), API et recette du chai (`docs/chai.md`), règles RG-VITI-1 à 12 et RG-SYNC-3 (`docs/specifications-metier.md` §7 bis), état de FR-VITI-1 à 4 (`docs/requirements.md`), README, points ouverts 151 à 163 (`claudedocs/points_ouverts.md`, thème 19).
+- **Écarts au plan** :
+  - pas d'import sur dev.fourmy.org : il attend l'accord de l'exploitant (point 162) ;
+  - les chauffes de novembre 2026 appartiennent à la campagne viticole 2027 : le tableau de conformité de la récolte 2026 ne les voit pas (point 153) ;
+  - aucun défaut de code trouvé ; seul le script de recette a été corrigé (herbicide à déclarer dans le désherbage).
