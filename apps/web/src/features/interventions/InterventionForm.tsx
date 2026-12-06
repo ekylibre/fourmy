@@ -991,7 +991,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
             {procedure && (
               <Divider label={shape === "maintenance" ? "3 · Matériel entretenu" : atCellar ? "3 · Contenants et volumes" : "3 · Parcelles et produits"} labelPosition="left" />
             )}
-            {procedure && atCellar && <CellarFields procedure={procedure.code} value={cellar} onChange={setCellar} containers={snapshot.containers} />}
+            {procedure && atCellar && <CellarFields procedure={procedure.code} value={cellar} onChange={setCellar} containers={snapshot.containers} toolIds={inCrews ? crews.flatMap((c) => c.tools) : tools} />}
             {procedure &&
               !atCellar &&
               (shape === "maintenance" ? (

@@ -129,6 +129,20 @@ export const NAVIGATION: NavEntry[] = [
         when: "vine",
         module: "parcels",
       },
+      {
+        path: "/cellar/distillation",
+        label: "Distillation",
+        icon: Wine,
+        when: "vine",
+        module: "stocks",
+      },
+      {
+        path: "/cellar/spirits",
+        label: "Eaux-de-vie",
+        icon: Wine,
+        when: "vine",
+        module: "stocks",
+      },
     ],
   },
   {

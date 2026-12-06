@@ -10,6 +10,8 @@ import type {
   Equipment,
   Production,
   ContainerContents,
+  DistillationCampaign,
+  SpiritStock,
   TrackCoverage,
 } from "@fourmy/contracts";
 import { PROCEDURES, SHAPE_LABELS, TREATMENT_PURPOSE_LABELS, copernicusAttribution } from "@fourmy/contracts";
@@ -168,6 +170,59 @@ export const demoContainerContents: ContainerContents = {
   lastMovements: [
     { occurredAt: "2025-10-02T08:00:00.000Z", quantityL: 30000, cause: "intervention" },
   ],
+};
+
+/** Eaux-de-vie (lot VI11b) : stock par compte d'âge, données inventées. */
+export const demoSpiritStock: SpiritStock = {
+  at: "2026-12-01T22:59:59.999Z",
+  groupBy: "age_account",
+  rows: [
+    { key: "-1", label: "Compte 00", volumeL: 600, pureAlcoholL: 420, hlPureAlcohol: 4.2, abv: 70, ageAccount: -1, containers: 2 },
+    { key: "2", label: "Compte 2", volumeL: 340, pureAlcoholL: 202.3, hlPureAlcohol: 2.023, abv: 59.5, ageAccount: 2, containers: 1 },
+  ],
+  totals: { volumeL: 940, pureAlcoholL: 622.3, hlPureAlcohol: 6.223 },
+  unknownAlcoholL: 0,
+};
+
+/** Campagne de distillation du millésime 2025, données inventées. */
+export const demoDistillationCampaign: DistillationCampaign = {
+  campaign: 2025,
+  from: "2025-08-01",
+  to: "2026-07-31",
+  deadline: "2026-03-31",
+  heatings: [
+    {
+      interventionId: "00000000-0000-7000-8000-0000000000e1",
+      procedure: "first_heating",
+      at: "2025-11-20T07:00:00.000Z",
+      stillIds: ["00000000-0000-7000-8000-000000000105"],
+      stillNames: ["Alambic 1"],
+      chargeL: 2300,
+      chargePureAlcoholL: 207,
+      outputPureAlcoholL: 197.1,
+      fractions: [{ kind: "brouillis", volumeL: 730, abv: 27, pureAlcoholL: 197.1, containerId: null }],
+      late: false,
+    },
+    {
+      interventionId: "00000000-0000-7000-8000-0000000000e2",
+      procedure: "second_heating",
+      at: "2026-04-02T07:00:00.000Z",
+      stillIds: ["00000000-0000-7000-8000-000000000105"],
+      stillNames: ["Alambic 1"],
+      chargeL: 730,
+      chargePureAlcoholL: 197.1,
+      outputPureAlcoholL: 140,
+      fractions: [{ kind: "hearts", volumeL: 200, abv: 70, pureAlcoholL: 140, containerId: null }],
+      late: true,
+    },
+  ],
+  balance: {
+    firstHeating: { heatings: 1, chargeL: 2300, chargePureAlcoholL: 207, brouillisL: 730, brouillisPureAlcoholL: 197.1 },
+    secondHeating: { heatings: 1, chargeL: 730, chargePureAlcoholL: 197.1, heartsL: 200, heartsPureAlcoholL: 140 },
+    byproductPureAlcoholL: 0,
+    yield: 0.6763,
+  },
+  byStill: [{ stillId: "00000000-0000-7000-8000-000000000105", name: "Alambic 1", heatings: 2, chargeL: 3030, outputPureAlcoholL: 337.1 }],
 };
 
 export const demoTrackCoverage: TrackCoverage = {

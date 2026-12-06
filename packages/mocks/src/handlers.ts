@@ -30,6 +30,8 @@ import {
   demoCropModel,
   demoParcelCropModel,
   demoVegetation3d,
+  demoSpiritStock,
+  demoDistillationCampaign,
 } from "./fixtures.js";
 
 /**
@@ -437,6 +439,38 @@ export const handlers = [
     }),
   ),
   http.get(`*${base}/cellar/analyses`, () => HttpResponse.json({ items: [] })),
+  // Eaux-de-vie (lot VI11b) : stock, campagne de distillation, compte d'âge imposé.
+  http.get(`*${base}/cellar/stock`, ({ request }) =>
+    HttpResponse.json({
+      ...demoSpiritStock,
+      groupBy: new URL(request.url).searchParams.get("groupBy") ?? "age_account",
+    }),
+  ),
+  http.get(`*${base}/cellar/distillation`, ({ request }) => {
+    const campaign = Number(new URL(request.url).searchParams.get("campaign") ?? demoDistillationCampaign.campaign);
+    return HttpResponse.json(
+      campaign === demoDistillationCampaign.campaign
+        ? demoDistillationCampaign
+        : {
+            ...demoDistillationCampaign,
+            campaign,
+            from: `${campaign}-08-01`,
+            to: `${campaign + 1}-07-31`,
+            deadline: `${campaign + 1}-03-31`,
+            heatings: [],
+            byStill: [],
+            balance: {
+              firstHeating: { heatings: 0, chargeL: 0, chargePureAlcoholL: 0, brouillisL: 0, brouillisPureAlcoholL: 0 },
+              secondHeating: { heatings: 0, chargeL: 0, chargePureAlcoholL: 0, heartsL: 0, heartsPureAlcoholL: 0 },
+              byproductPureAlcoholL: 0,
+              yield: null,
+            },
+          },
+    );
+  }),
+  http.patch(`*${base}/lots/:id/age-account`, async ({ params, request }) =>
+    HttpResponse.json({ lotId: params.id, ...((await request.json()) as object) }),
+  ),
   http.get(`*${base}/farm/settings/vine`, () =>
     HttpResponse.json({
       rateKgPerHl: null,

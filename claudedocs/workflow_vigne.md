@@ -588,3 +588,21 @@ VI11 est découpé en deux PR : VI11a (catalogue, domaine, API, règles), puis V
   - CG-14 ne contrôle pas l'Esprit de Cognac (80 à 85 % vol) et CG-16 ne suit pas la réserve climatique ; CG-15 compare les crus des fractions recyclées à ceux du reste de la charge ;
   - le compte d'âge d'un contenu est le plus jeune de ses lots, sans pondération par l'alcool pur ;
   - le formulaire web affiche pour l'instant une chauffe comme une opération de chai, sans les fractions (VI11b).
+
+### VI11b — Distillation et eaux-de-vie : web (06/12/2026)
+
+- **Formulaire** (`DistillationFields.tsx`, branché dans `CellarFields`) :
+  - chauffe : alambic (capacité lue sur la fiche du matériel choisi), charge (contenant, volume ou tout, TAV ; contenu et TAV connu affichés), fractions (une ligne par nature admise, contenant ou écartée), bilan en alcool pur et rendement pendant la saisie ;
+  - refus de l'API annoncés avant l'envoi (fraction dans la charge, deux fractions dans un contenant, fractions au-delà de la charge, contenant chargé deux fois) ; alertes non bloquantes (rendement > 100 %, charge au-delà de celle de l'alambic, alambic de première chauffe à la bonne chauffe) ;
+  - réduction : eau ajoutée ou TAV visé, aperçu (eau nécessaire, volume et TAV obtenus) ;
+  - inventaire : contenu attendu et écart en volume et en alcool pur (part des anges) ;
+  - résumé de l'intervention : fractions, bilan, réduction.
+- **Pages** : Vigne → Distillation (`/cellar/distillation` : millésime, bilan, par alambic, chauffes hors délai, rappel de la date limite) ; Vigne → Eaux-de-vie (`/cellar/spirits` : stock à la date de la frise par compte d'âge, contenant ou emplacement ; entonnage, réduction, inventaire).
+- **Fiche du contenant** : opérations eaux-de-vie (chauffes, entonnage, réduction) ; bloc « Eau-de-vie » (millésime, compte d'âge calculé ou imposé) ; le responsable impose un compte à une date ou rend le calcul par millésime.
+- **Mocks** : `demoSpiritStock`, `demoDistillationCampaign`, handlers `GET /cellar/stock`, `GET /cellar/distillation`, `PATCH /lots/:id/age-account`.
+- **Tests** : web `vine-distillation.test.tsx` (5 : bonne chauffe avec refus annoncé puis corrigé, bilan et corps envoyé ; réduction à un TAV visé ; page Distillation ; page Eaux-de-vie et regroupement ; compte d'âge imposé).
+- **Écarts au plan** :
+  - le TAV du contenu sert d'indication dans le champ, sans le remplir : laissé vide, l'API prend l'alcool pur du contenu ;
+  - la capacité de l'alambic est celle déclarée sur sa fiche ; les seuils de l'appellation (CG-13) restent ceux des constats de l'API ;
+  - le relevé « TAV » n'est plus proposé à la chauffe (les fractions portent le leur) ;
+  - l'inventaire des fûts reprend l'opération d'inventaire existante ; pas d'écran de saisie en série des fûts.

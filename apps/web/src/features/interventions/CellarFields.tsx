@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import {
   ANALYSIS_INDICATORS,
   cellarOperationOf,
+  DISTILLATION_FRACTION_LABELS,
   type AnalysisIndicator,
   type CellarOperation,
   type CellarOperationKind,
@@ -11,6 +12,10 @@ import {
   type InterventionTarget,
   type Snapshot,
 } from "@fourmy/contracts";
+import { useAt } from "../../app/at";
+import { useFarm } from "../../app/farm";
+import { useContentsMany, useStills } from "../cellar/spirits";
+import { defaultFractions, filledFractions, HeatingFields, InventoryGap, ReductionFields, type FractionRow } from "./DistillationFields";
 import { parsed } from "./ReceptionFields";
 
 /**
@@ -20,11 +25,15 @@ import { parsed } from "./ReceptionFields";
  * destinations ; livraison : contenants livrés ; inventaire : volume (et TAV)
  * mesurés ; fermentation et ajout : contenants traités. Pertes et relevé
  * d'analyse facultatifs. L'API joue l'opération à la réalisation.
+ * Eaux-de-vie (lot VI11b) : chauffe (charge avec TAV, fractions, bilan),
+ * réduction (eau ou TAV visé), écart d'inventaire d'un fût.
  */
 type Num = number | string;
 interface VolumeRow {
   containerId: string | null;
   volumeL: Num;
+  /** Chauffe : TAV du contenant chargé. */
+  abv?: Num;
 }
 export interface CellarDraft {
   sources: VolumeRow[];
@@ -34,6 +43,10 @@ export interface CellarDraft {
   measured: (VolumeRow & { abv: Num })[];
   containers: string[];
   analysis: Partial<Record<AnalysisIndicator, Num>>;
+  fractions: FractionRow[];
+  reduceMode: "water" | "target";
+  waterL: Num;
+  targetAbv: Num;
 }
 
 /** Indicateurs proposés au relevé, par opération. */
@@ -44,9 +57,9 @@ const ANALYSIS_BY_OPERATION: Record<CellarOperationKind, AnalysisIndicator[]> = 
   addition: ["so2_free", "so2_total"],
   inventory: [],
   delivery: ["abv"],
-  // Eaux-de-vie (lot VI11) : la saisie des fractions et de la réduction vient en VI11b.
+  // Eaux-de-vie (lot VI11b) : le TAV mesuré après réduction ; les fractions portent le leur.
   reduce: ["abv"],
-  distill: ["abv"],
+  distill: [],
 };
 
 /** Bloc `cellar` tel que le formulaire l'envoie (tableaux présents). */
@@ -59,25 +72,35 @@ export function cellarDraft(i: Intervention | undefined, procedure?: string, con
   const c = i?.cellar;
   if (c) {
     return {
-      sources: c.sources.length ? c.sources.map((s) => ({ containerId: s.containerId, volumeL: s.volumeL ?? "" })) : [empty()],
+      sources: c.sources.length ? c.sources.map((s) => ({ containerId: s.containerId, volumeL: s.volumeL ?? "", abv: s.abv ?? "" })) : [empty()],
       destinations: c.destinations.length ? c.destinations.map((d) => ({ containerId: d.containerId, volumeL: d.volumeL })) : [empty()],
       lossL: c.lossL ?? "",
       pomaceKg: c.pomaceKg ?? "",
       measured: c.measured.length ? c.measured.map((m) => ({ containerId: m.containerId, volumeL: m.volumeL, abv: m.abv ?? "" })) : [{ ...empty(), abv: "" }],
       containers: c.containers,
       analysis: Object.fromEntries(Object.entries(c.analysis ?? {}).filter(([, v]) => typeof v === "number")) as CellarDraft["analysis"],
+      fractions: c.fractions?.length
+        ? c.fractions.map((f) => ({ kind: f.kind, volumeL: f.volumeL, abv: f.abv, containerId: f.containerId ?? null }))
+        : defaultFractions(i?.procedure ?? procedure ?? ""),
+      reduceMode: c.targetAbv != null && c.waterL == null ? "target" : "water",
+      waterL: c.waterL ?? "",
+      targetAbv: c.targetAbv ?? "",
     };
   }
   const op = procedure ? cellarOperationOf(procedure) : null;
   const one = containerId ? { containerId, volumeL: "" } : empty();
   return {
-    sources: [op === "transfer" || op === "press" || op === "delivery" ? one : empty()],
+    sources: [op === "transfer" || op === "press" || op === "delivery" || op === "distill" ? one : empty()],
     destinations: [empty()],
     lossL: "",
     pomaceKg: "",
     measured: [{ ...(op === "inventory" ? one : empty()), abv: "" }],
-    containers: containerId && (op === "ferment" || op === "addition") ? [containerId] : [],
+    containers: containerId && (op === "ferment" || op === "addition" || op === "reduce") ? [containerId] : [],
     analysis: {},
+    fractions: op === "distill" && procedure ? defaultFractions(procedure) : [],
+    reduceMode: "water",
+    waterL: "",
+    targetAbv: "",
   };
 }
 
@@ -94,11 +117,21 @@ export function cellarBody(code: string | null, d: CellarDraft): { cellar?: Cell
   const moves = op === "transfer" || op === "press" || op === "delivery";
   const loss = parsed(d.lossL);
   const pomace = parsed(d.pomaceKg);
+  const water = parsed(d.waterL);
+  const target = parsed(d.targetAbv);
   return {
     cellar: {
-      sources: moves
-        ? rowsOf(d.sources).map((r) => ({ containerId: r.containerId, ...(code !== "complete_wine_transfer" && vol(r) !== undefined ? { volumeL: vol(r) } : {}) }))
-        : [],
+      sources:
+        moves || op === "distill"
+          ? rowsOf(d.sources).map((r) => {
+              const abv = op === "distill" ? parsed(r.abv ?? "") : undefined;
+              return {
+                containerId: r.containerId,
+                ...(code !== "complete_wine_transfer" && vol(r) !== undefined ? { volumeL: vol(r) } : {}),
+                ...(abv !== undefined ? { abv } : {}),
+              };
+            })
+          : [],
       destinations: op === "transfer" || op === "press" ? rowsOf(d.destinations).map((r) => ({ containerId: r.containerId, volumeL: vol(r) ?? 0 })) : [],
       ...(moves && loss !== undefined ? { lossL: loss } : {}),
       ...(op === "press" && pomace !== undefined ? { pomaceKg: pomace } : {}),
@@ -108,8 +141,10 @@ export function cellarBody(code: string | null, d: CellarDraft): { cellar?: Cell
               .filter((m) => m.containerId && parsed(m.volumeL) !== undefined)
               .map((m) => ({ containerId: m.containerId!, volumeL: parsed(m.volumeL)!, ...(parsed(m.abv) !== undefined ? { abv: parsed(m.abv) } : {}) }))
           : [],
-      containers: op === "ferment" || op === "addition" ? d.containers : [],
-      fractions: [],
+      containers: op === "ferment" || op === "addition" ? d.containers : op === "reduce" ? d.containers.slice(0, 1) : [],
+      fractions: op === "distill" ? filledFractions(d.fractions).map(({ containerId, ...f }) => ({ ...f, ...(containerId ? { containerId } : {}) })) : [],
+      ...(op === "reduce" && d.reduceMode === "water" && water !== undefined ? { waterL: water } : {}),
+      ...(op === "reduce" && d.reduceMode === "target" && target !== undefined ? { targetAbv: target } : {}),
       ...(Object.keys(analysis).length ? { analysis } : {}),
     },
   };
@@ -118,7 +153,12 @@ export function cellarBody(code: string | null, d: CellarDraft): { cellar?: Cell
 /** Contenants de l'opération, en cibles de l'intervention (l'API les ajoute aussi). */
 export function cellarTargets(c: CellarWrite | undefined): InterventionTarget[] {
   if (!c) return [];
-  const ids = new Set([...c.sources, ...c.destinations, ...c.measured].map((x) => x.containerId).concat(c.containers));
+  const ids = new Set(
+    [...c.sources, ...c.destinations, ...c.measured]
+      .map((x) => x.containerId)
+      .concat(c.containers)
+      .concat((c.fractions ?? []).flatMap((f) => (f.containerId ? [f.containerId] : []))),
+  );
   return [...ids].map((id) => ({ kind: "container", id }));
 }
 
@@ -129,13 +169,33 @@ export function CellarFields({
   value,
   onChange,
   containers,
+  toolIds = [],
 }: {
   procedure: string;
   value: CellarDraft;
   onChange: (v: CellarDraft) => void;
   containers: Snapshot["containers"];
+  /** Matériels choisis : un alambic y donne sa capacité (chauffe). */
+  toolIds?: string[];
 }) {
   const op = cellarOperationOf(procedure);
+  const farm = useFarm();
+  const { at } = useAt();
+  // Contenus lus pour la charge, la réduction et l'inventaire : TAV connu, écart.
+  const watched =
+    op === "distill"
+      ? value.sources.map((s) => s.containerId)
+      : op === "reduce"
+        ? value.containers.slice(0, 1)
+        : op === "inventory"
+          ? value.measured.map((m) => m.containerId)
+          : [];
+  const contents = useContentsMany(
+    farm.id,
+    watched.filter((x): x is string => !!x),
+    at,
+  );
+  const stills = useStills(farm.id, op === "distill" ? toolIds : []);
   if (!op) return null;
   const data = containers.map((c) => ({ value: c.id, label: `${c.name} · ${liters(c.volumeL)}` }));
   const set = (patch: Partial<CellarDraft>) => onChange({ ...value, ...patch });
@@ -231,7 +291,8 @@ export function CellarFields({
           {value.measured.map((m, k) => {
             const update = (patch: Partial<CellarDraft["measured"][number]>) => set({ measured: value.measured.map((r, j) => (j === k ? { ...r, ...patch } : r)) });
             return (
-              <Group key={k} gap="xs" align="flex-end" wrap="nowrap">
+              <Stack key={k} gap={2}>
+              <Group gap="xs" align="flex-end" wrap="nowrap">
                 <Select aria-label={`Contenant mesuré ${k + 1}`} placeholder="Contenant" data={data} value={m.containerId} onChange={(v) => update({ containerId: v })} searchable style={{ flex: 1 }} />
                 <NumberInput aria-label={`Volume mesuré ${k + 1}`} placeholder="Volume" suffix=" l" value={m.volumeL} onChange={(v) => update({ volumeL: v })} min={0} decimalScale={1} decimalSeparator="," thousandSeparator=" " w={140} />
                 <NumberInput aria-label={`TAV mesuré ${k + 1}`} placeholder="TAV" suffix=" % vol" value={m.abv} onChange={(v) => update({ abv: v })} min={0} max={100} decimalScale={2} decimalSeparator="," w={120} />
@@ -239,12 +300,37 @@ export function CellarFields({
                   <Trash2 size={16} />
                 </ActionIcon>
               </Group>
+              {m.containerId && <InventoryGap content={contents.get(m.containerId)} volumeL={m.volumeL} abv={m.abv} />}
+              </Stack>
             );
           })}
           <Button variant="subtle" size="xs" leftSection={<Plus size={14} />} onClick={() => set({ measured: [...value.measured, { ...empty(), abv: "" }] })} w="fit-content">
             Ajouter un contenant
           </Button>
         </Stack>
+      )}
+      {op === "distill" && (
+        <HeatingFields
+          procedure={procedure}
+          sources={value.sources}
+          fractions={value.fractions.length ? value.fractions : defaultFractions(procedure)}
+          onChange={set}
+          data={data}
+          contents={contents}
+          stills={stills}
+          toolsChosen={toolIds.length > 0}
+        />
+      )}
+      {op === "reduce" && (
+        <ReductionFields
+          containerId={value.containers[0] ?? null}
+          mode={value.reduceMode}
+          waterL={value.waterL}
+          targetAbv={value.targetAbv}
+          onChange={set}
+          data={data}
+          contents={contents}
+        />
       )}
       {(op === "ferment" || op === "addition") && (
         <MultiSelect label="Contenants traités" data={data} value={value.containers} onChange={(v) => set({ containers: v })} searchable />
@@ -322,6 +408,30 @@ export function CellarSummary({ cellar: c, containerName }: { cellar: CellarOper
         </Text>
       ) : null}
       {!!c.fermentedLotIds?.length && <Text size="sm">{c.fermentedLotIds.length} lot(s) passé(s) au stade vin.</Text>}
+      {!!c.fractions?.length && (
+        <Text size="sm">
+          <strong>Fractions :</strong>{" "}
+          {c.fractions
+            .map(
+              (f) =>
+                `${DISTILLATION_FRACTION_LABELS[f.kind]} ${liters(f.volumeL)} à ${f.abv.toLocaleString("fr-FR")} % vol${f.containerId ? ` → ${containerName(f.containerId)}` : " (écartée)"}`,
+            )
+            .join(", ")}
+        </Text>
+      )}
+      {c.balance && (
+        <Text size="sm">
+          <strong>Bilan :</strong> charge {liters(c.balance.chargeL)}, alcool pur chargé {liters(c.balance.chargePureAlcoholL)}, sorti {liters(c.balance.outputPureAlcoholL)}
+          {c.balance.chargePureAlcoholL > 0 && ` (${((c.balance.outputPureAlcoholL / c.balance.chargePureAlcoholL) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %)`}
+        </Text>
+      )}
+      {(c.waterL != null || c.targetAbv != null) && (
+        <Text size="sm">
+          <strong>Réduction :</strong> {c.waterL != null ? `eau ${liters(c.waterL)}` : ""}
+          {c.waterL != null && c.targetAbv != null ? ", " : ""}
+          {c.targetAbv != null ? `TAV visé ${c.targetAbv.toLocaleString("fr-FR")} % vol` : ""}
+        </Text>
+      )}
       {analysis.length > 0 && (
         <Text size="sm">
           <strong>Relevé :</strong> {analysis.join(" · ")}
