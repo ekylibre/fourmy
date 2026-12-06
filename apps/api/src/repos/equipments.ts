@@ -446,7 +446,7 @@ export async function setEquipmentCellar(db: Database, farmId: string, ctx: Doma
   return withFarm(db, farmId, async (tx) => {
     const [before] = await rows<{ cellar: EquipmentCellar | null }>(tx, sql`SELECT cellar FROM equipments WHERE id = ${id} FOR UPDATE`);
     if (!before) throw new NotFound("Matériel introuvable");
-    const value = cellar.still || cellar.press ? cellar : null;
+    const value = cellar.still || cellar.press || cellar.pump ? cellar : null;
     await tx.execute(sql`UPDATE equipments SET cellar = ${value ? JSON.stringify(value) : null}::jsonb, updated_at = now() WHERE id = ${id}`);
     await tx.execute(sql`
       INSERT INTO audit_log (id, farm_id, actor, origin, entity, entity_id, action, diff, at)

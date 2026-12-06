@@ -52,7 +52,7 @@ const inList = (ids: string[]) =>
   );
 
 /** Contenants cités par l'opération. */
-function containersOf(c: CellarOperationWrite): string[] {
+export function containersOf(c: CellarOperationWrite): string[] {
   return [
     ...new Set([
       ...(c.sources ?? []).map((s) => s.containerId),
@@ -153,7 +153,7 @@ export async function writeCellar(
 }
 
 /** Contenu de chaque contenant à l'instant `at` (lots, volume, alcool pur). */
-async function contentsAt(
+export async function contentsAt(
   tx: Tx,
   ids: string[],
   at: string,

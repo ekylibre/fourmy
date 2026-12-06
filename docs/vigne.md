@@ -124,6 +124,8 @@ dont le produit est destiné au Cognac.
 | CG-5 | une jeune vigne pas encore en production ne vendange pas pour l'appellation | saisie d'une vendange |
 | CG-6 | pieds morts ou manquants : 20, 25 ou 35 % selon la densité | calcul prêt, comptage des pieds en VI9 |
 | CG-7 | désherbage chimique seulement sur le rang | désherbage chimique, pulvérisation herbicide |
+| CG-9 | pas de pompe centrifuge à palettes pour transférer la vendange ; pas de pressoir continu | vendange, pressurage (type du matériel outil) |
+| CG-10 | aucun enrichissement ; pas d'anhydride sulfureux pendant les fermentations | ajout œnologique (voir [chai.md](chai.md)) |
 
 Dans le formulaire, les constats apparaissent dans le bloc « Appellation
 (Cognac) » pendant la saisie ; ils sont gardés avec l'intervention et
@@ -153,9 +155,10 @@ tableau compact plutôt qu'en jauges.
   un assemblage, une réduction ou une évaporation donnent le bon titre.
   Les pertes (évaporation, lies, casse) ont leur propre cause, distincte
   des ajustements d'inventaire.
-- **Alambic et pressoir** : ce sont des matériels. Sur la fiche d'un
+- **Alambic, pressoir et pompe** : ce sont des matériels. Sur la fiche d'un
   matériel, le bloc « Chai » indique s'il s'agit d'un alambic (chaudière et
-  charge en hl, première chauffe seulement) ou d'un pressoir.
+  charge en hl, première chauffe seulement), d'un pressoir ou d'une pompe,
+  avec son type. Le type du pressoir et de la pompe sert à la règle CG-9.
 
 ## Réception de vendange
 
@@ -229,7 +232,7 @@ viticoles ; il ne se change pas ici.
 | PATCH | `/containers/:id` | nom, numéro, bâtiment, matériau, bois |
 | POST | `/containers/:id/retire` | réformer un contenant vide : `{retiredOn, reason}` |
 | GET | `/containers/:id/contents?at=` | contenu : volume, alcool pur, TAV, lots ; mouvements hors volume comptés |
-| PUT | `/equipments/:id/cellar` | alambic `{still: {boilerHl, chargeHl, firstHeatingOnly}}` ou pressoir `{press: {kind}}` |
+| PUT | `/equipments/:id/cellar` | alambic `{still: {boilerHl, chargeHl, firstHeatingOnly}}`, pressoir `{press: {kind}}` ou pompe `{pump: {kind}}` |
 | GET | `/harvest-receptions?campaign=&format=csv\|pdf` | registre de réception d'une campagne viticole |
 | GET | `/vine/harvest-summary?campaign=` | récapitulatif de vendange et rendement par cru (CG-8) |
 | GET, POST | `/cellar/analyses` | analyses et relevés (maturité au vignoble, vendange, moût, fermentation, vin, eau-de-vie) |

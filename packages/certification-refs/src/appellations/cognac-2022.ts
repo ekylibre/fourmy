@@ -5,7 +5,7 @@ import type { AppellationRules } from "./types.js";
  * Cahier des charges de l'AOC « Cognac », « Eau-de-vie de Cognac » ou
  * « Eau-de-vie des Charentes » (claudedocs/besoins_vigne.md §4.11). Lot VI1 :
  * entrée en production des jeunes vignes (CG-5). Lot VI7 : conduite du
- * vignoble (CG-1 à CG-4, CG-6, CG-7). Les règles du chai arrivent avec VI12.
+ * vignoble (CG-1 à CG-4, CG-6, CG-7). Lot VI10b : chai (CG-9, CG-10).
  */
 const CDC: RefSource = {
   text: "Cahier des charges de l'AOC « Cognac » ou « Eau-de-vie de Cognac » ou « Eau-de-vie des Charentes »",
@@ -58,6 +58,31 @@ export const COGNAC_2022: AppellationRules = {
       chemicalProcedures: ["vine_chemical_weeding"],
       allowedZones: ["under_row"],
       source: { ...CDC, at: "Partie I, chapitre D, 2° g) Mesures agro-environnementales" },
+    },
+  },
+  cellar: {
+    pumps: {
+      forbiddenKinds: ["centrifugal_vane"],
+      // Transfert de la vendange : réception (vendange) et pressurage.
+      procedures: ["grape_pressing", "manual_vine_harvest", "mecanical_vine_harvest"],
+      source: { ...CDC, at: "Partie I, chapitre IX, 1° a) Réception et pressurage" },
+    },
+    presses: {
+      forbiddenKinds: ["continuous"],
+      procedures: ["grape_pressing"],
+      source: { ...CDC, at: "Partie I, chapitre IX, 1° a) Réception et pressurage" },
+    },
+    enrichment: {
+      procedures: ["enological_addition"],
+      options: ["enrichment"],
+      inputPattern: "sucre|saccharose|chaptal|\\bmcr\\b|mo[uû]t concentr",
+      source: { ...CDC, at: "Partie I, chapitre IX, 1° b) Pratiques œnologiques" },
+    },
+    sulfur: {
+      procedures: ["enological_addition"],
+      options: ["sulfiting"],
+      inputPattern: "so2|so₂|sulfit|sulfureux|bisulfite",
+      source: { ...CDC, at: "Partie I, chapitre IX, 1° b) Pratiques œnologiques" },
     },
   },
 };

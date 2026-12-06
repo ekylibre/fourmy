@@ -456,6 +456,21 @@ export const handlers = [
   http.get(`*${base}/containers/:id/contents`, () =>
     HttpResponse.json({ ...demoContainerContents, origins: {} }),
   ),
+  // Vinification (lot VI10b) : origine du contenu d'un contenant.
+  http.get(`*${base}/containers/:id/composition`, ({ params, request }) => {
+    const volumeL = demoContainerContents.volumeL;
+    const part = (key: string, label: string, share: number) => ({ key, label, share, volumeL: volumeL * share });
+    return HttpResponse.json({
+      containerId: params.id,
+      at: new URL(request.url).searchParams.get("at") ?? new Date().toISOString(),
+      volumeL,
+      byVariety: [part("UGNI BLANC B", "UGNI BLANC B", 0.8), part("COLOMBARD B", "COLOMBARD B", 0.2)],
+      byCru: [part("Fins Bois", "Fins Bois", 1)],
+      byVintage: [part("2026", "2026", 1)],
+      byParcel: [],
+      unknownShare: 0,
+    });
+  }),
   // Chai (lot VI8) : écritures des contenants, alambic et pressoir.
   http.post(`*${base}/containers/batch`, () =>
     HttpResponse.json({ items: [] }, { status: 201 }),

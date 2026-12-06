@@ -550,3 +550,20 @@ VI10 est découpé en deux PR, comme VI9 : VI10a (catalogue, domaine, API), puis
   - le marc (`pomaceKg`) est noté pour mémoire, sans lot de sous-produit ;
   - après une correction, les pertes contre-passées prennent la cause « ajustement » (comme toute contre-passation) ;
   - CG-9 et CG-10 passent en VI10b : elles demandent la composition et la nature des intrants (sucre, SO₂).
+
+### VI10b — Vinification : saisie, fiche contenant, CG-9 et CG-10 (06/12/2026)
+
+- **Saisie** (`interventions/CellarFields.tsx`) : la forme `cellar` remplace les parcelles par « Contenants et volumes » (sources, destinations, pertes, marc, volumes mesurés et TAV, contenants traités, relevé selon l'opération) ; les contenants deviennent les cibles ; météo masquée. Catégorie « Chai » ajoutée au sélecteur de procédure. Résumé de l'opération sur la fiche de l'intervention (`CellarSummary`). Pré-remplissage `?procedure=…&container=…`.
+- **Fiche contenant** (`cellar/ContainerSheet.tsx`, dans le volet du chai) : origine du contenu par cépage, cru, millésime ou parcelle (`GET /containers/:id/composition`), relevés du contenant (`/cellar/analyses?containerId=`), courbe de fermentation (densité), boutons d'opération pré-remplis.
+- **Matériel** : `equipmentCellar.pump {kind}` (centrifuge à palettes, rotor hélicoïdal, piston, péristaltique, autre) ; rôle « Pompe » dans le bloc Chai.
+- **Catalogue** : options de `enological_addition` (enrichissement, sulfitage, levurage, acidification, collage, autre) ; la reprise pose `sulfiting` sur `sulfur_addition` et `enrichment` sur `chaptalization` (`PROCEDURE_ALIAS_OPTIONS`).
+- **Règles** (`certification-refs` : `CellarRules` ; domaine : `evaluateCellarIntervention`) :
+  - CG-9 : pompe centrifuge à palettes à la vendange ou au pressurage, pressoir continu au pressurage (type du matériel outil) ;
+  - CG-10 : enrichissement (nature cochée, ou intrant au nom de sucre, saccharose, MCR, moût concentré) ; SO₂ (nature ou nom d'intrant) seulement si le contenu traité porte un lot au stade moût ;
+  - l'appellation d'une opération de chai est celle des plantations dont descendent les lots des contenants (filiation, origines des lots de vendange) ; à la vendange, celle des plantations vendangées. Constats gardés dans `appellation_check`.
+- **Web** : `procedureLabel` lit d'abord `FOURMY_LABELS` (les libellés de chai s'affichaient en libellé Ekylibre ou en code).
+- **Tests** : domaine `appellation.test.ts` (+2 : CG-9, CG-10) ; intégration `cellar-operations` (pressoir continu, sulfitage du moût averti, du vin non) ; web `vine-cellar.test.tsx` (2 : soutirage partiel, fiche contenant).
+- **Écarts au plan** :
+  - la section du cahier des charges citée pour CG-9 et CG-10 (« chapitre IX, 1° ») est à vérifier avec Fabien ;
+  - « pendant les fermentations » est lu sur le stade du lot (moût) à la date de consultation, pas sur un historique daté ;
+  - la courbe de fermentation ne trace que la densité (la température est dans le tableau des relevés).

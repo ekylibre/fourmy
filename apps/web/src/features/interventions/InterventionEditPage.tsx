@@ -14,7 +14,8 @@ import { InterventionForm, type FormInitial } from "./InterventionForm";
  * Nouvelle intervention pré-remplie par l'adresse (lot K) : depuis une
  * échéance (`?procedure=equipment_maintenance&equipment=…&operations=a,b&status=planned`)
  * ou une anomalie (`&nature=corrective&problem=…`). Irrigation proposée par
- * le modèle de croissance : `?procedure=watering&parcels=…&dose=30`.
+ * le modèle de croissance : `?procedure=watering&parcels=…&dose=30`. Opération
+ * de chai depuis la fiche d'un contenant (lot VI10b) : `?procedure=fermentation&container=…`.
  */
 function initialFromParams(p: URLSearchParams): FormInitial | undefined {
   const procedure = p.get("procedure");
@@ -31,6 +32,7 @@ function initialFromParams(p: URLSearchParams): FormInitial | undefined {
     problem: p.get("problem") ?? undefined,
     landParcelIds: (p.get("parcels") ?? "").split(",").filter(Boolean),
     reception: p.get("reception") === "1",
+    containerId: p.get("container") ?? undefined,
   };
 }
 import { interventionDay } from "./presenters";

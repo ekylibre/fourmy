@@ -176,8 +176,13 @@ describe.skipIf(!url)("chai : vinification (intégration)", () => {
       }),
     );
 
+    // Pressoir continu (CG-9) : averti, jamais bloqué.
+    const pressId = crypto.randomUUID();
+    await sql`INSERT INTO equipments (id, farm_id, name, kind, cellar) VALUES (${pressId}, ${farm.farmId}, 'Pressoir test', 'press', ${sql.json({ press: { kind: "continuous" } })})`;
+
     // Pressurage : 6 000 l en cuve 1, 3 800 l en cuve 2 ; 200 l de bourbes.
     const p = await operate("grape_pressing", {
+      tools: [{ equipmentId: pressId }],
       cellar: {
         sources: [{ containerId: tanks.Quai }],
         destinations: [
@@ -195,6 +200,9 @@ describe.skipIf(!url)("chai : vinification (intégration)", () => {
       "container",
     ]);
     expect(pressed.cellar).toMatchObject({ lossL: 200, pomaceKg: 2500 });
+    expect(pressed.appellationCheck.findings).toEqual([
+      expect.objectContaining({ ruleId: "cognac.CG-9", level: "warning", message: expect.stringContaining("Pressoir test") }),
+    ]);
     const mustLot = pressed.cellar.destinations[0].lotId;
     const [lot] = await sql`SELECT code, attrs FROM lots WHERE id = ${mustLot}`;
     expect(lot).toMatchObject({ attrs: { vintage: 2026, stage: "must" } });
@@ -227,6 +235,13 @@ describe.skipIf(!url)("chai : vinification (intégration)", () => {
     ]);
     expect(c1.unknownShare).toBe(0);
 
+    // Sulfitage du moût (CG-10) : averti pendant la fermentation ; l'enrichissement toujours.
+    const so2 = await operate("enological_addition", {
+      options: ["sulfiting"],
+      cellar: { containers: [tanks["Cuve 2"]] },
+    });
+    expect((await ok(so2.res)).intervention.appellationCheck.findings.map((x: { ruleId: string }) => x.ruleId)).toEqual(["cognac.CG-10"]);
+
     // Fermentation des deux cuves : les lots passent au stade vin ; relevé copié.
     const f = await operate("fermentation", {
       cellar: {
@@ -251,6 +266,13 @@ describe.skipIf(!url)("chai : vinification (intégration)", () => {
         containerId: tanks["Cuve 1"],
       }),
     ]);
+
+    // Sulfitage du vin fermenté : rien à signaler.
+    const so2Wine = await operate("enological_addition", {
+      options: ["sulfiting"],
+      cellar: { containers: [tanks["Cuve 1"]] },
+    });
+    expect((await ok(so2Wine.res)).intervention.appellationCheck ?? null).toBeNull();
 
     // Soutirage partiel : 3 000 l de la cuve 1 vers la cuve 3, 30 l de lies.
     await ok(

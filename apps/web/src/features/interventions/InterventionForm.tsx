@@ -65,6 +65,7 @@ import { ComplianceSummary, TreatmentCheckView, useComplianceCheck, type Complia
 import { AppellationCheckSection, CertificationCheckSection, useAppellationCheck, useCertificationCheck } from "../certification/controls";
 import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
 import { ReceptionFields, receptionBody, receptionDraft, receptionShares } from "./ReceptionFields";
+import { CellarFields, cellarBody, cellarDraft, cellarTargets, type CellarDraft } from "./CellarFields";
 import type { Activity, InterventionWeather, MixtureDose } from "@fourmy/contracts";
 import type { FeatureCollection, Geometry } from "geojson";
 import { SprayingConditions, WeatherFields, type WeatherRequestDraft } from "../weather/Weather";
@@ -120,6 +121,8 @@ export interface FormInitial {
   problem?: string;
   /** Vendange : ouvrir le ticket de réception (page Vendanges, lot VI9b). */
   reception?: boolean;
+  /** Opération de chai lancée depuis la fiche d'un contenant (lot VI10b). */
+  containerId?: string;
   /** Parcelles ciblées (signalement satellite d'une récolte probable, lot Z). */
   landParcelIds?: string[];
   /** Brouillon tiré de parcours GPS (lot P) : attelage, périodes, cibles, parcours à rattacher. */
@@ -131,6 +134,7 @@ export interface FormInitial {
 const CATEGORY_LABELS: Record<string, string> = {
   crops: "Cultures",
   vine: "Vigne",
+  cellar: "Chai",
   equipment: "Matériel",
   general: "Autres",
 };
@@ -221,6 +225,8 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
   const [reception, setReception] = useState(() =>
     receptionDraft(planned, planned?.reception ? local(planned.reception.receivedAt) : start, !planned && !!initial?.reception),
   );
+  // Chai (lot VI10b) : sources, destinations, pertes, mesures, relevé.
+  const [cellar, setCellar] = useState<CellarDraft>(() => cellarDraft(planned, initial?.procedure, initial?.containerId));
   // Irrigation (lot AC) : dose d'eau et matériel.
   const [irrigation, setIrrigation] = useState<IrrigationDraft>(() =>
     planned?.irrigation ? irrigationDraft(planned.irrigation) : irrigationDraft(initial?.depthMm ? { depthMm: initial.depthMm } : null),
@@ -394,6 +400,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
 
   const body = () => {
     const shares = code && isHarvestReception(code) ? receptionShares(reception, parcels) : null;
+    const cellarPart = shape === "cellar" ? cellarBody(code, cellar) : {};
     const quantity = (rows: QuantityRow[]) => rows.filter((r) => r.articleId && r.quantity !== "");
     const location = (to: string | null) => {
       if (!to) return undefined;
@@ -403,7 +410,9 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
     return {
       periods: inCrews ? [] : periods.map((p) => ({ startedAt: toIso(p.startedAt), stoppedAt: toIso(p.stoppedAt) })),
       targets:
-        shape === "maintenance"
+        shape === "cellar"
+          ? cellarTargets(cellarPart.cellar)
+          : shape === "maintenance"
           ? maintained.map((id) => ({
               kind: "equipment" as const,
               id,
@@ -449,6 +458,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
       purposes,
       ...vineBody(procedure, purposes, vine),
       ...receptionBody(code, reception, toIso),
+      ...cellarPart,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       ...(justification.trim() ? { justification: justification.trim() } : {}),
       ...(shape === "treatment" ? { bbch } : {}),
@@ -976,8 +986,12 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
               </>
             )}
 
-            {procedure && <Divider label={shape === "maintenance" ? "3 · Matériel entretenu" : "3 · Parcelles et produits"} labelPosition="left" />}
+            {procedure && (
+              <Divider label={shape === "maintenance" ? "3 · Matériel entretenu" : shape === "cellar" ? "3 · Contenants et volumes" : "3 · Parcelles et produits"} labelPosition="left" />
+            )}
+            {procedure && shape === "cellar" && <CellarFields procedure={procedure.code} value={cellar} onChange={setCellar} containers={snapshot.containers} />}
             {procedure &&
+              shape !== "cellar" &&
               (shape === "maintenance" ? (
                 <MaintenanceFields
                   farmId={farmId}
@@ -1115,14 +1129,14 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
             {shape === "treatment" && <BbchField farmId={farmId} activities={parcelActivities.map((p) => p.activity)} value={bbch} onChange={setBbch} />}
 
 
-            {procedure && shape !== "maintenance" && (
+            {procedure && shape !== "maintenance" && shape !== "cellar" && (
               <>
                 <Divider label="4 · Météo" labelPosition="left" />
                 <WeatherFields farmId={farmId} request={weatherRequest} value={weather} onChange={setWeather} />
               </>
             )}
 
-            <Divider label={shape === "maintenance" ? "4 · Notes" : "5 · Notes"} labelPosition="left" />
+            <Divider label={shape === "maintenance" || shape === "cellar" ? "4 · Notes" : "5 · Notes"} labelPosition="left" />
             <Textarea label="Notes" autosize minRows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} />
             {certificationCheck && (shape === "treatment" || inputs.length > 0) && (
               <Textarea
