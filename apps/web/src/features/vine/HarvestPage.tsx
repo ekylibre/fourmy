@@ -391,6 +391,7 @@ const MATURITY_FIELDS = [
   "total_acidity",
   "ph",
   "berry_weight",
+  "missing_plants",
 ] as const;
 
 /** Contrôles de maturité au vignoble (R-INT-6) : un prélèvement par parcelle et par date. */

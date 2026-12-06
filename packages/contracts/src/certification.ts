@@ -311,3 +311,57 @@ export interface HveQuestionnaire {
   answers: HveAnswers;
   updatedAt: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// Conformité d'une appellation viticole (lot VI12, claudedocs/besoins_vigne.md §4.11)
+// ---------------------------------------------------------------------------
+
+/** État d'une règle sur la campagne : respectée, avertissement, ou non évaluable faute de saisie. */
+export const appellationRuleState = z.enum(["ok", "warning", "unknown"]);
+export type AppellationRuleState = z.infer<typeof appellationRuleState>;
+export const APPELLATION_RULE_STATE_LABELS: Record<AppellationRuleState, string> = {
+  ok: "Respectée",
+  warning: "Avertissement",
+  unknown: "Non évaluable",
+};
+
+export const appellationComplianceRule = z.object({
+  /** « CG-1 » à « CG-16 ». */
+  code: z.string(),
+  label: z.string(),
+  /** Où la règle se constate (saisie, import, récapitulatif). */
+  where: z.string(),
+  state: appellationRuleState,
+  /** Pourquoi la règle est respectée ou non évaluable (« aucune chauffe »). */
+  note: z.string().nullable(),
+  /** Avertissements, avec les saisies et parcelles qui les ont déclenchés (`refs`). */
+  findings: z.array(controlFinding),
+  source: z.string(),
+});
+export type AppellationComplianceRule = z.infer<typeof appellationComplianceRule>;
+
+/** Échéance déclarative rappelée (le document n'est pas produit). */
+export const appellationDeadline = z.object({
+  id: z.string(),
+  label: z.string(),
+  /** Date limite (AAAA-MM-JJ). */
+  due: z.string(),
+  /** Jours restants à la date de calcul ; négatif si passée. */
+  daysLeft: z.number().int(),
+  source: z.string(),
+});
+export type AppellationDeadline = z.infer<typeof appellationDeadline>;
+
+/** Tableau de conformité d'une appellation sur une campagne viticole (GET /vine/compliance). */
+export const appellationCompliance = z.object({
+  campaign: z.number().int(),
+  period: z.object({ from: z.string(), to: z.string() }),
+  /** Appellation des plantations de la ferme ; null sans plantation d'appellation. */
+  appellation: z.object({ id: z.string(), label: z.string() }).nullable(),
+  rules: z.array(appellationComplianceRule),
+  deadlines: z.array(appellationDeadline),
+  /** Libellés des parcelles et des interventions citées par les constats. */
+  labels: z.record(z.string(), z.string()),
+  computedAt: z.string(),
+});
+export type AppellationCompliance = z.infer<typeof appellationCompliance>;

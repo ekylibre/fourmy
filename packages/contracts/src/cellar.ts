@@ -91,6 +91,14 @@ export const ANALYSIS_INDICATORS = {
     min: 50,
     max: 400,
   },
+  /** Comptage des pieds au vignoble (R-INT-6, CG-6), sur un contrôle de maturité. */
+  missing_plants: {
+    kind: "number",
+    label: "Pieds morts ou manquants",
+    unit: "%",
+    min: 0,
+    max: 100,
+  },
   health_status: { kind: "health", label: "État sanitaire", unit: null },
   tasting: { kind: "text", label: "Dégustation", unit: null },
 } as const satisfies Record<string, Indicator>;

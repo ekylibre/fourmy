@@ -32,6 +32,7 @@ import {
   demoVegetation3d,
   demoSpiritStock,
   demoDistillationCampaign,
+  demoVineCompliance,
 } from "./fixtures.js";
 
 /**
@@ -422,6 +423,15 @@ export const handlers = [
       items: [],
     }),
   ),
+  // Conformité Cognac (lot VI12) : la campagne 2027 inventée ; les autres sans plantation d'appellation.
+  http.get(`*${base}/vine/compliance`, ({ request }) => {
+    const campaign = Number(new URL(request.url).searchParams.get("campaign") ?? demoVineCompliance.campaign);
+    return HttpResponse.json(
+      campaign === demoVineCompliance.campaign
+        ? demoVineCompliance
+        : { ...demoVineCompliance, campaign, period: { from: `${campaign - 1}-11-01`, to: `${campaign}-10-31` }, appellation: null, rules: [], deadlines: [], labels: {} },
+    );
+  }),
   http.get(`*${base}/vine/harvest-summary`, ({ request }) =>
     HttpResponse.json({
       campaign: Number(
