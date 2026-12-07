@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
-import { checkEnvironment, checkIssuer, EnvironmentMismatch } from "../src/environment.js";
+import { checkEnvironment, checkIssuer, EnvironmentMismatch, helpUrl } from "../src/environment.js";
 
 /** APP_ENVIRONMENT : recette ou production, vérifié au démarrage (conception du staging, C-6). */
 describe("environnement de la plateforme", () => {
@@ -39,6 +39,25 @@ describe("environnement de la plateforme", () => {
     const res = await createApp().request("/api/v1/environment");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ name: "staging" });
+  });
+
+  it("/api/v1/environment : lien d'aide de la recette (ZAMMAD_HELP_URL)", async () => {
+    vi.stubEnv("APP_ENVIRONMENT", "staging");
+    vi.stubEnv("FOURMY_SMTP_FROM", "noreply@ekylibre-dev.com");
+    vi.stubEnv("ZAMMAD_HELP_URL", "https://support.ekylibre.farm/#customer_ticket_new");
+    const res = await createApp().request("/api/v1/environment");
+    expect(await res.json()).toEqual({ name: "staging", helpUrl: "https://support.ekylibre.farm/#customer_ticket_new" });
+  });
+
+  it.each([
+    ["mailto:support-staging@ekylibre.com", "mailto:support-staging@ekylibre.com"],
+    ["https://support.ekylibre.farm/", "https://support.ekylibre.farm/"],
+    ["http://support.ekylibre.farm/", null],
+    ["javascript:alert(1)", null],
+    ["mailto:pas une adresse", null],
+    ["", null],
+  ])("lien d'aide %s → %s", (value, expected) => {
+    expect(helpUrl(value)).toBe(expected);
   });
 
   it("/api/v1/environment : 404 hors recette", async () => {

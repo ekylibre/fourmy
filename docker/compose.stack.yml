@@ -27,6 +27,8 @@ x-api-env: &api-env
   DATABASE_URL: postgres://fourmy:${POSTGRES_PASSWORD:?requis}@db:5432/fourmy
   NODE_ENV: production
   APP_ENVIRONMENT: ${APP_ENVIRONMENT:?requis}
+  # Lien d'aide de la recette (Zammad : formulaire ou mailto:), Infisical /shared-staging.
+  ZAMMAD_HELP_URL: ${ZAMMAD_HELP_URL:-}
   BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?requis}
   BETTER_AUTH_URL: ${PUBLIC_URL:?requise}
   FOURMY_TRUSTED_ORIGINS: ${PUBLIC_URL:?requise}

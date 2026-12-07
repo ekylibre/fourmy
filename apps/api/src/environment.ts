@@ -10,6 +10,10 @@
  * Toute autre valeur arrête le processus : une faute de frappe ne doit pas faire tourner une
  * recette comme une production, ni l'inverse.
  *
+ * En recette, `ZAMMAD_HELP_URL` (formulaire Zammad ou `mailto:` du support de recette) donne le lien
+ * d'aide du bandeau et de la page de connexion (S9) ; une autre forme qu'`https:` ou `mailto:` est
+ * ignorée.
+ *
  * Le realm Keycloak (`FOURMY_OIDC_ISSUER`, connexion et provisioning) suit aussi l'environnement :
  * `ekylibre-dev` en recette, `ekylibre-farm` en production (C-7). Un autre realm arrête le processus.
  */
@@ -67,6 +71,17 @@ export function appEnvironment(): AppEnvironment {
   const env = checkEnvironment(process.env.APP_ENVIRONMENT, process.env.FOURMY_SMTP_FROM);
   checkIssuer(env, process.env.FOURMY_OIDC_ISSUER);
   return env;
+}
+
+/** Lien d'aide de la recette (`ZAMMAD_HELP_URL`), ou null s'il est absent ou d'une forme refusée. */
+export function helpUrl(value: string | undefined = process.env.ZAMMAD_HELP_URL): string | null {
+  const url = (value ?? "").trim();
+  if (/^mailto:[^\s@<>"]+@[^\s@<>"]+$/i.test(url)) return url;
+  try {
+    return new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Au démarrage : message clair et arrêt si la configuration est incohérente. */

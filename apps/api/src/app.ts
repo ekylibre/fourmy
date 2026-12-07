@@ -18,7 +18,7 @@ import { narrowRegistration } from "./external/registration.js";
 import { demoRoutes } from "./demo/routes.js";
 import { provisioningRoutes } from "./provisioning/routes.js";
 import { demoInfo, isDemo } from "./demo/service.js";
-import { appEnvironment } from "./environment.js";
+import { appEnvironment, helpUrl } from "./environment.js";
 import { SSO_PROVIDER, ssoConfig } from "./sso.js";
 import { altchaEnabled, createDemoChallenge, verifyDemoPayload } from "./demo/altcha.js";
 
@@ -78,10 +78,13 @@ export function createApp() {
     // `altcha` : la page de connexion doit calculer la preuve de travail (secret configuré).
     return info ? c.json({ ...info, altcha: altchaEnabled() }, 200, { "cache-control": "public, max-age=300" }) : c.notFound();
   });
-  // Bandeau « Recette » de l'interface (APP_ENVIRONMENT=staging) : public ; 404 hors recette.
-  app.get("/api/v1/environment", (c) =>
-    appEnvironment() === "staging" ? c.json({ name: "staging" }, 200, { "cache-control": "public, max-age=300" }) : c.notFound(),
-  );
+  // Bandeau « Recette » de l'interface (APP_ENVIRONMENT=staging) et lien d'aide (ZAMMAD_HELP_URL) :
+  // public ; 404 hors recette.
+  app.get("/api/v1/environment", (c) => {
+    if (appEnvironment() !== "staging") return c.notFound();
+    const help = helpUrl();
+    return c.json({ name: "staging", ...(help ? { helpUrl: help } : {}) }, 200, { "cache-control": "public, max-age=300" });
+  });
   // Bouton « compte Ekylibre » de la page de connexion (sso.ts) : public ; 404 sans Keycloak.
   app.get("/api/v1/sso", (c) =>
     ssoConfig() ? c.json({ provider: SSO_PROVIDER, name: "Ekylibre" }, 200, { "cache-control": "public, max-age=300" }) : c.notFound(),
