@@ -18,6 +18,9 @@ describe("connexion et choix de la ferme", () => {
     renderApp("/login", { signedIn: false });
     const link = await screen.findByRole("link", { name: "Écrire au support de la recette" });
     expect(link).toHaveAttribute("href", help);
+    // mailto : même onglet, adresse lisible en clair.
+    expect(link).not.toHaveAttribute("target");
+    expect(screen.getByText("support-staging@ekylibre.com")).toBeInTheDocument();
   });
 
   it("hors recette : pas d'annonce", async () => {

@@ -19,6 +19,7 @@ import { demoRoutes } from "./demo/routes.js";
 import { provisioningRoutes } from "./provisioning/routes.js";
 import { demoInfo, isDemo } from "./demo/service.js";
 import { appEnvironment, helpUrl } from "./environment.js";
+import { supportConfig, supportRoutes } from "./support.js";
 import { SSO_PROVIDER, ssoConfig } from "./sso.js";
 import { altchaEnabled, createDemoChallenge, verifyDemoPayload } from "./demo/altcha.js";
 
@@ -79,12 +80,19 @@ export function createApp() {
     return info ? c.json({ ...info, altcha: altchaEnabled() }, 200, { "cache-control": "public, max-age=300" }) : c.notFound();
   });
   // Bandeau « Recette » de l'interface (APP_ENVIRONMENT=staging) et lien d'aide (ZAMMAD_HELP_URL) :
-  // public ; 404 hors recette.
+  // public ; 404 hors recette. `support: "form"` : formulaire d'aide par billing (support.ts),
+  // le lien d'aide restant le repli.
   app.get("/api/v1/environment", (c) => {
     if (appEnvironment() !== "staging") return c.notFound();
     const help = helpUrl();
-    return c.json({ name: "staging", ...(help ? { helpUrl: help } : {}) }, 200, { "cache-control": "public, max-age=300" });
+    const form = supportConfig() !== null;
+    return c.json({ name: "staging", ...(help ? { helpUrl: help } : {}), ...(form ? { support: "form" } : {}) }, 200, {
+      "cache-control": "public, max-age=300",
+    });
   });
+  // Formulaire « Aide de la recette » (support.ts) : 404 hors recette, puis session requise.
+  app.use("/api/v1/support/*", async (c, next) => (appEnvironment() === "staging" ? next() : c.notFound()));
+  app.route("/api/v1/support", new Hono<Env>().use(auth).route("/", supportRoutes));
   // Bouton « compte Ekylibre » de la page de connexion (sso.ts) : public ; 404 sans Keycloak.
   app.get("/api/v1/sso", (c) =>
     ssoConfig() ? c.json({ provider: SSO_PROVIDER, name: "Ekylibre" }, 200, { "cache-control": "public, max-age=300" }) : c.notFound(),
