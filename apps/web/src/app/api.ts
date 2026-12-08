@@ -9,6 +9,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly title: string,
     readonly detail?: string,
+    /** Corps de la réponse d'erreur (champs propres à la route : révision courante, constats…). */
+    readonly body?: Record<string, unknown>,
   ) {
     super(detail ? `${title} — ${detail}` : title);
   }
@@ -31,14 +33,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     let title = `Erreur ${res.status}`;
     let detail: string | undefined;
+    let body: Record<string, unknown> | undefined;
     try {
-      const body = await res.json();
-      title = body.title ?? title;
-      detail = body.detail;
+      body = await res.json();
+      title = (body?.title as string | undefined) ?? title;
+      detail = body?.detail as string | undefined;
     } catch {
       /* corps non JSON */
     }
-    throw new ApiError(res.status, title, detail);
+    throw new ApiError(res.status, title, detail, body);
   }
   if (res.status === 204) return null as T;
   return res.json() as Promise<T>;
@@ -50,6 +53,9 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
   patch: <T>(path: string, body: unknown) => request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   delete: <T>(path: string) => request<T | null>(path, { method: "DELETE" }),
+  /** Requête avec en-têtes (If-Match…) ; corps JSON facultatif. */
+  send: <T>(method: string, path: string, body: unknown, headers: Record<string, string>) =>
+    request<T>(path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
   /** Téléchargement (CSV…) : renvoie le contenu brut. */
   async download(path: string): Promise<Blob> {
     const res = await fetch(`${BASE}${path}`, { credentials: "same-origin" });

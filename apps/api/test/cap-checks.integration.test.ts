@@ -234,7 +234,8 @@ describe.skipIf(!url)("contrôles de la déclaration PAC (intégration)", () => 
   });
 
   it("attributs : code culture absent (n°610), précision", async () => {
-    expect(await rules({ islets: plain.islets, parcels: [{ islet: 1, n: 1, wkt: rect(0, 0, 100, 10), crop: null }] })).toEqual(["pac.610"]);
+    const [missing] = await draw({ islets: plain.islets, parcels: [{ islet: 1, n: 1, wkt: rect(0, 0, 100, 10), crop: null }] });
+    expect(missing).toMatchObject({ ruleId: "pac.610", location: { bbox: expect.any(Array) } });
     expect(await rules({ islets: plain.islets, parcels: [{ islet: 1, n: 1, wkt: rect(0, 0, 100, 10), precision: null }] })).toEqual(["pac.precision"]);
   });
 

@@ -161,3 +161,37 @@ sont journalisées (`audit_log`).
 `export.xml?status=draft` exporte le brouillon s'il ne porte aucune alerte
 bloquante ; sinon 409 avec la liste (`findings`). La déclaration déposée est
 toujours réexportée telle quelle.
+
+## Écrans (lot PA6)
+
+Menu **Réglementaire → PAC** : la campagne à préparer (la suivante à partir du
+15 septembre), page `/f/:ferme/pac/:année`. Sans déclaration, le bouton
+« Préparer la déclaration N » crée le brouillon depuis l'assolement et la
+déclaration déposée de l'an passé. Quand brouillon et déposée existent, un
+sélecteur passe de l'un à l'autre ; la déposée est en lecture seule.
+
+- **Carte** : îlots (contour blanc), parcelles PAC colorées par code culture,
+  SNA, ZDH, pastilles d'alerte (rouge : bloquante, orange : informative). Un
+  clic ouvre la fiche de l'objet : culture, précision (liste de la notice),
+  culture secondaire, bordure et parcelle de rattachement, jachère IAE et
+  engagement « sans phyto » ; largeur d'une haie. « Modifier le contour »
+  d'un îlot charge ses sommets dans l'éditeur carto ; le motif est exigé.
+- **Alertes** : bloquantes puis informatives, avec « Que faire » tiré de la
+  notice ; « Centrer » cadre la carte sur la zone, « Corriger » applique la
+  correction proposée (IP15, IP04, IP14).
+- **Ma déclaration** : récapitulatif dans l'ordre de telepac (terres arables,
+  prairies permanentes, cultures permanentes, puis le reste ; surfaces par
+  code et précision), vérifications avant dépôt, exports : dossier telepac
+  (XML, désactivé tant qu'il reste une alerte bloquante), récapitulatif
+  (CSV), impression (`/f/:ferme/print/pac/:année`, puis « Enregistrer en PDF »).
+- Bandeau « Assolement modifié depuis la préparation » quand la version de
+  l'assolement a changé ou qu'il a été rouvert, avec « Recalculer depuis
+  l'assolement ».
+
+Lecture pour les membres, écriture du brouillon par le responsable de la
+ferme. Hors ligne, les lectures restent consultables pour une ferme gardée
+hors ligne (cache du service worker), sans écriture.
+
+Les vérifications rappellent que le demandeur, les effectifs et les demandes
+d'aides du brouillon viennent de la déclaration de départ : à revoir dans
+telepac, Fourmy ne les modifie pas.

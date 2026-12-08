@@ -346,7 +346,15 @@ async function attributeFindings(tx: Tx, year: number): Promise<ControlFinding[]
 /** Tous les contrôles d'une déclaration, dans la transaction donnée (écritures, export). */
 export async function runCapChecks(tx: Tx, declarationId: string, year: number): Promise<ControlFinding[]> {
   await stage(tx, declarationId);
-  return [...(await attributeFindings(tx, year)), ...(await geometryFindings(tx)), ...(await areaGaps(tx, year))];
+  // Constats d'attributs : emprise de la parcelle en cause, pour la centrer sur la carte.
+  const boxes = new Map(
+    (await rows<{ id: string; bbox: [number, number, number, number] }>(tx, sql`SELECT id::text, ${bbox("g")} AS bbox FROM cap_chk_p`)).map((r) => [r.id, r.bbox]),
+  );
+  const attributes = (await attributeFindings(tx, year)).map((f) => {
+    const box = boxes.get(f.refs.capIds?.[0] ?? "");
+    return box && !f.location ? { ...f, location: { bbox: box } } : f;
+  });
+  return [...attributes, ...(await geometryFindings(tx)), ...(await areaGaps(tx, year))];
 }
 
 export const blockingOf = (findings: readonly ControlFinding[]) => findings.filter((f) => f.level === "danger");

@@ -71,3 +71,29 @@ describe("contrôles d'attributs PAC", () => {
     expect(grassStreakBefore(2027, { 2026: "PTR", 2025: null })).toEqual({ years: 1, knownStart: false });
   });
 });
+
+describe("récapitulatif de la déclaration PAC", () => {
+  it("surfaces par code et précision, blocs dans l'ordre de telepac, sans culture à part", async () => {
+    const { capSummary, capSummaryCsv } = await import("../src/index.js");
+    const s = capSummary([
+      { cropCode: "PPH", precision: "001", areaM2: 20_000 },
+      { cropCode: "BTH", precision: "001", areaM2: 12_345 },
+      { cropCode: "BTH", precision: "001", areaM2: 10_000 },
+      { cropCode: "BTH", precision: "002", areaM2: 5_000 },
+      { cropCode: "JAC", precision: "001", areaM2: 3_000, iae: true },
+      { cropCode: null, precision: null, areaM2: 1_000 },
+    ]);
+    expect(s.blocks.map((b) => b.block)).toEqual(["TA", "PP"]);
+    expect(s.blocks[0]!.rows.map((r) => [r.code, r.precision, r.parcels, r.areaHa])).toEqual([
+      ["BTH", "001", 2, 2.23],
+      ["BTH", "002", 1, 0.5],
+      ["JAC", "001", 1, 0.3],
+    ]);
+    expect(s.blocks[0]!.rows[0]!.label).toMatch(/blé tendre/i);
+    expect(s).toMatchObject({ missing: { parcels: 1, areaHa: 0.1 }, totalHa: 5.13, iaeFallowHa: 0.3 });
+    const csv = capSummaryCsv(s).split("\r\n");
+    expect(csv[0]).toBe("Bloc;Code;Culture;Précision;Libellé de la précision;Parcelles;Surface (ha)");
+    expect(csv[1]).toMatch(/^Terres arables;BTH;.*;001;.*;2;2,23$/);
+    expect(csv.at(-2)).toBe("Total;;;;;;5,13");
+  });
+});
