@@ -13,6 +13,10 @@ Chaque point se lit ainsi : **titre** : description. *nature · priorité · sou
 
 **Numérotation :** les points 1 à 94 gardent leur numéro du 12/11. Les points nouveaux commencent à 95 et sont rangés dans leur thème.
 
+## Mise à jour du 2026-12-08
+
+- **Démonstration sur les données de la ferme pilote viticole** (instance locale, données hors dépôt) : quatre points d'amélioration relevés avec l'exploitant, nouveaux points 164 à 167 (thèmes 3, 4 et 6).
+
 ## Mise à jour du 2026-12-06
 
 - **Vigne et chai (VI1 à VI14, PR #193 à #213 et la PR de VI14)** : import du CVI rapproché du cadastre et de la PAC, plantations, étape « Vigne » de l'assistant, interventions viticoles, cahier des charges Cognac, vendange, vinification, distillation, entonnage, stock en alcool pur, API, MCP et synchro mobile (`docs/vigne.md`, `docs/chai.md`). Point 88 fait ; nouveaux points 151 à 163 (thème 19).
@@ -178,6 +182,8 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 102. **Coût de main-d'œuvre**, à rouvrir avec le coût des chantiers. *évolution · P3 · besoins_equipe_personnes §6*
 103. **Export de paie des temps de travaux**. *évolution · P3 · besoins_equipe_personnes décision 8*
 104. ~~**Décision §7.1 de `docs/interventions.md`**~~ : **fait**. Elle renvoie à `docs/equipe-personnes-design.md` depuis la revue du 12/11. *doc · P2 · besoins_equipe_personnes §7*
+164. **Interventions préférées par type** : quand on choisit un type d'intervention, proposer les interventions préférées de la ferme pour ce type (intrants et doses, matériels, équipe, reprises des saisies précédentes), la plus utilisée en tête de liste ; possibilité d'en marquer une en favori. *évolution · P2 · recette avec l'exploitant viticole du 08/12*
+165. **Renommer une parcelle et ses cultures en cascade** : au nommage ou au renommage d'une parcelle portant des cultures, proposer de renommer les cultures liées d'après la parcelle (une culture : « Grande pièce » ; deux cultures : « Grande pièce 1 », « Grande pièce 2 »). Les cultures (`productions`) n'ont pas de nom propre aujourd'hui : il faut l'ajouter, avec ce nom par défaut, sans écraser un nom saisi à la main. *évolution · P2 · recette avec l'exploitant viticole du 08/12*
 
 ## 4. Phyto et registre
 
@@ -185,6 +191,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 15. **Figer le format réglementaire** : dose en kg/hL ou L/hL, séparateur GPS, libellé BBCH. Le contrôle de Luhn du SIRET est fait (« Ma ferme » F1). *décision · P2 · specs §23.8*
 16. **Cas B à D de l'arrêté**, prestation de service, délai de rentrée anticipée, volume de bouillie. *évolution · P3 · phyto.md*
 17. ~~**Reprise du SIRET depuis Ekylibre**~~ : **fait le 2026-11-13**. L'import reprend l'identité de la ferme (SIRET, TVA, NAF, forme juridique, adresse), sans écraser ce qui est déjà saisi (« Ma ferme » F3). *évolution · P3 · specs §8.3*
+166. **ZNT bâtiments dans la pulvérisation** : en plus de la ZNT près de l'eau (points de prélèvement, bassins, cours d'eau), contrôler la distance aux bâtiments (habitations, lieux accueillant des personnes vulnérables, bâtiments d'élevage…), avec un réglage de la ferme par nature de bâtiment (par exemple 20 m ou 50 m) et la possibilité de l'ajuster par produit. Proposer de réduire la zone travaillée en recalculant automatiquement la surface : parcelle moins la bande de ZNT (bâtiments et eau), reprise dans la dose totale et le registre. Aujourd'hui, la bande ne vient que de la ZNT eau des produits et sert à l'affichage et au contrôle. *évolution · P2 · recette avec l'exploitant viticole du 08/12, ADR-10 (bâtiments)*
 
 ## 5. Fertilisation
 
@@ -208,6 +215,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 32. **Rattacher les fluides préconisés à des articles**. *évolution · P3 · materiels.md*
 33. **Relevés** : le motif de correction manque dans la colonne Note, et un cadre vide s'affiche. *bug · P3 · plan_de_test §8*
 34. **Fréquence des alertes d'entretien** : horaire ou quotidienne. *décision · P3 · specs §23.6*
+167. **Caractéristiques de pulvérisation d'un matériel** : capacité de la cuve (l), débit de chantier (ha/h), volume par hectare habituel (l/ha), nombre de rampes ou largeur réelle, pour préparer la bouillie à l'intervention : nombre de cuves, quantité de produit par cuve, durée du chantier. Aujourd'hui, un pulvérisateur n'a que sa largeur de travail. Rejoint le volume de bouillie du point 16. *évolution · P2 · recette avec l'exploitant viticole du 08/12*
 
 ## 7. GPS et attelages
 
