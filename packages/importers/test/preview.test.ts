@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildPreview, emptyBundle, isBlocked, type BundleParcel, type BundleWorkUnit, type ImportBundle } from "../src/index.js";
+import { buildPreview, emptyBundle, isBlocked, refreshSiret, type BundleParcel, type BundleWorkUnit, type ImportBundle } from "../src/index.js";
 
 const parcel = (key: string, areaM2: number, aeeUsage: string | null): BundleParcel => ({
   key,
@@ -81,6 +81,18 @@ describe("aperçu d'un fichier", () => {
     const confirmed = buildPreview({ format: "geofolia", bundle: bundle() }, { ...other, decisions: { confirmSiret: true } });
     expect(isBlocked(confirmed)).toBe(false);
     expect(confirmed.warnings[0]?.level).toBe("info");
+  });
+
+  it("aperçu enregistré remis à jour quand le SIRET de la ferme est corrigé", () => {
+    const blocked = buildPreview({ format: "geofolia", bundle: bundle() }, { ...ctx, farmSiret: "12345678901234" });
+    const fixed = refreshSiret(blocked, "40000000000003", false);
+    expect(fixed.farm.siretMatches).toBe(true);
+    expect(isBlocked(fixed)).toBe(false);
+    expect(fixed.warnings.filter((w) => w.message.includes("SIRET"))).toEqual([]);
+    const confirmed = refreshSiret(blocked, "12345678901234", true);
+    expect(isBlocked(confirmed)).toBe(false);
+    expect(confirmed.warnings.filter((w) => w.message.includes("SIRET"))).toHaveLength(1);
+    expect(isBlocked(refreshSiret(confirmed, "12345678901234", false))).toBe(true);
   });
 
   it("sans SIRET dans la ferme, aucun contrôle", () => {
