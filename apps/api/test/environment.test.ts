@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { checkEnvironment, checkIssuer, EnvironmentMismatch, helpUrl } from "../src/environment.js";
+import { supportConfig } from "../src/support.js";
 
 /** APP_ENVIRONMENT : recette ou production, vérifié au démarrage (conception du staging, C-6). */
 describe("environnement de la plateforme", () => {
@@ -47,6 +48,40 @@ describe("environnement de la plateforme", () => {
     vi.stubEnv("ZAMMAD_HELP_URL", "https://support.ekylibre.farm/#customer_ticket_new");
     const res = await createApp().request("/api/v1/environment");
     expect(await res.json()).toEqual({ name: "staging", helpUrl: "https://support.ekylibre.farm/#customer_ticket_new" });
+  });
+
+  it("/api/v1/environment : formulaire d'aide quand billing est configuré", async () => {
+    vi.stubEnv("APP_ENVIRONMENT", "staging");
+    vi.stubEnv("FOURMY_SMTP_FROM", "noreply@ekylibre-dev.com");
+    vi.stubEnv("ZAMMAD_HELP_URL", "mailto:support-staging@ekylibre.com");
+    vi.stubEnv("BILLING_SUPPORT_URL", "http://billing:8000");
+    vi.stubEnv("BILLING_SUPPORT_API_KEY", "cle");
+    const res = await createApp().request("/api/v1/environment");
+    expect(await res.json()).toEqual({ name: "staging", helpUrl: "mailto:support-staging@ekylibre.com", support: "form" });
+    // Une seule des deux variables : pas de formulaire.
+    vi.stubEnv("BILLING_SUPPORT_API_KEY", "");
+    expect(await (await createApp().request("/api/v1/environment")).json()).toEqual({ name: "staging", helpUrl: "mailto:support-staging@ekylibre.com" });
+  });
+
+  it("formulaire d'aide : jamais hors recette", () => {
+    vi.stubEnv("APP_ENVIRONMENT", "production");
+    vi.stubEnv("FOURMY_SMTP_FROM", "noreply@ekylibre.farm");
+    vi.stubEnv("BILLING_SUPPORT_URL", "http://billing:8000");
+    vi.stubEnv("BILLING_SUPPORT_API_KEY", "cle");
+    expect(supportConfig()).toBeNull();
+    vi.stubEnv("APP_ENVIRONMENT", "staging");
+    vi.stubEnv("FOURMY_SMTP_FROM", "");
+    expect(supportConfig()).toEqual({ url: "http://billing:8000", apiKey: "cle" });
+    vi.stubEnv("BILLING_SUPPORT_URL", "ftp://billing");
+    expect(supportConfig()).toBeNull();
+  });
+
+  it("/api/v1/support/tickets : 404 hors recette, 401 sans session en recette", async () => {
+    vi.stubEnv("APP_ENVIRONMENT", "");
+    expect((await createApp().request("/api/v1/support/tickets", { method: "POST" })).status).toBe(404);
+    vi.stubEnv("APP_ENVIRONMENT", "staging");
+    vi.stubEnv("FOURMY_SMTP_FROM", "");
+    expect((await createApp().request("/api/v1/support/tickets", { method: "POST" })).status).toBe(401);
   });
 
   it.each([

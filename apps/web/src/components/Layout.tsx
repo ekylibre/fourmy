@@ -44,7 +44,8 @@ import type { AccessModule } from "@fourmy/contracts";
 import { moduleOpen, useFarm, type MyFarm } from "../app/farm";
 import { useAt } from "../app/at";
 import { useDemo } from "../app/demo";
-import { useIsStaging, useStagingHelp } from "../app/environment";
+import { useIsStaging } from "../app/environment";
+import { StagingHelpButton } from "./StagingHelp";
 import { useControlAvailability } from "../features/certification/controls";
 import { useProposals } from "../features/proposals/queries";
 import { Timeline } from "./Timeline";
@@ -261,7 +262,6 @@ export function Layout() {
   const farm = useFarm();
   const demo = useDemo().data;
   const staging = useIsStaging();
-  const help = useStagingHelp();
   const [opened, { toggle, close }] = useDisclosure();
   const { day } = useAt();
   const availability = useControlAvailability(
@@ -322,11 +322,7 @@ export function Layout() {
                 </Badge>
               </Tooltip>
             )}
-            {staging && help && (
-              <Anchor href={help} target="_blank" rel="noopener noreferrer" size="sm" c="brique">
-                Aide de la recette
-              </Anchor>
-            )}
+            {staging && <StagingHelpButton farmId={farm.id} />}
             {demo && (
               <Tooltip
                 label={`Démonstration (jeu ${demo.version}, licence CC BY-SA 4.0) : données remises à zéro chaque nuit`}

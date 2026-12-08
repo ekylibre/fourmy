@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { Wordmark } from "@fourmy/ui-lyvre";
 import { useDemo, type DemoLogin } from "../../app/demo";
-import { useIsStaging, useStagingHelp } from "../../app/environment";
+import { mailtoAddress, useIsStaging, useStagingHelp } from "../../app/environment";
 import { ALTCHA_REFUSED, DEV_EMAIL, sessionQuery, signIn, signInWithSso, ssoRefusal, useSso } from "../../app/session";
 import { DemoAltcha, type DemoAltchaHandle } from "./DemoAltcha";
 
@@ -144,9 +144,19 @@ export function LoginPage() {
                     <>
                       {" "}
                       Une question ?{" "}
-                      <Anchor href={help} target="_blank" rel="noopener noreferrer" inherit>
-                        Écrire au support de la recette
-                      </Anchor>
+                      {/* mailto : même onglet (un nouvel onglet resterait vide), adresse en clair. */}
+                      {mailtoAddress(help) ? (
+                        <>
+                          <Anchor href={help} inherit>
+                            Écrire au support de la recette
+                          </Anchor>{" "}
+                          (<Code>{mailtoAddress(help)}</Code>)
+                        </>
+                      ) : (
+                        <Anchor href={help} target="_blank" rel="noopener noreferrer" inherit>
+                          Écrire au support de la recette
+                        </Anchor>
+                      )}
                     </>
                   )}
                 </Alert>
