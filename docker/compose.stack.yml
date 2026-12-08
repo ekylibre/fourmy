@@ -122,6 +122,8 @@ services:
     extra_hosts:
       - "id.ekylibre.farm:${LAN_TRAEFIK_IP:-10.22.10.11}"
       - "fourmy.ekylibre-dev.com:${LAN_TRAEFIK_IP:-10.22.10.11}"
+      # Formulaire « Aide de la recette » : billing (mode test) joint par le Traefik du LAN.
+      - "billing.ekylibre-dev.com:${LAN_TRAEFIK_IP:-10.22.10.11}"
     deploy:
       replicas: 1
       <<: *on-node
