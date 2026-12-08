@@ -185,7 +185,7 @@ async function covers(tx: Tx, year: number): Promise<Record<string, CapParcelCov
  * Codes PAC des années passées, par parcelle Fourmy : déclarations déposées,
  * sinon cultures saisies ou importées, sinon références RPG.
  */
-async function history(tx: Tx, year: number, parcelIds: string[]) {
+export async function capHistory(tx: Tx, year: number, parcelIds: string[]) {
   const out: Record<string, Record<number, string | null>> = {};
   if (!parcelIds.length) return out;
   const list = await rows<{ land_parcel_id: string; year: number; code: string | null }>(
@@ -355,7 +355,7 @@ export async function prepareCapDeclaration(db: Database, farmId: string, year: 
       outside: await outside(tx, parcelIds),
       crops: cropOf,
       covers: await covers(tx, year),
-      history: await history(tx, year, parcelIds),
+      history: await capHistory(tx, year, parcelIds),
     });
     const landscape = await write(tx, farmId, declarationId, draft, mode, base ?? null);
     const preparedFrom = { declarationId: base?.declarationId ?? null, cropPlan: plan ?? null, at: new Date().toISOString() };

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { geoJsonGeometry, isoDateTime, uuid } from "./primitives.js";
+import { controlFinding } from "./certification.js";
 
 /**
  * Déclaration PAC (lot PA2, claudedocs/conception_pac.md §3) : la
@@ -164,3 +165,62 @@ export const capPrepareResult = z.object({
   }),
 });
 export type CapPrepareResult = z.infer<typeof capPrepareResult>;
+
+/*
+ * Écritures sur le brouillon (lot PA5) : chaque écriture porte la révision
+ * lue (`If-Match`), l'incrémente et rend les contrôles recalculés dans la
+ * même transaction.
+ */
+const capCode = z.string().regex(/^[A-Z0-9]{3}$/);
+const capPrecision = z.string().regex(/^\d{3}$/);
+const surface = geoJsonGeometry.refine((g) => g.type === "Polygon" || g.type === "MultiPolygon", "Polygone attendu.");
+
+export const capIsletWrite = z.object({
+  number: z.number().int().positive().optional(),
+  communeInsee: z.string().regex(/^[0-9AB]{5}$/).nullable().optional(),
+  geometry: surface.optional(),
+  /** Motif du changement de contour : exigé quand la géométrie change. */
+  changeReason: z.string().trim().min(3).max(500).optional(),
+});
+export type CapIsletWrite = z.infer<typeof capIsletWrite>;
+
+export const capParcelWrite = z.object({
+  isletId: uuid.optional(),
+  number: z.number().int().positive().optional(),
+  cropCode: capCode.nullable().optional(),
+  precision: capPrecision.nullable().optional(),
+  secondaryCode: capCode.nullable().optional(),
+  seedProduction: z.boolean().optional(),
+  iae: z.boolean().optional(),
+  noPhyto: z.boolean().optional(),
+  attachedNumber: z.number().int().positive().nullable().optional(),
+  geometry: surface.optional(),
+});
+export type CapParcelWrite = z.infer<typeof capParcelWrite>;
+
+export const capLandscapeWrite = z.object({
+  kind: z.enum(["sna", "zdh"]).optional(),
+  type: z.string().regex(/^[A-Z][0-9]$/).nullable().optional(),
+  widthM: z.number().positive().max(1000).nullable().optional(),
+  geometry: geoJsonGeometry.optional(),
+  changeReason: z.string().trim().max(500).nullable().optional(),
+});
+export type CapLandscapeWrite = z.infer<typeof capLandscapeWrite>;
+
+/** `POST …/fixes` : corrections proposées pour IP15 (rogner), IP04 (créer une parcelle), IP14 (retirer la partie commune). */
+export const capFixRequest = z.discriminatedUnion("rule", [
+  z.object({ rule: z.literal("IP15"), parcelId: uuid }),
+  z.object({ rule: z.literal("IP04"), isletId: uuid }),
+  /** La partie commune est retirée de `trimId`, `keepId` reste entière. */
+  z.object({ rule: z.literal("IP14"), keepId: uuid, trimId: uuid }),
+]);
+export type CapFixRequest = z.infer<typeof capFixRequest>;
+
+export const capWriteResult = z.object({
+  revision: z.number().int(),
+  /** Objet créé ou modifié, s'il en reste un. */
+  id: uuid.nullable(),
+  blocking: z.number().int(),
+  findings: z.array(controlFinding),
+});
+export type CapWriteResult = z.infer<typeof capWriteResult>;

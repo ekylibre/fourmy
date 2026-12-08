@@ -85,3 +85,79 @@ Pour chaque parcelle PAC :
 Les points à vérifier (`toCheck`) et l'âge de l'herbe (`grassAge`) sont rendus
 avec chaque parcelle. La déclaration note d'où elle a été préparée
 (`preparedFrom` : déclaration de départ, version de l'assolement).
+
+## Contrôles et corrections (lot PA5)
+
+`GET /cap/declarations/:year/checks?status=draft|filed` recalcule les contrôles
+d'une déclaration ; `neighbours=1` interroge en plus le RPG publié. Chaque
+constat garde le code de l'alerte telepac (`pac.IP03`, `pac.SN06`…), le
+niveau (`danger` pour une alerte bloquante, `warning` pour une informative),
+les objets en cause (`refs.capIds`) et l'emprise à centrer sur la carte
+(`location.bbox`, WGS 84). Les calculs se font en Lambert 93.
+
+| Alerte | Contrôle | Seuil |
+|---|---|---|
+| IP03 / IP14 | îlots, parcelles en chevauchement | plus de 50 m² en commun |
+| IP04 | îlot non couvert par ses parcelles | plus de 50 m² |
+| IP15 | parcelle hors de son îlot | plus de 1 m² |
+| IP10 | bordure qui ne touche pas sa parcelle de rattachement | 5 cm |
+| PP02 | prairie permanente sans ZDH | plus de 50 m² |
+| SN22 | SNA de même type superposées | plus de 1 m² |
+| SN17 | largeur de haie incalculable | — |
+| SN19 | arbres isolés par hectare de parcelle | plus de 100 |
+| SN06 | bosquet de plus de 50 ares ; haie de plus de 20 m de large ; forêt de moins de 50 ares (informative) | — |
+| IP08, IP07, SN18 | îlots, parcelles de mêmes caractéristiques, SNA de même type contigus | limite commune de plus de 1 m |
+| RP02 / RP03 | îlot de moins d'un are, parcelle de moins de 50 m² | — |
+| PP09 | ZDH superposées | plus de 1 m² |
+| 610, précision, ZC01 à ZC07 | attributs (domaine, `capAttributeFindings`) | âge de l'herbe : 5 ans |
+
+Au-delà de telepac :
+
+- **écart de surface** : les parcelles PAC d'une parcelle de la ferme
+  s'écartent de plus de 5 % de sa surface au 1er juin (`pac.area-gap`) ;
+- **îlots voisins** : une parcelle du RPG publié (2024) recoupe un îlot sur
+  plus de 50 m² mais se trouve surtout hors des îlots de la ferme
+  (`pac.rpg-neighbour`, informatif : le RPG a plusieurs années de retard).
+
+Limites :
+
+- la largeur d'une haie n'est pas dans le dossier : Fourmy la calcule (le
+  rectangle de même surface et même périmètre) quand elle n'est pas saisie ;
+- le nombre d'arbres d'un alignement n'est pas dans le dossier : la partie de
+  SN19 qui le concerne n'est pas vérifiée ;
+- la **mare de plus de 50 ares** (n°816) n'est pas contrôlée : les codes des
+  types de SNA ne sont pas publiés, et le dossier pilote, accepté par telepac,
+  porte un B3 de 61 ares. B3 n'est donc pas, ou pas seulement, la mare de la
+  table déduite à l'import.
+
+### Écritures sur le brouillon
+
+Le brouillon (jamais la déclaration déposée) se modifie par le responsable de
+la ferme :
+
+- `POST /cap/declarations/:year/islets|parcels|landscape` ;
+- `PATCH /cap/declarations/:year/islets|parcels|landscape/:id` ;
+- `DELETE /cap/declarations/:year/islets|parcels|landscape/:id` (un îlot
+  emporte ses parcelles).
+
+Chaque écriture porte la révision lue en `If-Match` (428 sans, 412 si elle est
+périmée, avec la révision courante), incrémente la révision (`ETag`) et rend
+les contrôles recalculés dans la même transaction. Changer le contour d'un
+îlot exige un motif (`changeReason`) et le marque `modified`. Les écritures
+sont journalisées (`audit_log`).
+
+### Corrections proposées
+
+`POST /cap/declarations/:year/fixes`, journalisées (`fix:IP15`…) :
+
+| Alerte | Correction |
+|---|---|
+| IP15 | la parcelle est rognée à son îlot |
+| IP04 | la partie de l'îlot sans parcelle devient une parcelle, culture à renseigner (n°610) |
+| IP14 | la partie commune est retirée de `trimId` ; `keepId` reste entière |
+
+### Export du brouillon
+
+`export.xml?status=draft` exporte le brouillon s'il ne porte aucune alerte
+bloquante ; sinon 409 avec la liste (`findings`). La déclaration déposée est
+toujours réexportée telle quelle.

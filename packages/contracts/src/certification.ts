@@ -52,8 +52,12 @@ export const controlFinding = z.object({
       parcelIds: z.array(z.string()).optional(),
       interventionIds: z.array(z.string()).optional(),
       articleIds: z.array(z.string()).optional(),
+      /** Déclaration PAC : îlots, parcelles PAC et éléments du paysage en cause (lot PA5). */
+      capIds: z.array(z.string()).optional(),
     })
     .default({}),
+  /** Emprise à centrer sur la carte : [ouest, sud, est, nord] en WGS 84 (lot PA5). */
+  location: z.object({ bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]) }).optional(),
   missing: z.array(controlMissing).optional(),
   /** Texte, version et emplacement de la règle. */
   source: z.string(),

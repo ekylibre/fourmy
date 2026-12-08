@@ -1,14 +1,15 @@
 import { sql } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
 import { writeTelepac, type CapExportModel, type CapRaw, type TelepacFile } from "@fourmy/importers";
+import type { ControlFinding } from "@fourmy/contracts";
 import { Conflict, NotFound } from "../routes/helpers.js";
+import { blockingOf, runCapChecks } from "./cap-checks.js";
 
 /**
  * Modèle d'export telepac d'une déclaration (lot PA3, conception_pac.md §8.1) :
  * coordonnées Lambert 93 d'origine (`geom_l93`), sinon la projection de la
- * géométrie WGS 84, au millimètre. Pour l'heure, la déclaration déposée
- * seulement (réexport tel quel) ; l'export d'un brouillon vient en PA6, le
- * refus sur alertes bloquantes en PA5.
+ * géométrie WGS 84, au millimètre. La déclaration déposée est réexportée
+ * telle quelle ; un brouillon n'est exporté que sans alerte bloquante (PA5).
  */
 
 const rows = async <T>(tx: Tx, q: ReturnType<typeof sql>) => (await tx.execute(q)) as unknown as T[];
@@ -17,14 +18,27 @@ const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number
 const isRaw = (v: unknown): v is CapRaw => !!v && typeof v === "object" && "unread" in v;
 const rawPart = (v: unknown) => (isRaw(v) ? v : undefined);
 
-export async function capExportModelFromDb(tx: Tx, year: number): Promise<{ model: CapExportModel; pacage: string | null }> {
+/** Export refusé : le brouillon porte des alertes bloquantes (409, avec la liste). */
+export class CapBlocking extends Conflict {
+  constructor(readonly findings: ControlFinding[]) {
+    super(`${findings.length} alerte(s) bloquante(s) : corrigez-les avant d'exporter le brouillon.`);
+  }
+}
+
+export type CapExportStatus = "filed" | "draft";
+
+export async function capExportModelFromDb(
+  tx: Tx,
+  year: number,
+  status: CapExportStatus = "filed",
+): Promise<{ model: CapExportModel; pacage: string | null; declarationId: string }> {
   const [d] = await rows<{ id: string; pacage: string | null; xsd: string | null; raw: Record<string, unknown> }>(
     tx,
-    sql`SELECT id, pacage, xsd, raw FROM cap_declarations WHERE year = ${year} AND status = 'filed'`,
+    sql`SELECT id, pacage, xsd, raw FROM cap_declarations WHERE year = ${year} AND status = ${status} ORDER BY created_at DESC LIMIT 1`,
   );
-  if (!d) throw new NotFound(`Aucune déclaration PAC déposée pour ${year}.`);
+  if (!d) throw new NotFound(status === "filed" ? `Aucune déclaration PAC déposée pour ${year}.` : `Aucun brouillon de déclaration PAC pour ${year}.`);
   // Reprise des références PAC (migration 0100) : ni demandeur ni XML d'origine à réécrire.
-  if ("backfill" in d.raw) {
+  if (status === "filed" && "backfill" in d.raw) {
     throw new Conflict(`Déclaration ${year} reprise des références PAC, sans le dossier d'origine : réimportez le dossier TelePAC pour pouvoir la réexporter.`);
   }
 
@@ -112,13 +126,23 @@ export async function capExportModelFromDb(tx: Tx, year: number): Promise<{ mode
       raw: rawPart(l.raw),
     })),
   };
-  return { model, pacage: d.pacage };
+  return { model, pacage: d.pacage, declarationId: d.id };
 }
 
-/** Dossier telepac de la déclaration déposée d'une campagne, avec le nom de fichier proposé. */
-export async function exportCapDeclaration(db: Database, farmId: string, year: number): Promise<TelepacFile & { fileName: string }> {
+/** Dossier telepac d'une campagne (déposé, ou brouillon contrôlé), avec le nom de fichier proposé. */
+export async function exportCapDeclaration(
+  db: Database,
+  farmId: string,
+  year: number,
+  status: CapExportStatus = "filed",
+): Promise<TelepacFile & { fileName: string }> {
   return withFarm(db, farmId, async (tx) => {
-    const { model, pacage } = await capExportModelFromDb(tx, year);
-    return { ...writeTelepac(model), fileName: `telepac-${pacage ?? "dossier"}-${year}.xml` };
+    const { model, pacage, declarationId } = await capExportModelFromDb(tx, year, status);
+    if (status === "draft") {
+      const blocking = blockingOf(await runCapChecks(tx, declarationId, year));
+      if (blocking.length) throw new CapBlocking(blocking);
+    }
+    const suffix = status === "draft" ? "-brouillon" : "";
+    return { ...writeTelepac(model), fileName: `telepac-${pacage ?? "dossier"}-${year}${suffix}.xml` };
   });
 }

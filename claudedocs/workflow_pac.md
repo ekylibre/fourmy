@@ -252,3 +252,11 @@ flowchart LR
   - `activities.cap_code` modifiable par `PUT /activities/:id` (route existante, et non un PATCH) et rendu (`activity.cap`), contrôlé sur la notice 2026 ;
   - le brouillon reprend le `raw` de la déclaration de départ (demandeur, effectifs, demandes d'aides) : à revoir avant l'export (PA6) ;
   - tests : 12 de domaine, 3 d'intégration (brouillon 2027 de la ferme pilote, update, paramètres) ; suite complète verte (82 tâches).
+- **PA5** (08/12, branche `feat/pac-pa5-checks`) :
+  - contrat : `refs.capIds` et `location.bbox` (optionnels) sur les constats ; écritures (`capIsletWrite`, `capParcelWrite`, `capLandscapeWrite`), corrections (`capFixRequest`), réponse commune (`capWriteResult`) ;
+  - domaine `cap/checks.ts` : n°610, code inconnu, précision, bordure sans rattachement, JAC IAE sans « sans phyto », ZC01, ZC03, ZC03b, ZC05, ZC07 (âge de l'herbe tiré de l'historique) ;
+  - dépôt `cap-checks.ts` : tables de travail Lambert 93 indexées, une requête par alerte (IP03, IP14, IP04, IP15, IP10, PP02, SN22, SN17, SN19, SN06 ; IP08, IP07, RP02, RP03, SN18, SN06 forêt, PP09), écart de surface de plus de 5 %, îlots RPG 2024 voisins (`neighbours=1`, `na` si API Carto injoignable) ; `GET …/checks` ;
+  - **écarts au plan** : la largeur des haies et le nombre d'arbres alignés ne sont pas dans le dossier (largeur calculée par Fourmy ; SN19 limité aux arbres isolés) ; n°816 (mare de plus de 50 ares) **non contrôlé**, le dossier pilote accepté par telepac portant un B3 de 61 ares ;
+  - écritures `cap-edit.ts` : POST, PATCH, DELETE des îlots, parcelles et éléments du paysage du brouillon, `If-Match` (428, 412), motif exigé au changement de contour (`modified`), journal ; corrections IP15, IP04, IP14 journalisées (`fix:…`) ;
+  - export du brouillon (`export.xml?status=draft`), refusé en 409 avec les alertes bloquantes ;
+  - tests : 9 de domaine, 15 d'intégration (chaque alerte de part et d'autre de son seuil, enveloppes convexes → IP03 et IP04, ferme pilote sans alerte bloquante, export refusé, écritures et corrections) ; **performance : 271 ms** pour 100 îlots, 300 parcelles et 500 SNA (base locale).
