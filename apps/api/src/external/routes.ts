@@ -251,6 +251,8 @@ export const CLOSED_ROUTES: Readonly<Record<string, string>> = {
   "/crop-model": "modèle de culture (écran interne)",
   "/land-parcels/:id/crop-model": "modèle de culture (écran interne)",
   "/land-parcels/:id/modulation-dates": "écran interne",
+  "/cap/declarations": "déclaration PAC (non ouverte aux accès externes, lot PA2)",
+  "/cap/declarations/:year": "déclaration PAC (non ouverte aux accès externes, lot PA2)",
   "/crop-plans/:year/context": "écran interne de l'assolement",
   "/crop-plans/:year/eco-context": "écran interne de l'assolement",
   "/crop-plans/:year/eco-previous": "écran interne de l'assolement",

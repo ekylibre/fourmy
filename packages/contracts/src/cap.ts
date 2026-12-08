@@ -1,0 +1,111 @@
+import { z } from "zod";
+import { geoJsonGeometry, isoDateTime, uuid } from "./primitives.js";
+
+/**
+ * Déclaration PAC (lot PA2, claudedocs/conception_pac.md §3) : la
+ * déclaration d'une campagne, ses îlots, ses parcelles PAC et ses éléments
+ * du paysage. Géométries GeoJSON WGS 84 ; surfaces en m².
+ */
+
+/**
+ * - `filed` : déposée, venue d'un dossier telepac importé ;
+ * - `draft` : brouillon préparé dans Fourmy ;
+ * - `archived` : brouillon gardé après le réimport du dossier déposé.
+ */
+export const capDeclarationStatus = z.enum(["draft", "filed", "archived"]);
+export type CapDeclarationStatus = z.infer<typeof capDeclarationStatus>;
+
+/** Filiation de l'îlot avec l'îlot de référence de telepac. */
+export const capIsletFiliation = z.enum(["reference", "modified", "new"]);
+export type CapIsletFiliation = z.infer<typeof capIsletFiliation>;
+
+/** Origine d'une parcelle PAC : fichier importé, tirée de l'assolement, dessinée. */
+export const capParcelOrigin = z.enum(["import", "derived", "manual"]);
+export type CapParcelOrigin = z.infer<typeof capParcelOrigin>;
+
+export const capParcel = z.object({
+  id: uuid,
+  number: z.number().int().positive(),
+  cropCode: z.string().nullable(),
+  precision: z.string().nullable(),
+  secondaryCode: z.string().nullable(),
+  seedProduction: z.boolean(),
+  iae: z.boolean(),
+  noPhyto: z.boolean(),
+  /** Bordure : numéro de la parcelle de rattachement. */
+  attachedNumber: z.number().int().nullable(),
+  variety: z.string().nullable(),
+  interRow: z.string().nullable(),
+  /** Surface admissible du fichier déposé. */
+  declaredAreaM2: z.number().nullable(),
+  /** Surface graphique, calculée en Lambert 93. */
+  areaM2: z.number(),
+  landParcelId: uuid.nullable(),
+  productionId: uuid.nullable(),
+  origin: capParcelOrigin,
+  geometry: geoJsonGeometry,
+});
+export type CapParcel = z.infer<typeof capParcel>;
+
+export const capIslet = z.object({
+  id: uuid,
+  number: z.number().int().positive(),
+  /** Numéro de l'îlot de référence (12 chiffres) ; null pour un nouvel îlot. */
+  reference: z.string().nullable(),
+  filiation: capIsletFiliation,
+  changeReason: z.string().nullable(),
+  communeInsee: z.string().nullable(),
+  areaM2: z.number(),
+  geometry: geoJsonGeometry,
+  parcels: z.array(capParcel),
+});
+export type CapIslet = z.infer<typeof capIslet>;
+
+export const capLandscapeItem = z.object({
+  id: uuid,
+  kind: z.enum(["sna", "zdh"]),
+  ref: z.string().nullable(),
+  creationRef: z.string().nullable(),
+  category: z.string().nullable(),
+  /** Type de SNA (« V4 »…). */
+  type: z.string().nullable(),
+  widthM: z.number().nullable(),
+  /** Densité de végétation (ZDH). */
+  density: z.string().nullable(),
+  featureId: uuid.nullable(),
+  geometry: geoJsonGeometry,
+});
+export type CapLandscapeItem = z.infer<typeof capLandscapeItem>;
+
+const declarationFields = {
+  id: uuid,
+  year: z.number().int(),
+  status: capDeclarationStatus,
+  revision: z.number().int(),
+  pacage: z.string().nullable(),
+  xsd: z.string().nullable(),
+  sourceImportId: uuid.nullable(),
+  /** Reprise d'un import antérieur à PA2 : sans attributs bruts, à réimporter pour l'aller-retour. */
+  backfilled: z.boolean(),
+  updatedAt: isoDateTime,
+};
+
+/** Résumé d'une déclaration (liste). */
+export const capDeclarationSummary = z.object({
+  ...declarationFields,
+  isletCount: z.number().int(),
+  parcelCount: z.number().int(),
+});
+export type CapDeclarationSummary = z.infer<typeof capDeclarationSummary>;
+
+/** `GET /cap/declarations`. */
+export const capDeclarationList = z.object({ declarations: z.array(capDeclarationSummary) });
+export type CapDeclarationList = z.infer<typeof capDeclarationList>;
+
+/** `GET /cap/declarations/:year` : la déclaration de la campagne (`?status=`, déposée par défaut). */
+export const capDeclaration = z.object({
+  ...declarationFields,
+  islets: z.array(capIslet),
+  landscape: z.array(capLandscapeItem),
+});
+export type CapDeclaration = z.infer<typeof capDeclaration>;

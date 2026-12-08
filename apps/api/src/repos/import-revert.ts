@@ -134,6 +134,9 @@ export async function revertRun(db: Database, farmId: string, runId: string): Pr
       if (left.length) report.kept.push({ entity: step.entity, count: left.length, reason: step.reason });
       for (const id of left) kept.add(id);
     }
+    // Déclaration PAC déposée créée par l'import (lot PA2) : îlots, parcelles et éléments suivent (cascade).
+    const declarations = await rows<{ id: string }>(tx, sql`DELETE FROM cap_declarations WHERE source_import_id = ${runId} RETURNING id`);
+    report.deleted.cap_declaration = declarations.length;
     // Références PAC posées par l'import (dossier TelePAC).
     const refs = await rows<{ id: string }>(tx, sql`DELETE FROM parcel_references WHERE attrs->>'runId' = ${runId} RETURNING id`);
     report.deleted.parcel_reference = refs.length;

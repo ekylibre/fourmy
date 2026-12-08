@@ -233,3 +233,9 @@ flowchart LR
   - contrôle croisé avec Lexicon 2026 : 143 codes de part et d'autre, **aucun écart** ;
   - **écart BCAE 7** : les légumineuses de l'exemption sont maintenant la liste 1.3 (22 codes). MLC et MPC, en liste 1.4, n'y sont plus ; ils restent des précédents à éviter pour la féverole. Point ouvert 128 réduit au barème de la plaine du Rhin ;
   - tests : 52 dans `certification-refs`, suite complète verte (82 tâches).
+- **PA2** (08/12, branche `feat/pac-pa2-tables`) :
+  - migration `0100_cap_declarations.sql` : `cap_declarations`, `cap_islets`, `cap_parcels`, `cap_landscape_items` (RLS par ferme, politique `activity_scope` sur `cap_parcels` par la parcelle reliée) ; reprise des références PAC et du paysage importés avant la migration (`raw.backfill`), rejouable sans doublon. Sur la base locale : 1 déclaration, 19 îlots, 41 parcelles, 355 éléments ;
+  - lecteur telepac : déclaration complète dans le bundle (`capDeclaration`), Lambert 93 d'origine, culture secondaire, semences, IAE, rattachement des bordures, fragments XML non lus par nœud (`raw.unread`). Fichier anonymisé : 4 îlots, 16 parcelles, 129 SNA, 6 ZDH, 6 parcelles engagées en MAEC ;
+  - import (`import-cap.ts`) : déposée remplacée au réimport (brouillon intact), parcelles reliées aux parcelles et cultures retenues par le rapprochement ; annulation de l'import → déclaration retirée ;
+  - lecture : `GET /cap/declarations`, `GET /cap/declarations/:year?status=` (GeoJSON WGS 84, surfaces en Lambert 93), routes fermées aux accès externes ;
+  - tests : 5 de lecteur, 6 d'intégration (import, isolation RLS, paramètres, réimport, annulation, reprise) ; suite complète verte (82 tâches).

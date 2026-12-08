@@ -88,6 +88,11 @@ Ce que devient le dossier PAC exporté de TelePAC (XML « Echanges-producteur »
 | Îlot, parcelle PAC | références `cap_islet` et `cap` de chaque parcelle recouverte (5 % de la plus petite surface au moins), avec la surface commune, le code culture et la surface admissible |
 | SNA, ZDH | éléments du paysage déclarés (`farm_landscape_features`) : couche « Éléments déclarés à la PAC » de la carte, `GET /landscape-features` ; une SNA créée dans la campagne, sans `numeroSna`, est gardée sous la référence `<campagne>-creation-<numeroSnacreationTas>` |
 | Effectifs animaux | mentionnés au rapport, non importés |
+| Dossier entier (lot PA2) | déclaration PAC **déposée** de la campagne (`cap_declarations`, îlots, parcelles PAC, SNA et ZDH) : `GET /cap/declarations`, `GET /cap/declarations/:year` ; coordonnées Lambert 93 d'origine et fragments XML non lus (demandeur, effectifs, demandes d'aides, MAEC…) gardés tels quels ; un réimport remplace la déposée de la campagne, l'annulation de l'import la retire |
+
+Les fermes importées avant la migration `0100` ont une déclaration reprise
+des références PAC (`backfilled`), sans géométrie Lambert 93 ni XML
+d'origine : **réimporter le dossier TelePAC** donne la déclaration complète.
 
 Types de SNA (le code d'origine est gardé ; table **déduite** d'un dossier
 réel 2026 d'après la géométrie et la largeur, les notices TelePAC décrivant

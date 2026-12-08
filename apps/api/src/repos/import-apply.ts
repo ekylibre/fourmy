@@ -7,6 +7,7 @@ import type { BundleParcel, ImportBundle } from "@fourmy/importers";
 import { completeInTx, planInTx } from "./interventions.js";
 import type { ReconcilePlan } from "./import-reconcile.js";
 import { attachSeedsIn, importAttachable } from "./seed-catalog.js";
+import { applyCapDeclaration, type CapDeclarationReport } from "./import-cap.js";
 
 /**
  * Écriture d'un import (lot IM2, claudedocs/conception_import_onboarding.md
@@ -25,6 +26,8 @@ export interface ImportReport {
     /** Références PAC posées sur les parcelles (une par parcelle recouverte). */
     capRefs: { islets: number; parcels: number };
     interventions: { created: number; failed: number; skipped: number; alreadyImported: number };
+    /** Déclaration PAC déposée (dossier TelePAC, lot PA2). */
+    capDeclaration?: CapDeclarationReport;
   };
   failures: { label: string; on: string; reason: string }[];
   skipped: { label: string; on: string; reason: string }[];
@@ -86,7 +89,7 @@ export async function applyPlan(tx: Tx, farmId: string, ctx: DomainCtx, runId: s
     compliance: { phytoDanger: 0, nitrateDanger: 0 },
     warnings: bundle.warnings.filter((w) => w.level !== "info").map(({ level, message }) => ({ level, message })),
   };
-  const tally = (key: keyof Omit<ImportReport["counts"], "campaigns" | "interventions" | "capRefs">, action: string) =>
+  const tally = (key: keyof Omit<ImportReport["counts"], "campaigns" | "interventions" | "capRefs" | "capDeclaration">, action: string) =>
     report.counts[key][action === "create" ? "created" : action === "link" ? "linked" : "skipped"]++;
 
   // Identité : seulement les champs vides (la valeur de Fourmy est gardée).
@@ -309,6 +312,10 @@ export async function applyPlan(tx: Tx, farmId: string, ctx: DomainCtx, runId: s
     }
     await link(tx, farmId, runId, ns, key, "person", p.personId, p.action === "create");
   }
+
+  // Déclaration PAC déposée (dossier TelePAC) : îlots, parcelles PAC et éléments du paysage, avec ce que Fourmy ne lit pas.
+  const cap = await applyCapDeclaration(tx, farmId, ctx, runId, bundle, plan);
+  if (cap) report.counts.capDeclaration = cap;
 
   // Interventions : mêmes fonctions que la saisie (contrôles phyto et nitrates compris).
   let n = 0;
