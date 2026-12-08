@@ -50,3 +50,38 @@ Une déclaration reprise (sans dossier d'origine) n'est pas réexportable
 Fourmy viendra avec PA6, après les contrôles de PA5. Le schéma XSD de la
 campagne n'étant pas encore disponible, le fichier n'est pas validé contre
 lui.
+
+## Préparation depuis l'assolement (lot PA4)
+
+`POST /cap/declarations/:year/prepare` (responsable de la ferme) construit le
+**brouillon** de la campagne sans saisie :
+
+- `{"mode": "create"}` : îlots, SNA et ZDH repris de la dernière déclaration
+  déposée (N-1 d'ordinaire) ; une parcelle PAC par parcelle de la ferme
+  (version au **1er juin N**) et par îlot qu'elle recoupe sur plus de 50 m² ;
+- `{"mode": "update"}` : après une nouvelle validation de l'assolement, seules
+  les parcelles PAC tirées de l'assolement sont recalculées ; îlots,
+  parcelles dessinées, bordures et paysage ne bougent pas.
+
+Pour chaque parcelle PAC :
+
+| Champ | Origine |
+|---|---|
+| Culture | code PAC de la culture en place au 1er juin : celui de l'import, sinon celui de l'activité (`capCode`, modifiable dans l'activité), sinon celui de sa production de référence |
+| Précision | celle de la parcelle de même emprise l'an passé si la culture n'a pas changé ; sinon la précision par défaut, **à vérifier** |
+| Culture secondaire | couvert semé au plus tard le 15/11 et en place jusqu'au 15/02 ; sans couvert, `A00` (terres arables seulement) ; mélange sans code déduit : **à choisir** |
+| Numéro | celui de la parcelle de même emprise (recouvrement mutuel ≥ 80 %), sinon le premier libre |
+| Âge de l'herbe | années consécutives en herbe, d'après les déclarations déposées, les cultures saisies ou importées et les références RPG |
+
+- Une culture hors de tout îlot donne un **nouvel îlot** proposé (« nouvelle
+  surface »), à accepter ou à rattacher à un îlot existant.
+- Bordures et jachères IAE de l'an passé sont reprises avec leurs cases si
+  leur emprise n'est pas reprise par une parcelle de la ferme.
+- Les engagements de l'an passé non lus par Fourmy (MAEC…) suivent la
+  parcelle quand la culture n'a pas changé.
+- Les haies de la BD TOPO près des îlots sans SNA à moins de 5 m sont
+  **proposées** dans la réponse (`report.hedges`), pas ajoutées.
+
+Les points à vérifier (`toCheck`) et l'âge de l'herbe (`grassAge`) sont rendus
+avec chaque parcelle. La déclaration note d'où elle a été préparée
+(`preparedFrom` : déclaration de départ, version de l'assolement).

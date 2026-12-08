@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
-import type { CapDeclaration, CapDeclarationList, CapDeclarationStatus } from "@fourmy/contracts";
+import type { CapDeclaration, CapDeclarationList, CapDeclarationStatus, CapToCheck } from "@fourmy/contracts";
 import { NotFound } from "../routes/helpers.js";
 
 /**
@@ -26,6 +26,7 @@ interface DeclRow {
   xsd: string | null;
   source_import_id: string | null;
   backfilled: boolean;
+  prepared_from: { declarationId: string | null; cropPlan: { id: string; version: number | null; status: string } | null; at: string } | null;
   updated_at: Date | string;
 }
 
@@ -38,11 +39,12 @@ const declFields = (d: DeclRow) => ({
   xsd: d.xsd,
   sourceImportId: d.source_import_id,
   backfilled: d.backfilled,
+  preparedFrom: d.prepared_from,
   updatedAt: iso(d.updated_at),
 });
 
 const DECL_COLUMNS = sql`d.id, d.year, d.status, d.revision, d.pacage, d.xsd, d.source_import_id,
-  (d.raw ? 'backfill') AS backfilled, d.updated_at`;
+  (d.raw ? 'backfill') AS backfilled, d.prepared_from, d.updated_at`;
 
 export async function listCapDeclarations(db: Database, farmId: string): Promise<CapDeclarationList> {
   return withFarm(db, farmId, async (tx) => {
@@ -75,12 +77,13 @@ export async function getCapDeclaration(db: Database, farmId: string, year: numb
       reference: string | null;
       filiation: "reference" | "modified" | "new";
       change_reason: string | null;
+      to_check: CapToCheck[] | null;
       commune_insee: string | null;
       area_m2: number;
       geometry: unknown;
     }>(
       tx,
-      sql`SELECT i.id, i.number, i.reference, i.filiation, i.change_reason, i.commune_insee, ${areaL93("i")} AS area_m2,
+      sql`SELECT i.id, i.number, i.reference, i.filiation, i.change_reason, i.raw->'prepare'->'toCheck' AS to_check, i.commune_insee, ${areaL93("i")} AS area_m2,
                  ST_AsGeoJSON(i.geom, 7)::json AS geometry
           FROM cap_islets i WHERE i.declaration_id = ${d.id} ORDER BY i.number`,
     );
@@ -102,12 +105,15 @@ export async function getCapDeclaration(db: Database, farmId: string, year: numb
       land_parcel_id: string | null;
       production_id: string | null;
       origin: "import" | "derived" | "manual";
+      grass_age: number | null;
+      to_check: CapToCheck[] | null;
       geometry: unknown;
     }>(
       tx,
       sql`SELECT p.id, p.islet_id, p.number, p.crop_code, p.precision, p.secondary_code, p.seed_production, p.iae, p.no_phyto,
                  p.attached_number, p.variety, p.inter_row, p.declared_area_m2, ${areaL93("p")} AS area_m2,
-                 p.land_parcel_id, p.production_id, p.origin, ST_AsGeoJSON(p.geom, 7)::json AS geometry
+                 p.land_parcel_id, p.production_id, p.origin,
+                 (p.raw->'prepare'->>'grassAge')::int AS grass_age, p.raw->'prepare'->'toCheck' AS to_check, ST_AsGeoJSON(p.geom, 7)::json AS geometry
           FROM cap_parcels p JOIN cap_islets i ON i.id = p.islet_id
           WHERE i.declaration_id = ${d.id} ORDER BY i.number, p.number`,
     );
@@ -149,6 +155,8 @@ export async function getCapDeclaration(db: Database, farmId: string, year: numb
         landParcelId: p.land_parcel_id,
         productionId: p.production_id,
         origin: p.origin,
+        grassAge: p.grass_age,
+        toCheck: p.to_check ?? [],
         geometry: p.geometry as CapDeclaration["islets"][number]["geometry"],
       });
       byIslet.set(p.islet_id, list);
@@ -161,6 +169,7 @@ export async function getCapDeclaration(db: Database, farmId: string, year: numb
         reference: i.reference,
         filiation: i.filiation,
         changeReason: i.change_reason,
+        toCheck: i.to_check ?? [],
         communeInsee: i.commune_insee,
         areaM2: Number(i.area_m2),
         geometry: i.geometry as CapDeclaration["islets"][number]["geometry"],

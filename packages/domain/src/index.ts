@@ -36,6 +36,7 @@ export * from "./spraying-conditions.js";
 export * from "./certification/index.js";
 export * from "./crop-plan/index.js";
 export * from "./seeds/index.js";
+export * from "./cap/index.js";
 export * from "./vine/index.js";
 export * from "./appellation/index.js";
 export * from "./cellar/index.js";

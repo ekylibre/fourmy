@@ -1,15 +1,17 @@
 import { Hono } from "hono";
-import { capDeclarationStatus } from "@fourmy/contracts";
-import type { Env } from "../context.js";
+import { capDeclarationStatus, capPrepareRequest } from "@fourmy/contracts";
+import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import { getCapDeclaration, listCapDeclarations } from "../repos/cap-declarations.js";
 import { exportCapDeclaration } from "../repos/cap-export.js";
-import { BadRequest, intQuery } from "./helpers.js";
+import { prepareCapDeclaration } from "../repos/cap-prepare.js";
+import { BadRequest, intQuery, problem } from "./helpers.js";
 
 /**
  * Déclaration PAC (lot PA2, claudedocs/conception_pac.md §9) : lecture par
  * les membres de la ferme ; réexport du dossier déposé au format telepac
- * (lot PA3). Préparation et contrôles viennent aux lots suivants.
+ * (lot PA3) ; préparation du brouillon depuis l'assolement par le responsable
+ * (lot PA4). Les contrôles viennent avec PA5.
  */
 export const capRoutes = new Hono<Env>()
   .get("/cap/declarations", async (c) => c.json(await listCapDeclarations(db(), c.get("farmId"))))
@@ -29,4 +31,12 @@ export const capRoutes = new Hono<Env>()
       "x-export-warnings": encodeURIComponent(file.warnings.join(" | ")),
       "cache-control": "private, no-cache",
     });
+  })
+  // Brouillon tiré de l'assolement : création, ou recalcul des parcelles tirées de l'assolement.
+  .post("/cap/declarations/:year/prepare", requireOwner, async (c) => {
+    const year = intQuery(c.req.param("year"), 0, 2000, 2100, "year");
+    const parsed = capPrepareRequest.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    const result = await prepareCapDeclaration(db(), c.get("farmId"), year, parsed.data.mode);
+    return c.json(result, parsed.data.mode === "create" ? 201 : 200);
   });

@@ -23,6 +23,13 @@ export type CapIsletFiliation = z.infer<typeof capIsletFiliation>;
 export const capParcelOrigin = z.enum(["import", "derived", "manual"]);
 export type CapParcelOrigin = z.infer<typeof capParcelOrigin>;
 
+/** Point à vérifier laissé par la préparation (lot PA4). */
+export const capToCheck = z.object({
+  code: z.enum(["precision", "crop-changed", "no-crop", "cover-code", "new-islet"]),
+  message: z.string(),
+});
+export type CapToCheck = z.infer<typeof capToCheck>;
+
 export const capParcel = z.object({
   id: uuid,
   number: z.number().int().positive(),
@@ -43,6 +50,9 @@ export const capParcel = z.object({
   landParcelId: uuid.nullable(),
   productionId: uuid.nullable(),
   origin: capParcelOrigin,
+  /** Années consécutives en herbe jusqu'à la campagne (préparation) ; null hors herbe ou inconnu. */
+  grassAge: z.number().int().nullable(),
+  toCheck: z.array(capToCheck),
   geometry: geoJsonGeometry,
 });
 export type CapParcel = z.infer<typeof capParcel>;
@@ -54,6 +64,7 @@ export const capIslet = z.object({
   reference: z.string().nullable(),
   filiation: capIsletFiliation,
   changeReason: z.string().nullable(),
+  toCheck: z.array(capToCheck),
   communeInsee: z.string().nullable(),
   areaM2: z.number(),
   geometry: geoJsonGeometry,
@@ -87,6 +98,14 @@ const declarationFields = {
   sourceImportId: uuid.nullable(),
   /** Reprise d'un import antérieur à PA2 : sans attributs bruts, à réimporter pour l'aller-retour. */
   backfilled: z.boolean(),
+  /** Brouillon : déclaration de départ et version de l'assolement (lot PA4). */
+  preparedFrom: z
+    .object({
+      declarationId: uuid.nullable(),
+      cropPlan: z.object({ id: uuid, version: z.number().int().nullable(), status: z.string() }).nullable(),
+      at: isoDateTime,
+    })
+    .nullable(),
   updatedAt: isoDateTime,
 };
 
@@ -109,3 +128,39 @@ export const capDeclaration = z.object({
   landscape: z.array(capLandscapeItem),
 });
 export type CapDeclaration = z.infer<typeof capDeclaration>;
+
+/** `POST /cap/declarations/:year/prepare` : brouillon tiré de l'assolement (lot PA4). */
+export const capPrepareRequest = z.object({
+  /** create : nouveau brouillon ; update : recalcul des parcelles tirées de l'assolement. */
+  mode: z.enum(["create", "update"]).default("create"),
+});
+export type CapPrepareRequest = z.infer<typeof capPrepareRequest>;
+
+/** Haie de la BD TOPO sans SNA à moins de 5 m : proposée, pas ajoutée. */
+export const capHedgeProposal = z.object({
+  id: z.string(),
+  lengthM: z.number(),
+  geometry: geoJsonGeometry,
+});
+export type CapHedgeProposal = z.infer<typeof capHedgeProposal>;
+
+export const capPrepareResult = z.object({
+  declaration: capDeclaration,
+  report: z.object({
+    mode: z.enum(["create", "update"]),
+    /** Déclaration déposée de départ (campagne). */
+    fromYear: z.number().int().nullable(),
+    islets: z.number().int(),
+    newIslets: z.number().int(),
+    parcels: z.number().int(),
+    copied: z.number().int(),
+    kept: z.number().int(),
+    replaced: z.number().int(),
+    toCheck: z.number().int(),
+    landscape: z.number().int(),
+    hedges: z.array(capHedgeProposal),
+    /** BD TOPO injoignable : pas de proposition de haies. */
+    hedgesUnavailable: z.string().nullable(),
+  }),
+});
+export type CapPrepareResult = z.infer<typeof capPrepareResult>;

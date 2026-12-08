@@ -245,3 +245,10 @@ flowchart LR
   - tests : aller-retour **exact** sur le bundle entier (`toEqual`) et octets stables à la réécriture ; aller-retour par la base (import → export → relecture) identique ; détection, ordre des éléments, bordure, multipolygone, encodage ;
   - XSD toujours indisponible : pas de validation `xmllint` (reste pour PA6) ;
   - `docs/pac.md` commencé (PA2 et PA3) ; suite complète verte (82 tâches).
+- **PA4** (08/12, branche `feat/pac-pa4-prepare`) :
+  - domaine `packages/domain/src/cap/` : `prepareCapDraft` (fonction pure, géométries opaques) et `grassAge` ; bordures et JAC IAE reprises si les parcelles Fourmy en couvrent moins de 50 % ; une jachère IAE devenue parcelle Fourmy garde ses cases ; fragments non lus (MAEC) repris quand la culture ne change pas ;
+  - dépôt `cap-prepare.ts` : tables temporaires en Lambert 93 (parcelles au 1er juin, îlots, parcelles de départ), morceaux et recouvrements mutuels en PostGIS, brouillon écrit en une transaction ; `prepared_from` ; mode `update` limité aux parcelles `derived` reliées ; points à vérifier et âge de l'herbe dans `raw.prepare` (ignoré par l'écrivain), rendus par la lecture (`toCheck`, `grassAge`) ;
+  - haies BD TOPO proposées (WFS `BDTOPO_V3:haie`), BD TOPO injoignable → `hedgesUnavailable` ;
+  - `activities.cap_code` modifiable par `PUT /activities/:id` (route existante, et non un PATCH) et rendu (`activity.cap`), contrôlé sur la notice 2026 ;
+  - le brouillon reprend le `raw` de la déclaration de départ (demandeur, effectifs, demandes d'aides) : à revoir avant l'export (PA6) ;
+  - tests : 12 de domaine, 3 d'intégration (brouillon 2027 de la ferme pilote, update, paramètres) ; suite complète verte (82 tâches).

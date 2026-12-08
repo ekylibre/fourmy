@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
 import { DomainError } from "@fourmy/domain";
 import type { Activity, ActivityFamily, ActivityParcelsWrite, ActivityWrite, ReferenceProduction } from "@fourmy/contracts";
+import { capCrop } from "@fourmy/certification-refs";
 import { BadRequest, Conflict, NotFound } from "../routes/helpers.js";
 import { ensureVineProductions } from "./vine-season.js";
 
@@ -24,6 +25,11 @@ export function natureOf(family: ActivityFamily): "field_crop" | "vine" | "grass
   return null;
 }
 
+/** Code culture PAC d'une activité : saisi, sinon celui de sa production de référence (Lexicon). */
+export const activityCapCode = (year: SQL | number) => sql`coalesce(a.cap_code, (
+  SELECT c.cap_code FROM lexicon_cap_codes c WHERE c.production = a.reference AND c.year <= ${year}
+  ORDER BY c.year DESC, c.is_seed, c.cap_code LIMIT 1))`;
+
 type Row = {
   id: string;
   name: string;
@@ -38,6 +44,8 @@ type Row = {
   crop_label: string | null;
   crop_oepp: string | null;
   crop_chosen: boolean;
+  cap_code: string | null;
+  cap_chosen: boolean;
   picture: string | null;
   parcel_ids: string[] | null;
   area_m2: number | null;
@@ -54,6 +62,7 @@ const toActivity = (r: Row): Activity => ({
   color: r.color,
   suspended: r.suspended,
   crop: r.crop_code ? { code: r.crop_code, label: (r.crop_label ?? "").trim(), oepp: r.crop_oepp, proposed: !r.crop_chosen } : null,
+  cap: r.cap_code ? { code: r.cap_code, proposed: !r.cap_chosen } : null,
   pictureUrl: pictureUrl(r.picture),
   parcelIds: r.parcel_ids ?? [],
   areaM2: r.area_m2 ?? 0,
@@ -69,6 +78,7 @@ async function select(tx: Tx, year: number, id?: string): Promise<Activity[]> {
                coalesce(a.color, fourmy_variety_color(coalesce(a.cultivation, lx.specie)), lx.color) AS color, a.suspended,
                fourmy_activity_picture(coalesce(a.cultivation, lx.specie), a.family, a.reference) AS picture,
                crop.code AS crop_code, crop.label AS crop_label, crop.oepp AS crop_oepp, a.crop_code IS NOT NULL AS crop_chosen,
+               ${activityCapCode(year)} AS cap_code, a.cap_code IS NOT NULL AS cap_chosen,
                prod.parcel_ids, prod.area_m2
         FROM activities a
         LEFT JOIN lexicon_productions lx ON lx.reference_name = a.reference
@@ -97,6 +107,11 @@ async function checkCrop(tx: Tx, body: ActivityWrite) {
   if (!c!.n) throw new BadRequest("Culture inconnue du référentiel du ministère.");
 }
 
+/** Code PAC : un code de la notice telepac (cultures 2026). */
+function checkCapCode(body: ActivityWrite) {
+  if (body.capCode && !capCrop(body.capCode)) throw new BadRequest(`Code culture PAC inconnu : ${body.capCode}.`);
+}
+
 async function checkReference(tx: Tx, body: ActivityWrite) {
   if (!body.reference) return;
   const [ref] = await rows<{ family: string }>(tx, sql`SELECT family FROM lexicon_productions WHERE reference_name = ${body.reference}`);
@@ -121,12 +136,13 @@ export async function createActivity(db: Database, farmId: string, body: Activit
   return withFarm(db, farmId, async (tx) => {
     await checkReference(tx, body);
     await checkCrop(tx, body);
+    checkCapCode(body);
     await uniqueName(tx, body.name, null);
     const id = crypto.randomUUID();
     await tx.execute(sql`
-      INSERT INTO activities (id, farm_id, name, family, reference, cultivation, color, suspended, crop_code)
+      INSERT INTO activities (id, farm_id, name, family, reference, cultivation, color, suspended, crop_code, cap_code)
       VALUES (${id}, ${farmId}, ${body.name}, ${body.family}, ${body.reference ?? null}, ${body.cultivation ?? null},
-              ${body.color ?? null}, ${body.suspended ?? false}, ${body.cropCode ?? null})`);
+              ${body.color ?? null}, ${body.suspended ?? false}, ${body.cropCode ?? null}, ${body.capCode ?? null})`);
     return (await select(tx, year, id))[0]!;
   });
 }
@@ -137,6 +153,7 @@ export async function updateActivity(db: Database, farmId: string, id: string, b
     if (!current) throw new NotFound("Activité introuvable");
     await checkReference(tx, body);
     await checkCrop(tx, body);
+    checkCapCode(body);
     await uniqueName(tx, body.name, id);
     const nature = natureOf(body.family);
     if (!nature) {
@@ -147,7 +164,8 @@ export async function updateActivity(db: Database, farmId: string, id: string, b
       UPDATE activities SET name = ${body.name}, family = ${body.family}, reference = ${body.reference ?? null},
              cultivation = ${body.cultivation ?? null}, color = ${body.color ?? null},
              suspended = ${body.suspended ?? false},
-             crop_code = ${body.cropCode === undefined ? sql`crop_code` : body.cropCode}, deduced = false, updated_at = now()
+             crop_code = ${body.cropCode === undefined ? sql`crop_code` : body.cropCode},
+             cap_code = ${body.capCode === undefined ? sql`cap_code` : body.capCode}, deduced = false, updated_at = now()
       WHERE id = ${id}`);
     // Les productions suivent la famille (nature) ; la culture vient désormais de l'activité.
     if (nature) await tx.execute(sql`UPDATE productions SET nature = ${nature}, updated_at = now() WHERE activity_id = ${id} AND nature <> ${nature}`);
