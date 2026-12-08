@@ -161,7 +161,8 @@ export const DISCOURAGED_SUCCESSIONS: readonly DiscouragedSuccession[] = [
     id: "feverole-apres-legumineuse",
     label: "Féverole après prairie permanente ou légumineuse",
     capCodes: ["FEV", "FVP", "FVL"],
-    previous: [...BCAE7_PERMANENT_GRASSLAND, ...BCAE7_ANNEX2_LEGUMES],
+    // légumineuses de la liste 1.3, plus les mélanges à légumineuses prépondérantes (liste 1.4)
+    previous: [...BCAE7_PERMANENT_GRASSLAND, ...BCAE7_ANNEX2_LEGUMES, "MLC", "MPC"],
     reason: "trop d'azote laissé : nodulation moindre, risque de verse",
     source: tp(
       "Féverole",

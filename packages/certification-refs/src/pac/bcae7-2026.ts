@@ -1,4 +1,5 @@
 import type { RefSource } from "../source.js";
+import { CAP_LEGUMES_LIST_2026 } from "./cultures-2026.js";
 
 /**
  * BCAE 7 « La rotation et la diversification des cultures », campagne PAC
@@ -129,15 +130,12 @@ export const BCAE7_NOT_EXPLOITED: readonly string[] = ["SNE"];
 /**
  * Annexe 2, exemption « plus de 75 % des terres arables » : herbe et
  * jachère (liste 1.5 de la notice Cultures et précisions : MLG, PTR, JAC)
- * et légumineuses (liste 1.3). La liste 1.3 n'est pas dans la fiche : elle
- * est reconstituée d'après les catégories de légumineuses de l'annexe 4
- * (rapport_pac.md §3).
+ * et légumineuses (liste 1.3 de la même notice, 22 codes). Les mélanges
+ * MLC et MPC, à légumineuses prépondérantes, sont en liste 1.4 (cultures
+ * associées) : ils n'en font pas partie (rapport_pac.md §3, point 4).
  */
 export const BCAE7_ANNEX2_GRASS_FALLOW: readonly string[] = ["MLG", "PTR", "JAC"];
-export const BCAE7_ANNEX2_LEGUMES: readonly string[] = [
-  "LOT", "MLF", "SAI", "TRE", "VES", "GES", "FNU", "ARA", "PAG", "PHF", "PHS",
-  "FEV", "FVP", "FVL", "LEC", "LDH", "LDP", "LUZ", "PCH", "PHI", "PPR", "SOJ", "MLC", "MPC",
-];
+export const BCAE7_ANNEX2_LEGUMES: readonly string[] = CAP_LEGUMES_LIST_2026;
 /**
  * Annexe 2, exemption « plus de 75 % de la surface agricole admissible » :
  * prairies permanentes (liste 1.6), MLG, PTR, riz.

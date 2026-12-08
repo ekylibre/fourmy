@@ -226,4 +226,10 @@ flowchart LR
 
 ## 6. Réalisé
 
-*(à remplir lot par lot)*
+- **PA0** (08/12, branche `feat/pac-pa0-docs`) : étude, synthèses des notices, conception et plan versionnés ; les PDF restent en local (`.gitignore`) ; le concurrent observé est anonymisé, l'analyse nommée est dans le document de positionnement interne.
+- **PA1** (08/12, branche `feat/pac-pa1-refs`) :
+  - `cultures-2026.ts` : 143 codes, précisions, catégories de surface et écorégime, listes 2.1 (122 variétés de chanvre + « 000 ») et 2.2 (11 espèces de TCR), coefficients IAE des jachères. Libellés à apostrophe relus sur l'OCR à 300 dpi ; trous de numérotation de la notice gardés (AAR 003-004, AME 003) ;
+  - `rpg-2026.ts` : 27 alertes des pages 34 à 48 (15 bloquantes), seuils géométriques ;
+  - contrôle croisé avec Lexicon 2026 : 143 codes de part et d'autre, **aucun écart** ;
+  - **écart BCAE 7** : les légumineuses de l'exemption sont maintenant la liste 1.3 (22 codes). MLC et MPC, en liste 1.4, n'y sont plus ; ils restent des précédents à éviter pour la féverole. Point ouvert 128 réduit au barème de la plaine du Rhin ;
+  - tests : 52 dans `certification-refs`, suite complète verte (82 tâches).
