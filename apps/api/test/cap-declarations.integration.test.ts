@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postgres from "postgres";
+import { readTelepac, type BundleCapDeclaration } from "@fourmy/importers";
 import { createApp } from "../src/app.js";
 import { pendingImports } from "../src/routes/imports.js";
 import { setupFarm, teardown } from "./helpers.js";
@@ -18,6 +19,13 @@ const root = join(import.meta.dirname, "..", "..", "..");
 const telepac = readFileSync(join(root, "packages", "importers", "test", "fixtures", "telepac-pilote.xml"));
 const migration = readFileSync(join(root, "packages", "db", "migrations", "0100_cap_declarations.sql"), "utf8");
 const backfill = migration.slice(migration.indexOf("-- Reprise des dossiers telepac"));
+
+/** Déclaration mise dans l'ordre de la base (îlots, parcelles, SNA puis ZDH par numéro). */
+const ordered = (d: BundleCapDeclaration) => ({
+  ...d,
+  islets: [...d.islets].sort((a, b) => a.number - b.number).map((i) => ({ ...i, parcels: [...i.parcels].sort((a, b) => a.number - b.number) })),
+  landscape: [...d.landscape].sort((a, b) => a.kind.localeCompare(b.kind) || (a.ref ?? "~").localeCompare(b.ref ?? "~")),
+});
 
 /** API Carto absente : aucune parcelle cadastrale ni RPG. */
 const noCarto = (() => {
@@ -103,10 +111,26 @@ describe.skipIf(!url)("déclaration PAC déposée (intégration)", () => {
     expect(decl!.demandeur).toBe(true);
   });
 
+  it("réexport telepac (lot PA3) : le dossier tiré de la base se relit comme le fichier importé", async () => {
+    const farm = farms[0]!;
+    const res = await get(farm, "/cap/declarations/2026/export.xml");
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/xml; charset=ISO-8859-1");
+    expect(res.headers.get("content-disposition")).toBe('attachment; filename="telepac-040000003-2026.xml"');
+    expect(res.headers.get("x-export-warnings")).toBe("");
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const back = readTelepac(bytes, "export.xml");
+    const original = readTelepac(new Uint8Array(telepac), "Dossier-PAC-2026.xml");
+    expect(ordered(back.capDeclaration!)).toEqual(ordered(original.capDeclaration!));
+    expect(back.farm).toEqual(original.farm);
+    expect((await get(farm, "/cap/declarations/2027/export.xml")).status).toBe(404);
+  });
+
   it("isolation : une autre ferme ne voit pas la déclaration", async () => {
     const other = farms[1]!;
     expect((await (await get(other, "/cap/declarations")).json()).declarations).toEqual([]);
     expect((await get(other, "/cap/declarations/2026")).status).toBe(404);
+    expect((await get(other, "/cap/declarations/2026/export.xml")).status).toBe(404);
     const counts = await sql.begin(async (tx) => {
       await tx`SET LOCAL ROLE fourmy_app`;
       await tx`SELECT set_config('fourmy.farm_id', ${other.farmId}, true)`;
@@ -159,6 +183,10 @@ describe.skipIf(!url)("déclaration PAC déposée (intégration)", () => {
     expect(d.islets).toHaveLength(4);
     expect(d.islets.flatMap((i: { parcels: unknown[] }) => i.parcels)).toHaveLength(16);
     expect(d.landscape).toHaveLength(135);
+    // Sans le dossier d'origine, pas de réexport : il faut réimporter.
+    const exported = await get(farm, "/cap/declarations/2026/export.xml");
+    expect(exported.status).toBe(409);
+    expect((await exported.json()).detail).toMatch(/réimportez le dossier TelePAC/);
     // Rejouée, la reprise ne double rien.
     await sql.unsafe(backfill);
     const [n] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM cap_declarations WHERE farm_id = ${farm.farmId}`;

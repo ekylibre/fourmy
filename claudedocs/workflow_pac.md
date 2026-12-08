@@ -239,3 +239,9 @@ flowchart LR
   - import (`import-cap.ts`) : déposée remplacée au réimport (brouillon intact), parcelles reliées aux parcelles et cultures retenues par le rapprochement ; annulation de l'import → déclaration retirée ;
   - lecture : `GET /cap/declarations`, `GET /cap/declarations/:year?status=` (GeoJSON WGS 84, surfaces en Lambert 93), routes fermées aux accès externes ;
   - tests : 5 de lecteur, 6 d'intégration (import, isolation RLS, paramètres, réimport, annulation, reprise) ; suite complète verte (82 tâches).
+- **PA3** (08/12, branche `feat/pac-pa3-write`) :
+  - `telepac-write.ts` : `writeTelepac(model) → { bytes, warnings }` (ISO-8859-1, caractères hors Latin-1 remplacés et signalés), `capExportModel(decl)` pour un réexport tel quel. Fragments non lus réinsérés à leur place (un fragment suit autant d'éléments lus qu'à la lecture, ce qui tiendra quand un brouillon aura plus ou moins d'îlots). **Écart à la conception** : coordonnées au millimètre (3 décimales) et non 2, comme le vrai export, pour garder les coordonnées d'origine à l'identique ;
+  - `cap-export.ts` + `GET /cap/declarations/:year/export.xml` : déposée seulement ; 409 pour une déclaration reprise (sans dossier d'origine) ; remarques d'écriture dans l'en-tête `x-export-warnings` ;
+  - tests : aller-retour **exact** sur le bundle entier (`toEqual`) et octets stables à la réécriture ; aller-retour par la base (import → export → relecture) identique ; détection, ordre des éléments, bordure, multipolygone, encodage ;
+  - XSD toujours indisponible : pas de validation `xmllint` (reste pour PA6) ;
+  - `docs/pac.md` commencé (PA2 et PA3) ; suite complète verte (82 tâches).

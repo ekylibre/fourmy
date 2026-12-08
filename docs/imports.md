@@ -93,6 +93,7 @@ Ce que devient le dossier PAC exporté de TelePAC (XML « Echanges-producteur »
 Les fermes importées avant la migration `0100` ont une déclaration reprise
 des références PAC (`backfilled`), sans géométrie Lambert 93 ni XML
 d'origine : **réimporter le dossier TelePAC** donne la déclaration complète.
+Déclaration, réexport du dossier et suite du module : [`pac.md`](pac.md).
 
 Types de SNA (le code d'origine est gardé ; table **déduite** d'un dossier
 réel 2026 d'après la géométrie et la largeur, les notices TelePAC décrivant
