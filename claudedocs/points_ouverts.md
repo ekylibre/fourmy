@@ -245,7 +245,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 55. **agrirouter en conditions réelles** : compte développeur, essai sur console. **Avancé le 16/11** : compte développeur validé, application et version 1 enregistrées en production, client OAuth de dev.fourmy.org, connexion conforme à la revue (AR1, #61). Reste l'essai sur console. *externe · P2 · modulation.md*
 56. **CGU de CDSE pour un SaaS**. *juridique · P2 · specs §23.12*
 57. ~~**Réception agrirouter** (TimeLogs, doses appliquées) et consoles ISOBUS~~ : **fait le 16/11**, PR #62 à #65 à fusionner. Fichiers reçus rangés et confirmés, TaskData proposés en intervention, journaux EFDI versés aux parcours GPS. *évolution · P3 · FR-GPS-3*
-58. **Telepac et déclaration PAC**. *évolution · P3 · FR-PARC-3, FR-REG-2*
+58. **Telepac et déclaration PAC** : **étudié et conçu le 08/12** : étude `docs/pac/etude_module_telepac.md`, conception `conception_pac.md`, plan `workflow_pac.md` (PA0 à PA7, avant l'ouverture de telepac en avril 2027). *évolution · P2 · FR-PARC-3, FR-REG-2*
 59. **Synchronisation Lyvre** : stocks, consommations, pièces. *évolution · P3 · FR-STK-3, US-8*
 60. **Serveur MCP pour Aiffel**. *évolution · P3 · FR-API-2, US-7*
 61. **Capteurs génériques** : OGC SensorThings, API DSA de Weenat. *évolution · P3 · FR-CAP-2, FR-TWIN-9*
