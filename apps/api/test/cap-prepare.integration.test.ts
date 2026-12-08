@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postgres from "postgres";
+import { readTelepac } from "@fourmy/importers";
 import { createApp } from "../src/app.js";
 import { pendingImports } from "../src/routes/imports.js";
 import { setupFarm, teardown } from "./helpers.js";
@@ -169,5 +170,31 @@ describe.skipIf(!url)("préparation de la déclaration PAC (intégration)", () =
     expect((await post("/cap/declarations/2027/prepare", { mode: "autre" })).status).toBe(400);
     expect((await post("/cap/declarations/2030/prepare", { mode: "update" })).status).toBe(404);
     expect((await post("/activities", { name: "Code faux", family: "plant_farming", capCode: "ZZZ" })).status).toBe(400);
+  });
+  it("recette (lot PA7) : brouillon 2027 sans alerte bloquante, exporté, déposé puis réimporté → écart vide", { timeout: 180_000 }, async () => {
+    const get = (path: string) => app.request(`/api/v1/farms/${farmId}${path}`, { headers: farm.headers });
+    const checks = await (await get("/cap/declarations/2027/checks?status=draft")).json();
+    const blocking = checks.findings.filter((f: { level: string }) => f.level === "danger");
+    // 1. Aucune alerte bloquante sur le brouillon préparé (informatives seulement).
+    expect(blocking.map((f: { ruleId: string; message: string }) => `${f.ruleId} ${f.message}`)).toEqual([]);
+    // 2. Export du brouillon, tel que l'agriculteur l'importe dans telepac.
+    const exported = await get("/cap/declarations/2027/export.xml?status=draft");
+    expect(exported.status, await exported.clone().text()).toBe(200);
+    expect(exported.headers.get("content-disposition")).toBe('attachment; filename="telepac-040000003-2027-brouillon.xml"');
+    const bytes = new Uint8Array(await exported.arrayBuffer());
+    const back = readTelepac(bytes, "telepac-040000003-2027-brouillon.xml");
+    expect(back.capDeclaration?.year).toBe(2027);
+    // 3. Dossier déposé tel quel puis réimporté : écart vide, brouillon archivé.
+    const form = new FormData();
+    form.set("file", new File([bytes], "Dossier-PAC-2027.xml"));
+    const run = await (await app.request(`/api/v1/farms/${farmId}/imports/files`, { method: "POST", headers: { authorization: farm.headers.authorization! }, body: form })).json();
+    expect(run.preview.reconciliation.capDiff).toMatchObject({ year: 2027, diff: { empty: true } });
+    expect((await app.request(`/api/v1/farms/${farmId}/imports/${run.id}/apply`, { method: "POST", headers: farm.headers })).status).toBe(202);
+    await Promise.all([...pendingImports]);
+    const done = await (await get(`/imports/${run.id}`)).json();
+    expect(done.status, JSON.stringify(done.report)).toBe("completed");
+    expect(done.report.counts.capDeclaration.archived.diff.empty).toBe(true);
+    const list = (await (await get("/cap/declarations")).json()).declarations as { year: number; status: string }[];
+    expect(list.filter((d) => d.year === 2027).map((d) => d.status).sort()).toEqual(["archived", "filed"]);
   });
 });

@@ -262,7 +262,7 @@ export function prepareCapDraft<G>(input: CapPrepareInput<G>): CapDraft<G> {
       seedProduction: same ? previous.seedProduction : false,
       iae: same ? previous.iae : false,
       noPhyto: same ? previous.noPhyto : false,
-      attachedNumber: null,
+      attachedNumber: same ? previous.attachedNumber : null,
       interRow: same ? previous.interRow : null,
       variety: same ? previous.variety : null,
       geometry: { kind: "piece", geometry },

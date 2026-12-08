@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Tx } from "@fourmy/db";
-import type { DomainCtx } from "@fourmy/domain";
+import { capDeclarationDiff, planarAreaM2, type CapDiffIslet, type DomainCtx } from "@fourmy/domain";
+import type { CapFilingDiff } from "@fourmy/contracts";
 import type { BundleCapDeclaration, ImportBundle } from "@fourmy/importers";
 import type { ReconcilePlan } from "./import-reconcile.js";
 
@@ -9,8 +10,12 @@ import type { ReconcilePlan } from "./import-reconcile.js";
  * claudedocs/conception_pac.md §3) : une déclaration `filed` par ferme et par
  * campagne, remplacée à chaque réimport. Les géométries Lambert 93 du fichier
  * sont gardées telles quelles (`geom_l93`) ; la géométrie WGS 84 (`geom`) en
- * est la projection, rendue valide. Le brouillon de la campagne n'est pas
- * touché.
+ * est la projection, rendue valide.
+ *
+ * Retour après dépôt (lot PA7) : un brouillon de la même campagne passe en
+ * `archived`, en lecture seule, avec l'écart calculé au réimport
+ * (`raw.diff`) ; les parcelles Fourmy reliées prennent le numéro de leur îlot
+ * (`land_parcel_versions.pac_islet`) quand la campagne est la plus récente.
  */
 
 export interface CapDeclarationReport {
@@ -19,6 +24,10 @@ export interface CapDeclarationReport {
   landscape: number;
   /** Une déclaration déposée de la même campagne a été remplacée. */
   replaced: number;
+  /** Brouillon de la campagne archivé, avec son écart (lot PA7). */
+  archived: { draftId: string; diff: CapFilingDiff } | null;
+  /** Parcelles Fourmy dont le numéro d'îlot PAC a été mis à jour. */
+  pacIslets: number;
 }
 
 const rows = async <T>(tx: Tx, q: ReturnType<typeof sql>) => (await tx.execute(q)) as unknown as T[];
@@ -41,6 +50,51 @@ const wgs = (g93: object | null, g: object, multi: boolean) => {
 const landscapeKey = (year: number, item: BundleCapDeclaration["landscape"][number]) =>
   item.kind === "zdh" ? `telepac.zdh:${item.ref}` : `telepac.sna:${item.ref ?? `${year}-creation-${item.creationRef}`}`;
 
+/** Îlots et parcelles du dossier tels que l'écriture les gardera (premier numéro d'îlot, géométrie présente). */
+function filedSide(decl: BundleCapDeclaration): CapDiffIslet[] {
+  const seen = new Set<number>();
+  const out: CapDiffIslet[] = [];
+  for (const islet of decl.islets) {
+    if (!islet.shape || seen.has(islet.number)) continue;
+    seen.add(islet.number);
+    out.push({
+      number: islet.number,
+      parcels: islet.parcels
+        .filter((p) => p.shape)
+        .map((p) => ({
+          number: p.number,
+          cropCode: p.cropCode,
+          precision: p.precision,
+          areaM2: p.shapeL93 ? planarAreaM2(p.shapeL93) : (p.declaredAreaM2 ?? 0),
+        })),
+    });
+  }
+  return out;
+}
+
+/**
+ * Écart entre le brouillon de la campagne du dossier et le dossier déposé
+ * (aperçu de l'import et archivage) ; null sans brouillon.
+ */
+export async function capDraftDiff(tx: Tx, decl: BundleCapDeclaration): Promise<{ draftId: string; diff: CapFilingDiff } | null> {
+  const [draft] = await rows<{ id: string }>(tx, sql`SELECT id FROM cap_declarations WHERE year = ${decl.year} AND status = 'draft'`);
+  if (!draft) return null;
+  const list = await rows<{ islet: number; number: number | null; crop_code: string | null; precision: string | null; area_m2: number | null }>(
+    tx,
+    sql`SELECT i.number AS islet, p.number, p.crop_code, p.precision,
+               ST_Area(coalesce(p.geom_l93, ST_Transform(p.geom, 2154)))::float8 AS area_m2
+        FROM cap_islets i LEFT JOIN cap_parcels p ON p.islet_id = i.id
+        WHERE i.declaration_id = ${draft.id} ORDER BY i.number, p.number`,
+  );
+  const islets = new Map<number, CapDiffIslet>();
+  for (const r of list) {
+    const islet = islets.get(r.islet) ?? { number: r.islet, parcels: [] };
+    islets.set(r.islet, islet);
+    if (r.number !== null) islet.parcels.push({ number: r.number, cropCode: r.crop_code, precision: r.precision, areaM2: Number(r.area_m2 ?? 0) });
+  }
+  return { draftId: draft.id, diff: capDeclarationDiff([...islets.values()], filedSide(decl)) };
+}
+
 export async function applyCapDeclaration(
   tx: Tx,
   farmId: string,
@@ -51,7 +105,18 @@ export async function applyCapDeclaration(
 ): Promise<CapDeclarationReport | null> {
   const decl = bundle.capDeclaration;
   if (!decl || !decl.islets.length) return null;
-  const report: CapDeclarationReport = { islets: 0, parcels: 0, landscape: 0, replaced: 0 };
+  const report: CapDeclarationReport = { islets: 0, parcels: 0, landscape: 0, replaced: 0, archived: null, pacIslets: 0 };
+
+  // Brouillon de la campagne : archivé avec l'écart, en lecture seule (Q-C3).
+  const archived = await capDraftDiff(tx, decl);
+  if (archived) {
+    await tx.execute(sql`
+      UPDATE cap_declarations
+      SET status = 'archived', revision = revision + 1, updated_at = now(),
+          raw = raw || jsonb_build_object('diff', ${JSON.stringify(archived.diff)}::jsonb, 'archivedAt', now(), 'filedImportId', ${runId}::text)
+      WHERE id = ${archived.draftId}`);
+    report.archived = archived;
+  }
 
   const replaced = await rows<{ id: string }>(
     tx,
@@ -118,5 +183,24 @@ export async function applyCapDeclaration(
               ${featureRef}, ${JSON.stringify(item.raw)}::jsonb)`);
     report.landscape++;
   }
+
+  // Numéro d'îlot des parcelles Fourmy reliées (fiche parcelle, MCP), si aucune campagne plus récente n'est déposée.
+  const updated = await rows<{ id: string }>(
+    tx,
+    sql`
+    WITH best AS (
+      SELECT DISTINCT ON (p.land_parcel_id) p.land_parcel_id, i.number::text AS islet
+      FROM cap_parcels p JOIN cap_islets i ON i.id = p.islet_id
+      WHERE i.declaration_id = ${declarationId} AND p.land_parcel_id IS NOT NULL
+      ORDER BY p.land_parcel_id, ST_Area(p.geom::geography) DESC
+    )
+    UPDATE land_parcel_versions v SET pac_islet = best.islet
+    FROM best
+    WHERE v.land_parcel_id = best.land_parcel_id AND upper(v.valid) IS NULL
+      AND v.pac_islet IS DISTINCT FROM best.islet
+      AND NOT EXISTS (SELECT 1 FROM cap_declarations d WHERE d.status = 'filed' AND d.year > ${decl.year})
+    RETURNING v.id`,
+  );
+  report.pacIslets = updated.length;
   return report;
 }

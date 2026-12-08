@@ -4,6 +4,7 @@ import type { ImportPreview as Preview, ImportRunView } from "@fourmy/contracts"
 import { api, ApiError, farmPath } from "../../app/api";
 import { procedureLabel } from "../../app/labels";
 import { VineMatching } from "./VineMatching";
+import { CapFilingDiffList } from "../cap/CapFilingDiff";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR");
 
@@ -97,6 +98,15 @@ export function ImportPreview({
           {r.capRefs.parcels > 0 && <Stat label="Parcelles PAC" value={r.capRefs.parcels} hint={`${fmt(r.capRefs.islets)} îlots`} />}
           {r.landscape.create + r.landscape.link > 0 && <Stat label="Haies et arbres" value={r.landscape.create + r.landscape.link} hint="éléments déclarés" />}
         </SimpleGrid>
+      )}
+
+      {r?.capDiff && (
+        <Alert color="ardoise" title={`Brouillon PAC ${r.capDiff.year} : écart avec le dossier déposé`}>
+          <Stack gap="xs">
+            <Text size="sm">À l'import, le brouillon de la campagne sera archivé (lecture seule) avec cet écart.</Text>
+            <CapFilingDiffList diff={r.capDiff.diff} />
+          </Stack>
+        </Alert>
       )}
 
       {r && r.activities.length > 0 && (

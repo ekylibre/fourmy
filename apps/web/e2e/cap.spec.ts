@@ -6,15 +6,29 @@ import { login } from "./shared";
  * Déclaration PAC (lot PA6) sur la ferme pilote viticole, campagne 2027 :
  * préparer le brouillon depuis les cultures, corriger un îlot découvert
  * (IP04), compléter la culture de la parcelle créée depuis l'alerte n°610,
- * puis exporter le dossier telepac. Le brouillon est effacé avant et après.
+ * puis exporter le dossier telepac. Retour après dépôt (lot PA7) : le fichier
+ * exporté, réimporté comme dossier déposé, ne montre aucun écart et archive
+ * le brouillon ; l'import est ensuite annulé. Le brouillon est effacé avant et
+ * après, l'identité de la ferme (que l'import complète) remise en état.
  */
 const FARM = process.env.E2E_FARM_ID ?? "a3803fc8-5e47-589c-8d8b-266d5930080f";
 const YEAR = 2027;
 
+let identity: { siret: string | null; pacage: string | null; legal_name: string | null; email: string | null } | undefined;
+let startedAt = new Date();
+
 async function clean() {
   const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   try {
-    await sql`DELETE FROM cap_declarations WHERE farm_id = ${FARM} AND year = ${YEAR} AND status = 'draft'`;
+    await sql`DELETE FROM cap_declarations WHERE farm_id = ${FARM} AND year = ${YEAR} AND status IN ('draft', 'archived')`;
+    if (identity) {
+      // Après le parcours : import de ce test (annulé) retiré, identité de la ferme d'avant.
+      await sql`DELETE FROM import_runs WHERE farm_id = ${FARM} AND started_at >= ${startedAt} AND status = 'reverted'`;
+      await sql`UPDATE farms SET siret = ${identity.siret}, pacage = ${identity.pacage}, legal_name = ${identity.legal_name}, email = ${identity.email} WHERE id = ${FARM}`;
+    } else {
+      [identity] = await sql<NonNullable<typeof identity>[]>`SELECT siret, pacage, legal_name, email FROM farms WHERE id = ${FARM}`;
+      startedAt = new Date();
+    }
   } finally {
     await sql.end();
   }
@@ -77,7 +91,38 @@ test("préparer la déclaration PAC, corriger IP04, compléter la culture, expor
     await expect(page.getByRole("list", { name: "Vérifications avant dépôt" }).getByText("Aucune alerte bloquante")).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Dossier telepac (XML)" }).click();
-    expect((await download).suggestedFilename()).toMatch(new RegExp(`^telepac-.*-${YEAR}-brouillon\\.xml$`));
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(new RegExp(`^telepac-.*-${YEAR}-brouillon\\.xml$`));
+    const saved = test.info().outputPath(`Dossier-PAC-${YEAR}.xml`);
+    await file.saveAs(saved);
+
+    // Retour après dépôt : le dossier déposé (ici, le fichier tel quel) réimporté.
+    await page.goto(`/f/${FARM}/imports`);
+    await page.locator('input[type="file"][accept*=".xml"]').setInputFiles(saved);
+    const apercu = page.getByLabel("Aperçu de l'import");
+    await expect(apercu).toBeVisible({ timeout: 30_000 });
+    await expect(apercu.getByText(`Brouillon PAC ${YEAR} : écart avec le dossier déposé`)).toBeVisible();
+    await expect(apercu.getByText(/Aucun écart/)).toBeVisible();
+    await apercu.getByRole("button", { name: "Importer" }).click();
+    const rapport = page.getByLabel("Rapport de l'import");
+    await expect(rapport).toBeVisible({ timeout: 120_000 });
+    await expect(rapport.getByText("Brouillon PAC archivé")).toBeVisible();
+
+    await page.goto(`/f/${FARM}/pac/${YEAR}?status=archived`);
+    await expect(page.getByText("brouillon archivé", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Aucun écart/)).toBeVisible();
+    await page.getByRole("tab", { name: "Ma déclaration" }).click();
+    await expect(page.getByRole("button", { name: "Récapitulatif (CSV)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Dossier telepac (XML)" })).toHaveCount(0);
+
+    // Annulation de l'import : le brouillon revient.
+    await page.goto(`/f/${FARM}/imports`);
+    await page.getByRole("table", { name: "Imports de la ferme" }).getByRole("button", { name: /^Ouvrir l'import du/ }).first().click();
+    await page.getByLabel("Rapport de l'import").getByRole("button", { name: "Annuler l'import" }).click();
+    await page.getByRole("dialog", { name: "Annuler cet import ?" }).getByRole("button", { name: "Annuler l'import" }).click();
+    await expect(page.getByText(/Supprimé :/)).toBeVisible({ timeout: 30_000 });
+    await page.goto(`/f/${FARM}/pac/${YEAR}`);
+    await expect(page.getByText(/brouillon · révision/)).toBeVisible();
     expect(crashes).toEqual([]);
   } finally {
     await clean();

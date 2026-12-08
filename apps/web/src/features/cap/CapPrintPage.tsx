@@ -19,7 +19,8 @@ export function CapPrintPage() {
   const farm = useFarm();
   const year = Number(useParams().year);
   const [params] = useSearchParams();
-  const status: CapStatus = params.get("status") === "filed" ? "filed" : "draft";
+  const asked = params.get("status");
+  const status: CapStatus = asked === "filed" || asked === "archived" ? asked : "draft";
   const d = useCapDeclaration(farm.id, year, status);
   const checks = useCapChecks(farm.id, year, status, !!d.data);
   return (
@@ -54,7 +55,7 @@ function CapDoc({ declaration: d, findings }: { declaration: CapDeclaration; fin
         detail={
           <>
             {" "}
-            · PACAGE {d.pacage ?? "non renseigné"} · {d.status === "draft" ? `brouillon, révision ${d.revision}` : "déclaration déposée"}
+            · PACAGE {d.pacage ?? "non renseigné"} · {d.status === "draft" ? `brouillon, révision ${d.revision}` : d.status === "archived" ? "brouillon archivé" : "déclaration déposée"}
           </>
         }
         legal="Préparée dans Fourmy ; seule la déclaration déposée dans telepac fait foi. Contrôles aux codes des alertes telepac 2026."

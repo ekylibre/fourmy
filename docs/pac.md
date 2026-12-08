@@ -1,6 +1,6 @@
 # Déclaration PAC (telepac)
 
-Lots PA0 à PA7, commencés le 08/12/2026 ; ce document est complété à chaque lot.
+Lots PA0 à PA7, réalisés le 08/12/2026.
 
 - Étude : [`docs/pac/etude_module_telepac.md`](pac/etude_module_telepac.md), synthèses des notices 2026 dans `docs/pac/`.
 - Conception : [`claudedocs/conception_pac.md`](../claudedocs/conception_pac.md).
@@ -46,10 +46,10 @@ déposée au format d'échange telepac :
   sa place : réimporter le fichier réexporté redonne la même déclaration.
 
 Une déclaration reprise (sans dossier d'origine) n'est pas réexportable
-(409) : il faut réimporter le dossier. L'export d'un brouillon préparé dans
-Fourmy viendra avec PA6, après les contrôles de PA5. Le schéma XSD de la
-campagne n'étant pas encore disponible, le fichier n'est pas validé contre
-lui.
+(409) : il faut réimporter le dossier. Le brouillon préparé dans Fourmy
+s'exporte aussi (lot PA5). Le schéma XSD de la campagne n'étant pas
+disponible, le fichier n'est pas validé contre lui : c'est l'import dans
+telepac qui fait foi (voir « Recette » plus bas).
 
 ## Préparation depuis l'assolement (lot PA4)
 
@@ -195,3 +195,52 @@ hors ligne (cache du service worker), sans écriture.
 Les vérifications rappellent que le demandeur, les effectifs et les demandes
 d'aides du brouillon viennent de la déclaration de départ : à revoir dans
 telepac, Fourmy ne les modifie pas.
+
+## Retour après dépôt et registre (lot PA7)
+
+Le parcours d'une campagne :
+
+1. préparer le brouillon (Réglementaire → PAC), corriger les alertes ;
+2. exporter le dossier telepac (XML) et l'**importer dans telepac**
+   (l'agriculteur, depuis son espace) ; telepac refait ses contrôles ;
+3. après le dépôt, exporter le dossier de telepac et le **réimporter dans
+   Fourmy** (Imports).
+
+Au réimport, si un brouillon de la même campagne existe :
+
+- l'**aperçu** de l'import montre l'écart entre le brouillon et le dossier
+  déposé : îlots et parcelles (« îlot.parcelle ») ajoutés ou retirés dans
+  telepac, cultures changées, surfaces qui diffèrent de plus de 1 % ; ou
+  « Aucun écart » ;
+- à l'import, le brouillon passe en **brouillon archivé** : en lecture seule,
+  sans export XML, avec l'écart gardé (`archived.diff` de
+  `GET /cap/declarations/:year?status=archived`, page PAC → « Brouillon
+  archivé ») ;
+- annuler l'import rend le brouillon, sauf si un autre a été préparé depuis.
+
+Les îlots se reconnaissent à leur numéro, les parcelles à leur numéro dans
+l'îlot : telepac garde ceux du fichier importé.
+
+Le réimport met aussi à jour :
+
+- le **numéro d'îlot** des parcelles de la ferme reliées (fiche parcelle,
+  assistant IA), si aucune campagne plus récente n'est déposée ;
+- le **registre phytosanitaire** réglementaire de l'année : `numIlot`,
+  `numParcelle` et `codeCommuneInsee` sont lus dans la déclaration déposée
+  (la parcelle PAC reliée à la parcelle traitée, sinon celle qui la recouvre
+  le plus). Sans déclaration déposée, les coordonnées GPS restent la
+  localisation.
+
+L'outil `fiche_parcelle` de l'assistant IA nomme `historique_importe` (et non
+plus `declaree_pac`) la culture d'une campagne passée reprise d'un fichier.
+
+### Recette
+
+- **Automatique** (test d'intégration, fichier pilote anonymisé) : import du
+  dossier 2026 → assolement 2027 → brouillon 2027 sans alerte bloquante →
+  export → réimport du fichier comme dossier déposé → écart vide, brouillon
+  archivé. La même boucle tourne dans le parcours e2e, par les écrans.
+- **Dans telepac** (à faire par l'agriculteur, au printemps 2027) : importer
+  le fichier préparé, noter les alertes informatives, déposer, puis
+  réimporter le dossier déposé et lire l'écart.
+

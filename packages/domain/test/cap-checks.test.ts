@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { capAttributeFindings, grassStreakBefore, type CapCheckParcel } from "../src/index.js";
+import { capAttributeFindings, capDeclarationDiff, grassStreakBefore, planarAreaM2, type CapCheckParcel } from "../src/index.js";
 
 /** Contrôles d'attributs de la déclaration PAC (lot PA5). */
 const parcel = (over: Partial<CapCheckParcel> = {}): CapCheckParcel => ({
@@ -95,5 +95,40 @@ describe("récapitulatif de la déclaration PAC", () => {
     expect(csv[0]).toBe("Bloc;Code;Culture;Précision;Libellé de la précision;Parcelles;Surface (ha)");
     expect(csv[1]).toMatch(/^Terres arables;BTH;.*;001;.*;2;2,23$/);
     expect(csv.at(-2)).toBe("Total;;;;;;5,13");
+  });
+});
+
+describe("écart entre le brouillon et la déclaration déposée", () => {
+  const p = (number: number, cropCode: string, areaM2: number, precision: string | null = null) => ({ number, cropCode, precision, areaM2 });
+
+  it("est vide quand telepac a gardé le brouillon tel quel, à 1 % près", () => {
+    const draft = [{ number: 1, parcels: [p(1, "BTH", 10_000), p(2, "VRC", 5_000, "006")] }];
+    const filed = [{ number: 1, parcels: [p(1, "BTH", 10_090), p(2, "VRC", 5_000, "006")] }];
+    expect(capDeclarationDiff(draft, filed).empty).toBe(true);
+  });
+
+  it("relève îlots et parcelles ajoutés ou retirés, cultures et surfaces changées", () => {
+    const draft = [
+      { number: 1, parcels: [p(1, "BTH", 10_000), p(2, "VRC", 5_000, "006"), p(10, "PTR", 800)] },
+      { number: 2, parcels: [p(1, "MIS", 3_000)] },
+    ];
+    const filed = [
+      { number: 1, parcels: [p(1, "BTH", 9_800), p(2, "VRC", 5_000, "007"), p(3, "PPH", 400)] },
+      { number: 3, parcels: [p(1, "PPH", 2_000)] },
+    ];
+    const d = capDeclarationDiff(draft, filed);
+    expect(d.empty).toBe(false);
+    expect(d.islets).toEqual({ added: [3], removed: [2] });
+    expect(d.parcels.added).toEqual(["1.3", "3.1"]);
+    expect(d.parcels.removed).toEqual(["1.10", "2.1"]);
+    expect(d.parcels.cropChanged).toEqual([{ ref: "1.2", from: "VRC/006", to: "VRC/007" }]);
+    expect(d.parcels.areaChanged).toEqual([{ ref: "1.1", fromM2: 10_000, toM2: 9_800, gapPct: 2 }]);
+  });
+
+  it("calcule la surface plane d'un multipolygone troué", () => {
+    const square = (x: number, size: number) => [[x, 0], [x + size, 0], [x + size, size], [x, size], [x, 0]];
+    expect(planarAreaM2({ type: "Polygon", coordinates: [square(0, 100), square(10, 10)] })).toBe(9_900);
+    expect(planarAreaM2({ type: "MultiPolygon", coordinates: [[square(0, 100)], [square(200, 10)]] })).toBe(10_100);
+    expect(planarAreaM2(null)).toBe(0);
   });
 });

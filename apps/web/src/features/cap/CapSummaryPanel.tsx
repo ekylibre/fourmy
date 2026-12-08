@@ -134,18 +134,20 @@ export function CapSummaryPanel({
     }
   };
   const exportCsv = () =>
-    saveFile(new Blob(["﻿" + capSummaryCsv(summary)], { type: "text/csv;charset=utf-8" }), `pac-${declaration.year}-${status === "draft" ? "brouillon" : "deposee"}.csv`);
+    saveFile(new Blob(["﻿" + capSummaryCsv(summary)], { type: "text/csv;charset=utf-8" }), `pac-${declaration.year}-${status === "draft" ? "brouillon" : status === "archived" ? "brouillon-archive" : "deposee"}.csv`);
 
   return (
     <Stack gap="md">
       <Group gap="xs">
-        <Tooltip label="Corrigez d'abord les alertes bloquantes" disabled={!xmlDisabled}>
-          <span>
-            <Button leftSection={<Download size={16} />} disabled={xmlDisabled} loading={busy} onClick={() => void exportXml()}>
-              Dossier telepac (XML)
-            </Button>
-          </span>
-        </Tooltip>
+        {status !== "archived" && (
+          <Tooltip label="Corrigez d'abord les alertes bloquantes" disabled={!xmlDisabled}>
+            <span>
+              <Button leftSection={<Download size={16} />} disabled={xmlDisabled} loading={busy} onClick={() => void exportXml()}>
+                Dossier telepac (XML)
+              </Button>
+            </span>
+          </Tooltip>
+        )}
         <Button variant="light" leftSection={<FileText size={16} />} onClick={exportCsv}>
           Récapitulatif (CSV)
         </Button>

@@ -89,6 +89,23 @@ export const capLandscapeItem = z.object({
 });
 export type CapLandscapeItem = z.infer<typeof capLandscapeItem>;
 
+/**
+ * Écart entre le brouillon et la déclaration déposée (lot PA7) : îlots et
+ * parcelles (« îlot.parcelle ») ajoutés ou retirés, cultures changées,
+ * surfaces à plus de 1 %.
+ */
+export const capFilingDiff = z.object({
+  islets: z.object({ added: z.array(z.number().int()), removed: z.array(z.number().int()) }),
+  parcels: z.object({
+    added: z.array(z.string()),
+    removed: z.array(z.string()),
+    cropChanged: z.array(z.object({ ref: z.string(), from: z.string(), to: z.string() })),
+    areaChanged: z.array(z.object({ ref: z.string(), fromM2: z.number(), toM2: z.number(), gapPct: z.number() })),
+  }),
+  empty: z.boolean(),
+});
+export type CapFilingDiff = z.infer<typeof capFilingDiff>;
+
 const declarationFields = {
   id: uuid,
   year: z.number().int(),
@@ -107,6 +124,8 @@ const declarationFields = {
       at: isoDateTime,
     })
     .nullable(),
+  /** Brouillon archivé : écart avec la déclaration déposée, calculé au réimport (lot PA7). */
+  archived: z.object({ at: isoDateTime, diff: capFilingDiff }).nullable(),
   updatedAt: isoDateTime,
 };
 

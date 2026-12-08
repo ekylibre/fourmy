@@ -151,6 +151,21 @@ describe("préparation de la déclaration PAC", () => {
     expect(parcel(d, "J")[0]).toMatchObject({ number: 5, cropCode: "JAC", iae: true, precision: "001", grassAge: 1 });
   });
 
+  it("bordure devenue parcelle Fourmy, même culture : rattachement repris (lot PA7)", () => {
+    const border = base("B1", 3, { cropCode: "BOR", precision: null, attachedNumber: 1 });
+    const d = prepareCapDraft(
+      input({
+        islets: [{ key: "I1", number: 1, parcels: [base("P1", 1), border] }],
+        pieces: [
+          { isletKey: "I1", landParcelId: "A", areaM2: 50_000, geometry: "A∩I1", matches: [{ parcelKey: "P1", mutual: 0.95 }] },
+          { isletKey: "I1", landParcelId: "D", areaM2: 900, geometry: "D∩I1", matches: [{ parcelKey: "B1", mutual: 0.97 }] },
+        ],
+        crops: { A: { productionId: "pa", capCode: "BTH", label: "Blé" }, D: { productionId: "pd", capCode: "BOR", label: "Bordure" } },
+      }),
+    );
+    expect(parcel(d, "D")[0]).toMatchObject({ number: 3, cropCode: "BOR", attachedNumber: 1 });
+  });
+
   it("mise à jour : seules les parcelles dérivées reliées sont recalculées", () => {
     const d = prepareCapDraft(
       input({

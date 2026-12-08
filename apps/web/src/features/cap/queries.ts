@@ -14,7 +14,7 @@ import { api, ApiError, farmPath } from "../../app/api";
 
 /** Déclaration PAC (lot PA6) : requêtes et écritures du brouillon. */
 
-export type CapStatus = "draft" | "filed";
+export type CapStatus = "draft" | "filed" | "archived";
 
 export const capKeys = {
   all: (farmId: string) => ["cap", farmId] as const,

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
-import type { CapDeclaration, CapDeclarationList, CapDeclarationStatus, CapToCheck } from "@fourmy/contracts";
+import type { CapDeclaration, CapDeclarationList, CapDeclarationStatus, CapFilingDiff, CapToCheck } from "@fourmy/contracts";
 import { NotFound } from "../routes/helpers.js";
 
 /**
@@ -27,6 +27,7 @@ interface DeclRow {
   source_import_id: string | null;
   backfilled: boolean;
   prepared_from: { declarationId: string | null; cropPlan: { id: string; version: number | null; status: string } | null; at: string } | null;
+  archived: { at: string; diff: CapFilingDiff } | null;
   updated_at: Date | string;
 }
 
@@ -40,11 +41,14 @@ const declFields = (d: DeclRow) => ({
   sourceImportId: d.source_import_id,
   backfilled: d.backfilled,
   preparedFrom: d.prepared_from,
+  archived: d.archived ? { at: iso(d.archived.at), diff: d.archived.diff } : null,
   updatedAt: iso(d.updated_at),
 });
 
 const DECL_COLUMNS = sql`d.id, d.year, d.status, d.revision, d.pacage, d.xsd, d.source_import_id,
-  (d.raw ? 'backfill') AS backfilled, d.prepared_from, d.updated_at`;
+  (d.raw ? 'backfill') AS backfilled, d.prepared_from,
+  CASE WHEN d.status = 'archived' AND d.raw ? 'diff' THEN jsonb_build_object('at', d.raw->>'archivedAt', 'diff', d.raw->'diff') END AS archived,
+  d.updated_at`;
 
 export async function listCapDeclarations(db: Database, farmId: string): Promise<CapDeclarationList> {
   return withFarm(db, farmId, async (tx) => {

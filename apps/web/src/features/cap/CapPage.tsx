@@ -10,6 +10,7 @@ import { ErrorAlert, Loading } from "../../components/states";
 import { MapBoundary } from "../../components/MapBoundary";
 import { useCropPlan } from "../crop-plan/queries";
 import { CapAlerts } from "./CapAlerts";
+import { CapFilingDiffList } from "./CapFilingDiff";
 import { CapMap, type CapPick } from "./CapMap";
 import { CapSheet } from "./CapSheet";
 import { CapSummaryPanel } from "./CapSummaryPanel";
@@ -28,10 +29,11 @@ export function CapPage() {
   const owner = farm.role === "owner";
   const draft = useCapDeclaration(farm.id, year, "draft");
   const filed = useCapDeclaration(farm.id, year, "filed");
-  // Brouillon s'il existe, sinon la déposée ; `?status=` pour choisir.
+  const archived = useCapDeclaration(farm.id, year, "archived");
+  // Brouillon s'il existe, sinon la déposée ; `?status=` pour choisir (brouillon archivé au réimport, lot PA7).
   const asked = params.get("status");
-  const status: CapStatus = asked === "filed" || asked === "draft" ? asked : draft.data ? "draft" : "filed";
-  const current = status === "draft" ? draft : filed;
+  const status: CapStatus = asked === "filed" || asked === "draft" || asked === "archived" ? asked : draft.data ? "draft" : "filed";
+  const current = status === "draft" ? draft : status === "archived" ? archived : filed;
   const declaration = current.data ?? null;
   const checks = useCapChecks(farm.id, year, status, !!declaration);
   const findings: ControlFinding[] = checks.data?.findings ?? [];
@@ -87,8 +89,14 @@ export function CapPage() {
   );
 
   if (!Number.isInteger(year) || year < 2000 || year > 2100) return <Alert color="brique">Campagne invalide.</Alert>;
-  if (draft.isLoading || filed.isLoading) return <Loading />;
+  if (draft.isLoading || filed.isLoading || archived.isLoading) return <Loading />;
   if (current.error) return <ErrorAlert error={current.error} />;
+
+  const versions = [
+    ...(draft.data ? [{ value: "draft", label: "Brouillon" }] : []),
+    ...(filed.data ? [{ value: "filed", label: "Déposée" }] : []),
+    ...(archived.data ? [{ value: "archived", label: "Brouillon archivé" }] : []),
+  ];
 
   const prepareButton = (mode: "create" | "update") => (
     <Button
@@ -122,23 +130,24 @@ export function CapPage() {
           <Title order={2}>Déclaration PAC {year}</Title>
           {declaration && (
             <Badge variant="light" color={status === "draft" ? "paille" : "lichen"}>
-              {status === "draft" ? `brouillon · révision ${declaration.revision}` : "déposée"}
+              {status === "draft" ? `brouillon · révision ${declaration.revision}` : status === "archived" ? "brouillon archivé" : "déposée"}
             </Badge>
           )}
         </Group>
         {nav}
       </Group>
 
-      {draft.data && filed.data && (
-        <SegmentedControl
-          w="fit-content"
-          value={status}
-          onChange={(v) => setParams({ status: v })}
-          data={[
-            { value: "draft", label: "Brouillon" },
-            { value: "filed", label: "Déposée" },
-          ]}
-        />
+      {versions.length > 1 && <SegmentedControl w="fit-content" value={status} onChange={(v) => setParams({ status: v })} data={versions} />}
+
+      {status === "archived" && declaration?.archived && (
+        <Alert color="ardoise" title="Brouillon archivé : écart avec la déclaration déposée">
+          <Stack gap="xs">
+            <Text size="sm">
+              Archivé le {new Date(declaration.archived.at).toLocaleDateString("fr-FR")}, au réimport du dossier déposé ; en lecture seule.
+            </Text>
+            <CapFilingDiffList diff={declaration.archived.diff} />
+          </Stack>
+        </Alert>
       )}
 
       {stale && status === "draft" && (

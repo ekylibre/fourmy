@@ -57,6 +57,7 @@ const draft: CapDeclaration = {
   sourceImportId: null,
   backfilled: false,
   preparedFrom: null,
+  archived: null,
   updatedAt: "2026-12-08T10:00:00Z",
   islets: [
     {
@@ -88,7 +89,7 @@ const ip04: ControlFinding = {
 };
 const ip08: ControlFinding = { ruleId: "pac.IP08", level: "warning", message: "Îlots contigus : îlots 1 et 2.", refs: { capIds: [ISLET] }, source: ip04.source };
 
-function capServer(opts: { draft?: CapDeclaration | null; findings?: ControlFinding[] } = {}) {
+function capServer(opts: { draft?: CapDeclaration | null; findings?: ControlFinding[]; filed?: CapDeclaration; archived?: CapDeclaration } = {}) {
   let current = opts.draft === undefined ? draft : opts.draft;
   let findings = opts.findings ?? [ip04, ip08];
   const writes: { method: string; url: string; ifMatch: string | null; body: unknown }[] = [];
@@ -98,7 +99,10 @@ function capServer(opts: { draft?: CapDeclaration | null; findings?: ControlFind
     http.get("*/crop-plans/2027", notFound),
     http.get("*/cap/declarations/2027", ({ request }) => {
       const status = new URL(request.url).searchParams.get("status");
-      return status === "draft" && current ? HttpResponse.json(current) : notFound();
+      if (status === "draft" && current) return HttpResponse.json(current);
+      if (status === "filed" && opts.filed) return HttpResponse.json(opts.filed);
+      if (status === "archived" && opts.archived) return HttpResponse.json(opts.archived);
+      return notFound();
     }),
     http.get("*/cap/declarations/2027/checks", () =>
       HttpResponse.json({ year: 2027, status: "draft", revision: current?.revision ?? 0, blocking: findings.filter((f) => f.level === "danger").length, findings }),
@@ -123,6 +127,37 @@ function capServer(opts: { draft?: CapDeclaration | null; findings?: ControlFind
 }
 
 describe("déclaration PAC", () => {
+  it("brouillon archivé au réimport (lot PA7) : écart avec la déposée, en lecture seule, sans export XML", async () => {
+    capServer({
+      draft: null,
+      findings: [],
+      filed: { ...draft, status: "filed", revision: 0 },
+      archived: {
+        ...draft,
+        status: "archived",
+        archived: {
+          at: "2027-05-20T08:00:00Z",
+          diff: {
+            islets: { added: [], removed: [] },
+            parcels: { added: ["1.4"], removed: [], cropChanged: [{ ref: "1.2", from: "BTH/001", to: "ORH/001" }], areaChanged: [{ ref: "1.1", fromM2: 30_000, toM2: 29_000, gapPct: 3.3 }] },
+            empty: false,
+          },
+        },
+      },
+    });
+    renderApp(`/f/${FARM}/pac/2027`);
+    expect(await screen.findByText("déposée")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Brouillon archivé"));
+    expect(await screen.findByText("brouillon archivé")).toBeInTheDocument();
+    const diff = screen.getByRole("list", { name: "Écart avec le brouillon" });
+    expect(within(diff).getByText("Parcelles ajoutées dans telepac : 1.4")).toBeInTheDocument();
+    expect(within(diff).getByText("Parcelle 1.2 : culture BTH/001 dans le brouillon, ORH/001 déposée")).toBeInTheDocument();
+    expect(within(diff).getByText("Parcelle 1.1 : 3,00 ha dans le brouillon, 2,90 ha déposée (3,3 %)")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Ma déclaration" }));
+    expect(await screen.findByRole("button", { name: /Récapitulatif \(CSV\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Dossier telepac/ })).not.toBeInTheDocument();
+  });
+
   it("alertes : bloquantes puis informatives ; « Corriger » IP04 envoie la correction avec la révision lue", async () => {
     const { writes } = capServer();
     renderApp(`/f/${FARM}/pac/2027`);

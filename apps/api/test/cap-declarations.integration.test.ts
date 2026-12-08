@@ -65,14 +65,14 @@ describe.skipIf(!url)("déclaration PAC déposée (intégration)", () => {
     await Promise.all([...pendingImports]);
     const done = await (await app.request(`/api/v1/farms/${farm.farmId}/imports/${run.id}`, { headers: farm.headers })).json();
     expect(done.status, JSON.stringify(done.report)).toBe("completed");
-    return { runId: run.id as string, report: done.report };
+    return { runId: run.id as string, report: done.report, preview: run.preview };
   };
   const get = (farm: (typeof farms)[number], path: string) => app.request(`/api/v1/farms/${farm.farmId}${path}`, { headers: farm.headers });
 
   it("import → déclaration déposée : îlots, parcelles PAC, éléments du paysage, géométries d'origine", { timeout: 120_000 }, async () => {
     const farm = farms[0]!;
     const { runId, report } = await importFile(farm);
-    expect(report.counts.capDeclaration).toEqual({ islets: 4, parcels: 16, landscape: 135, replaced: 0 });
+    expect(report.counts.capDeclaration).toMatchObject({ islets: 4, parcels: 16, landscape: 135, replaced: 0, archived: null });
 
     const list = await (await get(farm, "/cap/declarations")).json();
     expect(list.declarations).toHaveLength(1);
@@ -191,5 +191,76 @@ describe.skipIf(!url)("déclaration PAC déposée (intégration)", () => {
     await sql.unsafe(backfill);
     const [n] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM cap_declarations WHERE farm_id = ${farm.farmId}`;
     expect(n!.n).toBe(1);
+  });
+  it("retour après dépôt (lot PA7) : écart à l'aperçu, brouillon archivé, îlot des parcelles, annulation", { timeout: 180_000 }, async () => {
+    const farm = farms[0]!;
+    await importFile(farm);
+    // Brouillon 2026 copié de la déposée, puis modifié : une culture changée, une parcelle retirée, une ajoutée.
+    const draft = crypto.randomUUID();
+    await sql`INSERT INTO cap_declarations (id, farm_id, year, status, pacage) VALUES (${draft}, ${farm.farmId}, 2026, 'draft', '040000003')`;
+    await sql`
+      WITH src AS (SELECT i.* FROM cap_islets i JOIN cap_declarations d ON d.id = i.declaration_id
+                   WHERE d.farm_id = ${farm.farmId} AND d.status = 'filed'),
+           copy AS (INSERT INTO cap_islets (id, farm_id, declaration_id, number, reference, commune_insee, geom, geom_l93)
+                    SELECT gen_random_uuid(), farm_id, ${draft}, number, reference, commune_insee, geom, geom_l93 FROM src
+                    RETURNING id, number)
+      INSERT INTO cap_parcels (id, farm_id, islet_id, number, crop_code, precision, geom, geom_l93, land_parcel_id, origin)
+      SELECT gen_random_uuid(), p.farm_id, copy.id, p.number, p.crop_code, p.precision, p.geom, p.geom_l93, p.land_parcel_id, 'derived'
+      FROM cap_parcels p JOIN src ON src.id = p.islet_id JOIN copy ON copy.number = src.number`;
+    const [first] = await sql<{ islet: number; number: number; crop: string; precision: string | null }[]>`
+      SELECT i.number AS islet, p.number, p.crop_code AS crop, p.precision FROM cap_parcels p JOIN cap_islets i ON i.id = p.islet_id
+      WHERE i.declaration_id = ${draft} ORDER BY i.number, p.number LIMIT 1`;
+    const changed = first!.crop === "MIS" ? "BTH" : "MIS";
+    await sql`UPDATE cap_parcels p SET crop_code = ${changed}, precision = NULL FROM cap_islets i
+              WHERE i.id = p.islet_id AND i.declaration_id = ${draft} AND i.number = ${first!.islet} AND p.number = ${first!.number}`;
+    const [removed] = await sql<{ ref: string }[]>`
+      WITH last AS (SELECT p.id, i.number || '.' || p.number AS ref FROM cap_parcels p JOIN cap_islets i ON i.id = p.islet_id
+                    WHERE i.declaration_id = ${draft} ORDER BY i.number DESC, p.number DESC LIMIT 1)
+      DELETE FROM cap_parcels p USING last WHERE p.id = last.id RETURNING last.ref`;
+    await sql`INSERT INTO cap_parcels (id, farm_id, islet_id, number, crop_code, geom, origin)
+      SELECT gen_random_uuid(), farm_id, id, 99, 'PTR', geom, 'manual' FROM cap_islets WHERE declaration_id = ${draft} AND number = ${first!.islet}`;
+    // Numéro d'îlot effacé sur une parcelle Fourmy reliée : le réimport le remet.
+    const [linked] = await sql<{ id: string }[]>`
+      UPDATE land_parcel_versions v SET pac_islet = NULL
+      WHERE v.id = (SELECT v2.id FROM land_parcel_versions v2 JOIN cap_parcels p ON p.land_parcel_id = v2.land_parcel_id
+                    JOIN cap_islets i ON i.id = p.islet_id JOIN cap_declarations d ON d.id = i.declaration_id
+                    WHERE d.farm_id = ${farm.farmId} AND d.status = 'filed' AND upper(v2.valid) IS NULL LIMIT 1)
+      RETURNING v.land_parcel_id AS id`;
+
+    const { runId, report, preview } = await importFile(farm);
+    const ref = `${first!.islet}.${first!.number}`;
+    const filedCrop = `${first!.crop}${first!.precision ? `/${first!.precision}` : ""}`;
+    const expected = {
+      islets: { added: [], removed: [] },
+      parcels: { added: [removed!.ref], removed: [`${first!.islet}.99`], cropChanged: [{ ref, from: changed, to: filedCrop }], areaChanged: [] },
+      empty: false,
+    };
+    expect(preview.reconciliation.capDiff).toEqual({ year: 2026, diff: expected });
+    expect(report.counts.capDeclaration).toMatchObject({ replaced: 1, archived: { draftId: draft, diff: expected } });
+    expect(report.counts.capDeclaration.pacIslets).toBeGreaterThanOrEqual(1);
+    const [islet] = await sql<{ pac_islet: string | null }[]>`
+      SELECT pac_islet FROM land_parcel_versions WHERE land_parcel_id = ${linked!.id} AND upper(valid) IS NULL`;
+    expect(islet!.pac_islet).toMatch(/^\d+$/);
+
+    // Brouillon archivé : lisible avec son écart ; plus de brouillon, ni écriture ni export.
+    const archived = await (await get(farm, "/cap/declarations/2026?status=archived")).json();
+    expect(archived).toMatchObject({ id: draft, status: "archived", archived: { diff: expected } });
+    expect(archived.archived.at).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(await (await get(farm, "/cap/declarations/2026")).json()).toMatchObject({ status: "filed", archived: null });
+    expect((await get(farm, "/cap/declarations/2026?status=draft")).status).toBe(404);
+    expect((await get(farm, "/cap/declarations/2026/export.xml?status=archived")).status).toBe(400);
+    const parcelId = archived.islets[0].parcels[0].id;
+    const patch = await app.request(`/api/v1/farms/${farm.farmId}/cap/declarations/2026/parcels/${parcelId}`, {
+      method: "PATCH",
+      headers: { ...farm.headers, "if-match": `"${archived.revision}"` },
+      body: JSON.stringify({ cropCode: "BTH" }),
+    });
+    expect(patch.status).toBe(404);
+
+    // Annulation du réimport : le brouillon revient, sans écart.
+    const revert = await app.request(`/api/v1/farms/${farm.farmId}/imports/${runId}/revert`, { method: "POST", headers: farm.headers });
+    expect(revert.status, await revert.clone().text()).toBe(200);
+    expect(await (await get(farm, "/cap/declarations/2026?status=draft")).json()).toMatchObject({ id: draft, status: "draft", archived: null });
+    expect((await get(farm, "/cap/declarations/2026?status=archived")).status).toBe(404);
   });
 });

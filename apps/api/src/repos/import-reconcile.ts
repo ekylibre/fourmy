@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Tx } from "@fourmy/db";
+import { capDraftDiff } from "./import-cap.js";
 import {
   getProcedure,
   interventionCompleteWrite,
@@ -783,6 +784,8 @@ export async function reconcile(tx: Tx, farmId: string, bundle: ImportBundle, de
     row[i.draft.status === "done" ? "done" : "planned"]++;
     byProcedure.set(i.draft.procedure, row);
   }
+  // Dossier telepac déposé : écart avec le brouillon de la campagne, qui sera archivé (lot PA7).
+  const draftDiff = bundle.capDeclaration?.islets.length ? await capDraftDiff(tx, bundle.capDeclaration) : null;
   const summary: ImportReconciliation = {
     parcels: { create: count(lands, "create"), link: count(lands, "link"), skip: count(lands, "skip") },
     productions: { create: count(productions, "create"), link: count(productions, "link") },
@@ -793,6 +796,7 @@ export async function reconcile(tx: Tx, farmId: string, bundle: ImportBundle, de
       parcels: bundle.capRefs.filter((r) => r.kind === "parcel").length,
       areaGaps,
     },
+    capDiff: draftDiff && bundle.capDeclaration ? { year: bundle.capDeclaration.year, diff: draftDiff.diff } : null,
     landscape: {
       create: count(landscape, "create"),
       link: count(landscape, "link"),
