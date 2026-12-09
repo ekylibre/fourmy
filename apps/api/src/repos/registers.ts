@@ -87,7 +87,7 @@ export async function officialPhytoRegister(db: Database, farmId: string, year: 
       tgt AS (
         SELECT t.id, t.intervention_id, t.ref_id AS parcel_id, lp.name AS parcel_name, v.area_m2::float8 AS parcel_m2,
                coalesce((t.attrs->>'workedAreaM2')::float8, v.area_m2::float8) AS treated_m2,
-               ST_Y(ST_PointOnSurface(v.shape)) AS lat, ST_X(ST_PointOnSurface(v.shape)) AS lon
+               ST_Y(ST_PointOnSurface(v.shape)) AS lat, ST_X(ST_PointOnSurface(v.shape)) AS lon, v.shape
         FROM intervention_parameters t
         JOIN done d ON d.id = t.intervention_id
         JOIN land_parcel_versions v ON v.land_parcel_id = t.ref_id AND v.valid @> d.stopped_at
@@ -100,6 +100,7 @@ export async function officialPhytoRegister(db: Database, farmId: string, year: 
              a.name AS product_name, a.amm, inp.quantity::float8 AS quantity, inp.unit,
              total.m2 AS intervention_m2, tgt.treated_m2, tgt.parcel_m2, tgt.lat, tgt.lon, tgt.parcel_id, tgt.parcel_name,
              prod.activity_id, crop.oepp AS crop_oepp, st.label AS bbch_label,
+             cap.islet AS cap_islet, cap.parcel AS cap_parcel, cap.commune AS cap_commune,
              EXISTS (SELECT 1 FROM parcel_certifications pc
                      WHERE pc.land_parcel_id = tgt.parcel_id AND pc.kind = 'organic'
                        AND pc.started_on <= d.stopped_at::date AND (pc.stopped_on IS NULL OR pc.stopped_on >= d.stopped_at::date)) AS organic,
@@ -119,6 +120,18 @@ export async function officialPhytoRegister(db: Database, farmId: string, year: 
         WHERE p.id = fourmy_production_at(tgt.parcel_id, (coalesce(span.started_at, d.stopped_at) AT TIME ZONE 'Europe/Paris')::date)
       ) prod ON true
       LEFT JOIN ref_phyto_crops crop ON crop.code = fourmy_activity_crop(prod.activity_id)
+      -- Référence RPG (TP8) : parcelle PAC déposée de l'année reliée à la parcelle, sinon celle qui la recouvre le plus.
+      LEFT JOIN LATERAL (
+        SELECT i.number AS islet, cp.number AS parcel, i.commune_insee AS commune
+        FROM cap_declarations cd
+        JOIN cap_islets i ON i.declaration_id = cd.id
+        JOIN cap_parcels cp ON cp.islet_id = i.id
+        WHERE cd.status = 'filed' AND cd.year = ${year}
+          AND (cp.land_parcel_id = tgt.parcel_id OR ST_Intersects(cp.geom, tgt.shape))
+        ORDER BY (cp.land_parcel_id IS NOT DISTINCT FROM tgt.parcel_id) DESC,
+                 ST_Area(ST_Intersection(cp.geom, tgt.shape)::geography) DESC
+        LIMIT 1
+      ) cap ON true
       ORDER BY coalesce(span.started_at, d.started_at), d.id, a.name, tgt.parcel_id`)) as unknown as {
       input_id: string;
       target_id: string;
@@ -142,6 +155,9 @@ export async function officialPhytoRegister(db: Database, farmId: string, year: 
       bbch_label: string | null;
       organic: boolean;
       usage_target: string | null;
+      cap_islet: number | null;
+      cap_parcel: number | null;
+      cap_commune: string | null;
     }[];
     const iso = (v: Date | string | null) => (v === null ? null : new Date(v).toISOString());
     return {
@@ -175,6 +191,7 @@ export async function officialPhytoRegister(db: Database, farmId: string, year: 
           siret: farm?.siret ?? null,
           pacage: farm?.pacage ?? null,
           campaign: year,
+          cap: r.cap_islet !== null && r.cap_parcel !== null ? { islet: r.cap_islet, parcel: r.cap_parcel, commune: r.cap_commune } : null,
         }),
       ),
     };

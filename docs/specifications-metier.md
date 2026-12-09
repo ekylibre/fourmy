@@ -179,7 +179,10 @@ Le plan de test qui s'appuie sur ces règles est dans `claudedocs/plan_de_test_g
 - **RG-CARTO-2 (fusionner)** : les surfaces doivent se toucher ou se chevaucher, sinon refus. Tout ou rien : un refus ne fait perdre aucune surface. (carto)
 - **RG-CARTO-3** : un contour qui se croise ou qui est plat est refusé, et la forme revient à son état d'avant. Un polygone à trous est signalé comme non modifiable. Surfaces géodésiques (WGS84) ; le serveur recalcule et fait foi. (carto)
 - **RG-CARTO-4** : l'atelier « Outils de dessin (essai) » n'enregistre rien. (carto)
-- ⏳ Import et export Telepac (FR-PARC-3), déclaration PAC (FR-REG-2), propriétaires, regroupement en îlots.
+- **RG-PAC-1** : une déclaration PAC par campagne et par état : déposée (dossier telepac importé, remplacée au réimport), brouillon (préparé depuis l'assolement, seul modifiable, par le responsable de la ferme), brouillon archivé (au réimport du dossier déposé, en lecture seule, avec l'écart : îlots et parcelles ajoutés ou retirés, cultures changées, surfaces à plus de 1 %). (FR-PARC-3, FR-REG-2 ; pac)
+- **RG-PAC-2** : contrôles aux codes des alertes telepac ; l'export XML du brouillon est refusé tant qu'il reste une alerte bloquante. (pac)
+- **RG-PAC-3** : le registre phytosanitaire prend l'îlot, la parcelle et la commune dans la déclaration déposée de l'année (la parcelle PAC reliée, sinon celle qui recouvre le plus la parcelle). (pac)
+- ⏳ Propriétaires des parcelles.
 
 ## 6. Interventions
 
@@ -887,7 +890,7 @@ L'encadré « Directive nitrates » du formulaire se met à jour pendant la sais
   - API publique documentée ;
   - MCP/Aiffel ;
   - HVE (indicateurs) ;
-  - Telepac ;
+  - Telepac : outil `pac` de l'assistant IA ; dépôt sans passer par l'import du fichier dans telepac (aucune API publique) ;
   - consoles ISOBUS (FR-GPS-3) ;
   - outils de relief : profil, pente, ombrage, courbes de niveau (FR-VIZ-4, US-4) ;
   - suivi en direct (aujourd'hui : dernière position connue seulement) ;

@@ -37,6 +37,74 @@ export interface ImportBundle {
   /** Ce que le fichier contient et que Fourmy n'importe pas (volailles, aides…). */
   notImported: { kind: string; label: string; count: number }[];
   warnings: BundleWarning[];
+  /** Déclaration PAC complète (TelePAC), pour l'aller-retour (lot PA2). */
+  capDeclaration?: BundleCapDeclaration | null;
+}
+
+/**
+ * Ce que Fourmy ne lit pas d'un nœud XML (principe P3,
+ * claudedocs/conception_pac.md) : tous ses attributs, et le XML de chacun de
+ * ses enfants non lus avec son rang parmi les enfants. L'écriture du dossier
+ * les remet à leur place.
+ */
+export interface CapRaw {
+  attrs: Record<string, string>;
+  unread: { at: number; xml: string }[];
+}
+
+/**
+ * Déclaration PAC lue d'un dossier TelePAC. Géométries en WGS 84 (`shape`)
+ * et dans leurs coordonnées Lambert 93 d'origine (`shapeL93`, EPSG:2154).
+ */
+export interface BundleCapDeclaration {
+  year: number;
+  pacage: string | null;
+  xsd: string | null;
+  raw: { producer: CapRaw; rpg: CapRaw };
+  islets: BundleCapIslet[];
+  landscape: BundleCapLandscapeItem[];
+}
+
+export interface BundleCapIslet {
+  number: number;
+  /** Numéro de l'îlot de référence, 12 chiffres. */
+  reference: string | null;
+  commune: string | null;
+  shape: MultiPolygon | null;
+  shapeL93: MultiPolygon | null;
+  raw: CapRaw;
+  parcels: BundleCapParcel[];
+}
+
+export interface BundleCapParcel {
+  number: number;
+  /** Clé de la parcelle du bundle (« îlot/parcelle »). */
+  key: string;
+  cropCode: string | null;
+  precision: string | null;
+  secondaryCode: string | null;
+  seedProduction: boolean;
+  iae: boolean;
+  noPhyto: boolean;
+  attachedNumber: number | null;
+  interRow: string | null;
+  declaredAreaM2: number | null;
+  shape: MultiPolygon | null;
+  shapeL93: MultiPolygon | null;
+  raw: { parcel: CapRaw; descriptif: CapRaw; culture: CapRaw };
+}
+
+export interface BundleCapLandscapeItem {
+  kind: "sna" | "zdh";
+  ref: string | null;
+  creationRef: string | null;
+  category: string | null;
+  type: string | null;
+  widthM: number | null;
+  density: string | null;
+  geometry: Polygon | MultiPolygon | Point;
+  geometryL93: Polygon | MultiPolygon | Point;
+  raw: CapRaw;
 }
 
 export interface BundleAddress {
@@ -278,6 +346,7 @@ export function emptyBundle(format: ImportFormat): ImportBundle {
     vinePlantings: [],
     notImported: [],
     warnings: [],
+    capDeclaration: null,
   };
 }
 

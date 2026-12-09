@@ -125,6 +125,8 @@ export const COUNT_LABELS: Record<string, string> = {
   people: "Personnes",
   campaigns: "Campagnes",
   capRefs: "Références PAC",
+  capDeclaration: "Déclaration PAC déposée",
+  cap_declaration: "Déclarations PAC",
   interventions: "Interventions",
   intervention: "Interventions",
   landscape_feature: "Éléments du paysage",

@@ -195,6 +195,7 @@ export const NAVIGATION: NavEntry[] = [
         icon: Leaf,
         module: "fertilization",
       },
+      { path: "/pac", label: "PAC", icon: FileText, module: "parcels" },
       {
         path: "/control/hve",
         label: "Contrôle HVE",

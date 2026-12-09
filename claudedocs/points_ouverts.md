@@ -245,7 +245,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 55. **agrirouter en conditions réelles** : compte développeur, essai sur console. **Avancé le 16/11** : compte développeur validé, application et version 1 enregistrées en production, client OAuth de dev.fourmy.org, connexion conforme à la revue (AR1, #61). Reste l'essai sur console. *externe · P2 · modulation.md*
 56. **CGU de CDSE pour un SaaS**. *juridique · P2 · specs §23.12*
 57. ~~**Réception agrirouter** (TimeLogs, doses appliquées) et consoles ISOBUS~~ : **fait le 16/11**, PR #62 à #65 à fusionner. Fichiers reçus rangés et confirmés, TaskData proposés en intervention, journaux EFDI versés aux parcours GPS. *évolution · P3 · FR-GPS-3*
-58. **Telepac et déclaration PAC**. *évolution · P3 · FR-PARC-3, FR-REG-2*
+58. **Telepac et déclaration PAC** : **étudié et conçu le 08/12** : étude `docs/pac/etude_module_telepac.md`, conception `conception_pac.md`, plan `workflow_pac.md` (PA0 à PA7, avant l'ouverture de telepac en avril 2027). *évolution · P2 · FR-PARC-3, FR-REG-2*
 59. **Synchronisation Lyvre** : stocks, consommations, pièces. *évolution · P3 · FR-STK-3, US-8*
 60. **Serveur MCP pour Aiffel**. *évolution · P3 · FR-API-2, US-7*
 61. **Capteurs génériques** : OGC SensorThings, API DSA de Weenat. *évolution · P3 · FR-CAP-2, FR-TWIN-9*
@@ -342,7 +342,7 @@ Besoins, conception et plans : `claudedocs/besoins_import_onboarding.md`, `claud
 125. ~~**Temps 3 : module économique** (prix des intrants par la clé d'adhérent Lexicon, prix de vente par l'API agrifood de la Commission, rendements et marges)~~ : **fait le 21/11**, lots E1-E6 (PR #144-#149) ; suites 142-147. *évolution · P3 · besoins_assolement §6* — issue #115
 126. **Découpe : annulation d'une découpe validée** (le report des interventions prévues sur les morceaux est fait, lot IT3) ; répartition d'une intervention en attelages ou à plusieurs parcelles. *évolution · P3 · workflow_assolement AS3, workflow_assolement_itk IT3* — issue #116
 127. **Mobile : parcellaire à la date d'effet d'une découpe** (synchronisation qui ne voit le changement qu'à la synchronisation complète suivante). *dette · P3 · workflow_assolement AS3* — issue #117
-128. **BCAE 7 : barème à points de la plaine du Rhin** (liste des communes de l'arrêté BCAE) et liste des légumineuses de l'exemption à vérifier sur la notice Télépac 2026. *donnée · P3 · docs/pac/rapport_pac.md* — issue #118
+128. **BCAE 7 : barème à points de la plaine du Rhin** (liste des communes de l'arrêté BCAE). La liste des légumineuses de l'exemption est réglée (PAC PA1, 08/12 : liste 1.3 de la notice 2026, MLC et MPC retirés). *donnée · P3 · docs/pac/rapport_pac.md* — issue #118
 
 135. **Relecture des itinéraires techniques des deux fermes de test** : 3 ITK pour l'exploitant testeur (maïs, avoine, triticale) et 13 pour la GAEC (étapes à compléter : travail du sol, matériels), créés depuis l'historique sur la base de développement. Le 22/11, les 3 ITK de l'exploitant testeur sont recréés sur dev.fourmy.org (mêmes campagnes, mêmes étapes : maïs 17, avoine 3, triticale 1) ; la GAEC n'existe pas encore sur dev (import à faire, point 121). Reste la relecture avec eux. *donnée · P2 · workflow_assolement_itk IT2* — issue #112 (élargie)
 136. **Chantiers multi-parcelles** : regrouper en une intervention prévue les parcelles d'une même étape à la même date (option du lot IT7). *évolution · P3 · conception_assolement_itk §13.1* — brouillon du projet
