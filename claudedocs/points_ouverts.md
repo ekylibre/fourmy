@@ -15,7 +15,7 @@ Chaque point se lit ainsi : **titre** : description. *nature · priorité · sou
 
 ## Mise à jour du 2026-12-08
 
-- **Démonstration sur les données de la ferme pilote viticole** (instance locale, données hors dépôt) : quatre points d'amélioration relevés avec l'exploitant, nouveaux points 164 à 167 (thèmes 3, 4 et 6).
+- **Démonstration sur les données de la ferme pilote viticole** (instance locale, données hors dépôt) : quatre points d'amélioration relevés avec l'exploitant, nouveaux points 164 à 167 (thèmes 3, 4 et 6), issues #220 à #223 du projet GitHub.
 
 ## Mise à jour du 2026-12-06
 
