@@ -197,3 +197,9 @@ Modèle retenu pour les autres fiches : `ecrans` avec `:ferme`, vouvoiement, mot
 FY-01 à FY-08 rédigées (211 à 358 mots). Libellés vérifiés dans le code avec un script de comparaison (gras et guillemets) ; seuls restent des textes calculés à l'affichage (« Se connecter avec mon compte » + nom du fournisseur). Choix de rédaction :
 - FY-01 : pas de réinitialisation du mot de passe dans Fourmy aujourd'hui (aucune route) ; la fiche renvoie vers une nouvelle invitation ou le support.
 - FY-08 : « Tableau de bord et date de la frise » (au lieu de « compte et préférences », traités dans FY-02 avec **Ma ferme**).
+
+### DS2 — fait le 11/12/2026
+
+FY-10 à FY-17 rédigées, libellés vérifiés dans le code. Choix de rédaction :
+- FY-10 : renommer une parcelle n'est pas possible à l'écran (seuls les morceaux d'une découpe se nomment ; issue #221 ouverte) ; la fiche le dit et renvoie au support.
+- Messages de fusion repris de `packages/carto/src/edit.ts`.
