@@ -3,7 +3,7 @@ id: FY-60
 titre: "Intégrations"
 produit: fourmy
 mots_cles: [intégration, intégrations, connecter un service, météo, meteoblue, OpenWeather, Open-Meteo, station météo, Sencrop, Weenat, Traccar, GPS, Copernicus, Sentinel-2, télédétection, synchronisation]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/integrations]
 roles: [owner]

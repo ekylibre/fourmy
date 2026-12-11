@@ -3,7 +3,7 @@ id: FY-55
 titre: "Conformité Cognac"
 produit: fourmy
 mots_cles: [Cognac, AOC Cognac, cahier des charges, conformité, appellation, cru, rendement, distillation, 31 mars, alambic charentais, yeux francs, taille, folignan, densité, compte d'âge]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/control/cognac]
 filieres: [vigne]

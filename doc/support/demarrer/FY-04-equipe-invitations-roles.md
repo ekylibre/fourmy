@@ -3,7 +3,7 @@ id: FY-04
 titre: "Équipe, invitations et rôles"
 produit: fourmy
 mots_cles: [équipe, inviter, invitation, ajouter une personne, salarié, responsable, lecture seule, rôle, droits, accès, retirer l'accès, lien d'invitation, rejoindre la ferme, conseiller, comptable, intervenant, Certiphyto]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/farm, /f/:ferme/team, /invitation/:jeton]
 roles: [owner]

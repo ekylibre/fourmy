@@ -3,7 +3,7 @@ id: FY-45
 titre: "Économique : prix et marges"
 produit: fourmy
 mots_cles: [économique, prix, prix des intrants, coût, coût horaire, main-d'œuvre, barème BCMA, marge, marge directe, charges opérationnelles, prix de vente, rendement, MATIF]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/economics, /f/:ferme/crop-plan/:annee]
 ---

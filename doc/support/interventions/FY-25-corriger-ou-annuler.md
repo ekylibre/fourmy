@@ -3,7 +3,7 @@ id: FY-25
 titre: "Corriger ou annuler une intervention"
 produit: fourmy
 mots_cles: [corriger, modifier une intervention, erreur de saisie, annuler une intervention, supprimer une intervention, correction, historique, motif, réaliser une intervention prévue]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/interventions/:intervention]
 ---

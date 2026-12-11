@@ -3,7 +3,7 @@ id: FY-32
 titre: "Chai"
 produit: fourmy
 mots_cles: [chai, cuve, cuves, fût, fûts, contenant, soutirage, assemblage, pressurage, débourbage, fermentation, ajout œnologique, inventaire de cuve, livraison en vrac, relevé d'analyse, réformer]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/cellar, /f/:ferme/interventions/new]
 filieres: [vigne]

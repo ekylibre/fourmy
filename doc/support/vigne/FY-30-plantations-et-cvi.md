@@ -3,7 +3,7 @@ id: FY-30
 titre: "Plantations et CVI"
 produit: fourmy
 mots_cles: [plantation, plantations, CVI, casier viticole, cépage, porte-greffe, surgreffage, arrachage, arracher, jeune vigne, première vendange, densité, écartement, surface plantée, en production]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/vine/plantings, /f/:ferme/farm]
 filieres: [vigne]

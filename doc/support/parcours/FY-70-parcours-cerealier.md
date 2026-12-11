@@ -3,7 +3,7 @@ id: FY-70
 titre: "Céréalier : de l'assolement à la récolte et au registre"
 produit: fourmy
 mots_cles: [parcours, céréalier, grandes cultures, campagne, par où commencer, étapes de la campagne, assolement, semis, engrais, traitement, récolte, registre, PAC]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 filieres: [grandes_cultures]
 ---

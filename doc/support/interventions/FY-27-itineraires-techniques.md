@@ -3,7 +3,7 @@ id: FY-27
 titre: "Itinéraires techniques"
 produit: fourmy
 mots_cles: [itinéraire technique, ITK, itinéraire, conduite de culture, étapes, interventions prévues, prévoir les interventions, débit de chantier, besoins en intrants, depuis l'historique]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/itineraries, /f/:ferme/itineraries/:itineraire]
 ---

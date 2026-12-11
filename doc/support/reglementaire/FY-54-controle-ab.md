@@ -3,7 +3,7 @@ id: FY-54
 titre: "Contrôle AB"
 produit: fourmy
 mots_cles: [AB, agriculture biologique, bio, contrôle AB, certification bio, conversion, registre AB, dérogation semences, semences bio, cuivre, matières autorisées, annexe II, organisme certificateur]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/control/ab, /f/:ferme/land-parcels/:parcelle]
 ---

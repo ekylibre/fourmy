@@ -3,7 +3,7 @@ id: FY-14
 titre: "Assolement prévisionnel"
 produit: fourmy
 mots_cles: [assolement, assolement prévisionnel, préparer l'assolement, campagne suivante, plan de culture, rotation, affecter une culture, couvert, dérobée, valider l'assolement, brouillon, BCAE 7, délais de retour, reconduire, version]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/crop-plan/:annee]
 roles: [owner]

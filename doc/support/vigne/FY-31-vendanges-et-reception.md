@@ -3,7 +3,7 @@ id: FY-31
 titre: "Vendanges et réception"
 produit: fourmy
 mots_cles: [vendange, vendanges, réception, ticket de réception, pesée, apport, registre de réception, rendement, hl/ha, cru, contrôle de maturité, maturité, TAV probable, degré]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/vine/harvest, /f/:ferme/interventions/new]
 filieres: [vigne]

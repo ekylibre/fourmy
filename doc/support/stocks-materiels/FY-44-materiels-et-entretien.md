@@ -3,7 +3,7 @@ id: FY-44
 titre: "Matériels et entretien"
 produit: fourmy
 mots_cles: [matériel, matériels, tracteur, outil, nouveau matériel, fiche matériel, compteur, heures moteur, relevé, entretien, plan d'entretien, vidange, révision, échéance, pièces, pièces à commander, attelage type, avatar 3D, alambic]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/equipments, /f/:ferme/equipments/:materiel, /f/:ferme/maintenance]
 ---

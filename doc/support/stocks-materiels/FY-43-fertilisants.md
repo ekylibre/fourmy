@@ -3,7 +3,7 @@ id: FY-43
 titre: "Fertilisants"
 produit: fourmy
 mots_cles: [fertilisant, fertilisants, engrais, effluent, fumier, lisier, compost, composition, teneur en azote, analyse, Keq, C/N, matière sèche, annexe II, AB, programme nitrates]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/fertilizers]
 ---

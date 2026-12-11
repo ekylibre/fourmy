@@ -3,7 +3,7 @@ id: FY-42
 titre: "Produits phyto"
 produit: fourmy
 mots_cles: [produit phyto, produits phytosanitaires, AMM, E-Phy, référentiel, rattacher un produit, ajouter un produit, précautions d'emploi, EPI, cuivre, teneur en cuivre, biocontrôle, ZNT, eau autour de la ferme, BD TOPO]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/phyto]
 ---

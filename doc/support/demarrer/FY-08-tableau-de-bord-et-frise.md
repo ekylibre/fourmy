@@ -3,7 +3,7 @@ id: FY-08
 titre: "Tableau de bord et date de la frise"
 produit: fourmy
 mots_cles: [tableau de bord, accueil, aujourd'hui, frise, date, jour précédent, jour suivant, revenir à une date, campagne, indicateurs]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme]
 ---

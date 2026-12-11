@@ -3,7 +3,7 @@ id: FY-53
 titre: "Contrôle HVE"
 produit: fourmy
 mots_cles: [HVE, haute valeur environnementale, certification environnementale, audit HVE, liasse HVE, indicateurs, biodiversité, IAE, infrastructures agro-écologiques, stratégie phytosanitaire, IFT, bilan azoté, irrigation, questionnaire]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/control/hve]
 ---

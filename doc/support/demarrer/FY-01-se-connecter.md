@@ -3,7 +3,7 @@ id: FY-01
 titre: "Se connecter à Fourmy"
 produit: fourmy
 mots_cles: [se connecter, connexion, identifiant, mot de passe, compte Ekylibre, e-mail ou mot de passe incorrect, mot de passe oublié, changer de mot de passe, se déconnecter, vérification anti-robot, compte non relié]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/login]
 ---

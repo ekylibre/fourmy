@@ -3,7 +3,7 @@ id: FY-05
 titre: "Obtenir de l'aide dans Fourmy"
 produit: fourmy
 mots_cles: [aide, support, contacter, question, ticket, demande, formulaire, aide de la recette, écrire au support, réponse par e-mail, bug, problème]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ---
 

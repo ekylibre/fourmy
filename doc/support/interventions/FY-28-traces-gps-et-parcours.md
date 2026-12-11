@@ -3,7 +3,7 @@ id: FY-28
 titre: "Traces GPS et parcours"
 produit: fourmy
 mots_cles: [GPS, trace, traces GPS, parcours, boîtier, Traccar, suivi des tracteurs, position, créer une intervention depuis la trace, temps de travail, outil annoncé]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/equipments/:materiel, /f/:ferme/farm]
 ---

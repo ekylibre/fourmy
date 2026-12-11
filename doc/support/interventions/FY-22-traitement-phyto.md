@@ -3,7 +3,7 @@ id: FY-22
 titre: "Traitement phyto : conformité, ZNT et délais"
 produit: fourmy
 mots_cles: [traitement, phyto, pulvérisation, produit phytosanitaire, AMM, E-Phy, usage, dose, dose maximale, cible, ZNT, DAR, délai avant récolte, DRE, délai de réentrée, mélange, IFT, conditions de pulvérisation, feu rouge, agriculture biologique]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/interventions/new, /f/:ferme/farm]
 ---

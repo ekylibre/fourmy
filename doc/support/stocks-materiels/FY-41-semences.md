@@ -3,7 +3,7 @@ id: FY-41
 titre: "Semences"
 produit: fourmy
 mots_cles: [semence, semences, variété, catalogue officiel, GNIS, PMG, poids de mille grains, dose, sac, grains par dose, plants, mélange, couvert, lot de semence, semence de ferme, semence traitée, bio]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/seeds]
 ---

@@ -3,7 +3,7 @@ id: FY-29
 titre: "Irrigation"
 produit: fourmy
 mots_cles: [irrigation, arrosage, irriguer, dose d'eau, mm, enrouleur, pivot, goutte-à-goutte, origine de l'eau, forage, retenue, facteur déclenchant]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/interventions/new]
 ---

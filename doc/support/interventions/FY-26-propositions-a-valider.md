@@ -3,7 +3,7 @@ id: FY-26
 titre: "Propositions à valider"
 produit: fourmy
 mots_cles: [proposition, propositions à valider, valider une proposition, refuser, assistant IA, Claude, API, intervention proposée, en attente]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/a-valider]
 roles: [owner]

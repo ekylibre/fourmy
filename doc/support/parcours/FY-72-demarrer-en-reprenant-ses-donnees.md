@@ -3,7 +3,7 @@ id: FY-72
 titre: "Démarrer en reprenant ses données"
 produit: fourmy
 mots_cles: [démarrer, premiers pas, par où commencer, nouvelle ferme, reprendre ses données, import, Ekylibre, Geofolia, DAPLOS, TelePAC, CVI, historique, installation]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ---
 
