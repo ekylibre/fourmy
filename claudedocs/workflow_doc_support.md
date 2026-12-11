@@ -217,3 +217,7 @@ FY-30 à FY-33 rédigées (filière vigne), libellés des procédures de chai re
 FY-40 à FY-45 rédigées. Constats à signaler (hors doc) :
 - aucun écran de saisie d'achat ni d'inventaire de magasin : les entrées en stock viennent des imports, des récoltes et des réceptions ; FY-40 le dit ;
 - le message « … (fiche du matériel, onglet Chai) » parle d'un onglet qui n'existe pas : le bloc Chai est dans l'onglet Général ; FY-33 et FY-44 le précisent.
+
+### DS6 — fait le 11/12/2026
+
+FY-50 à FY-55 rédigées. Règles Cognac reprises de `packages/certification-refs/src/appellations/cognac-2022.ts` (CG-1 à CG-16). Préparation PAC : culture en place au 1er juin (`cap-prepare.ts`), sans exiger d'assolement validé. FY-53 renvoie à la grille officielle de l'organisme (CT6b en attente).

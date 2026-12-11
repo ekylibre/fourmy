@@ -22,7 +22,7 @@ ecrans: [/f/:ferme/fertilizers]
 
 ## Analyses
 
-Dans **Analyses du produit**, ajoutez une analyse de laboratoire (**Laboratoire**, **Prélevé le**, **N total**, **N-NH4**, **C/N**…). Elle précise les teneurs de votre produit, en plus des valeurs de référence.
+Dans **Analyses du produit**, ajoutez une analyse de laboratoire (**Laboratoire**, **Prélevé le**, **N total**, **N-NH4**, **C/N**…). La plus récente de moins de 5 ans remplace la composition pour le calcul de l'azote apporté.
 
 ## À savoir
 
