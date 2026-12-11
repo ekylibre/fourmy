@@ -187,3 +187,13 @@ Une ou deux phrases par étape et des renvois, sans répéter les fiches (EF-10)
 - `scripts/check-doc-support.mjs`, commande `check:doc-support`, étape ajoutée au job `check` de la CI. Contrôle vérifié sur une copie volontairement fausse : les 10 erreurs posées sont signalées.
 - Liste des noms bannis : `~/.config/fourmy/doc-support-denylist.txt` sur le poste (hors dépôt), à passer par `FOURMY_DOC_DENYLIST`. Les prénoms des testeurs n'y sont pas (trop de faux positifs, « Pierre ») : à relire à la main en DS10.
 - **Sonde de la ferme de démonstration** (`ekylibre/demo-data`, `fourmy/gaec-joulin.json`, campagnes 2024 à 2026) : 7 activités de grandes cultures et fourrages (maïs ensilage, blé tendre d'hiver, prairie temporaire, méteil, tournesol, soja, luzerne), 28 parcelles, 167 interventions (récoltes, semis, pulvérisations, fertilisation, travail du sol, fauche), 36 matériels, 5 personnes, traces GPS, 23 articles dont 7 produits récoltés. **Ni vigne, ni chai, ni distillation, ni Cognac** : pas de capture pour FY-30 à FY-33, FY-55 ni FY-71 (exemples génériques). Elle n'est pas chargée dans la base locale : à charger (`demo:load`) avant DS9.
+
+### FY-21 — fiche type, validée le 11/12/2026
+
+Modèle retenu pour les autres fiches : `ecrans` avec `:ferme`, vouvoiement, mots-clés incluant les phrases que l'utilisateur tape, captures en DS9.
+
+### DS1 — fait le 11/12/2026
+
+FY-01 à FY-08 rédigées (211 à 358 mots). Libellés vérifiés dans le code avec un script de comparaison (gras et guillemets) ; seuls restent des textes calculés à l'affichage (« Se connecter avec mon compte » + nom du fournisseur). Choix de rédaction :
+- FY-01 : pas de réinitialisation du mot de passe dans Fourmy aujourd'hui (aucune route) ; la fiche renvoie vers une nouvelle invitation ou le support.
+- FY-08 : « Tableau de bord et date de la frise » (au lieu de « compte et préférences », traités dans FY-02 avec **Ma ferme**).
