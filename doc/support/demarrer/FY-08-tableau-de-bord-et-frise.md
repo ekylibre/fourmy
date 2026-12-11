@@ -12,6 +12,8 @@ ecrans: [/f/:ferme]
 
 Le **Tableau de bord** est la première page d'une ferme. Son titre est **Aujourd'hui**, ou **Au** suivi de la date choisie sur la **frise**, en haut de l'écran. La frise fixe la date à laquelle Fourmy montre la ferme : parcelles, cultures, stocks et interventions sont ceux de ce jour. Revenir à aujourd'hui remet l'affichage au présent.
 
+![Tableau de bord de la ferme de démonstration au 15/06/2026 : parcelles, productions de la campagne, chai, entretien, alertes des cultures et interventions des 30 derniers jours.](../images/FY-08-tableau-de-bord-1.png)
+
 ## La frise
 
 - Faites glisser le curseur de la frise, ou utilisez **Jour précédent** et **Jour suivant**.

@@ -12,6 +12,8 @@ ecrans: [/f/:ferme/register]
 
 **Réglementaire › Registre phyto** tient le registre d'utilisation des produits phytopharmaceutiques de la campagne, au format réglementaire (arrêté du 24/12/2025 et notice du ministère de l'Agriculture) : une ligne par produit et par parcelle traitée. Il se remplit tout seul à partir des traitements saisis (voir FY-22). La même page donne le **Bilan IFT** de la ferme et par parcelle.
 
+![Registre phytosanitaire de la campagne 2025 : IFT de la ferme, bouton Exporter en CSV et lignes par produit et par parcelle traitée.](../images/FY-50-registre-phyto-1.png)
+
 ## Consulter et exporter
 
 1. **Réglementaire › Registre phyto**, choisissez la **Campagne**.

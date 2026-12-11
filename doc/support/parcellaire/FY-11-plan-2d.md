@@ -12,6 +12,8 @@ ecrans: [/f/:ferme/map]
 
 **Cartes › Plan 2D** montre les parcelles de la ferme à la date de la frise (voir FY-08), colorées par activité, sur la photo aérienne ou le plan IGN. La **Légende** permet d'afficher les éléments déclarés à la PAC (haies, mares, murs) et, pour la vigne, les couches viticoles. Un clic sur une parcelle ouvre son résumé et le lien **Fiche de la parcelle**.
 
+![Plan 2D sur photo aérienne : parcelles colorées par famille d'activité, légende, bloc Satellite et choix du matériel pour la trace GPS du jour.](../images/FY-11-plan-2d-1.png)
+
 ## Utiliser la carte
 
 - **Photo aérienne** : bascule entre la photo et le plan.

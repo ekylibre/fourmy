@@ -12,6 +12,8 @@ ecrans: [/f/:ferme/interventions/new, /f/:ferme/farm]
 
 Pour un traitement, Fourmy contrôle chaque produit face au référentiel E-Phy de l'ANSES : usage autorisé sur la culture, dose, nombre d'applications, mélange, ZNT près de l'eau, délai avant récolte (DAR) et délai de réentrée (DRE), et compatibilité AB. Le bloc **Contrôle réglementaire** du formulaire affiche le résultat au fil de la saisie ; un **Feu rouge réglementaire** demande un motif pour enregistrer quand même. L'IFT est calculé ensuite.
 
+![Fiche d'une pulvérisation : conditions de pulvérisation, parcelles traitées, carte avec la ZNT et bloc Contrôle réglementaire avec usage, dose, applications, ZNT et délai avant récolte.](../images/FY-22-controle-reglementaire-1.png)
+
 ## Étapes
 
 1. Saisissez l'intervention de traitement (voir FY-20) et ajoutez les produits phyto en intrants.

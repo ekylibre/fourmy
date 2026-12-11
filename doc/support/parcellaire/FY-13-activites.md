@@ -12,6 +12,8 @@ ecrans: [/f/:ferme/activities]
 
 Une **activité** regroupe ce que la ferme cultive (blé tendre d'hiver, maïs, vigne…). Elle porte une **Production de référence (Lexicon)**, qui désigne la culture contrôlée pour les usages phyto, l'IFT et l'image, et une **Culture (registre phyto)** exportée au registre réglementaire. Chaque campagne, on rattache des parcelles à l'activité : c'est la **production** de la parcelle. Tout se fait dans le menu **Activités**.
 
+![Page Activités : liste des activités de la ferme avec leur production de référence et les boutons Itinéraires techniques et Nouvelle activité.](../images/FY-13-activites-1.png)
+
 ## Créer ou modifier une activité
 
 1. **Activités**, puis **Nouvelle activité** (ou **Modifier** sur une activité).

@@ -13,6 +13,8 @@ roles: [owner, worker]
 
 Une récolte (**Récolte**, **Moisson**, **Arrachage / Récolte / Moisson (PV)**…) enregistre ce qui sort du champ : le **produit récolté**, sa quantité et l'endroit où il est rangé. Le produit se choisit dans la section **Récolte** du formulaire. S'il n'existe pas encore dans la ferme, Fourmy le propose d'après la culture des parcelles choisies (bouton **Créer « … »**), ou vous le créez sur place avec **Nouveau produit récolté**. Il n'est pas nécessaire de passer par les stocks.
 
+![Section Récolte du formulaire : ligne Produit, Quantité et Rangée où ?, puis la suggestion D'après l'activité et le bouton Nouveau produit récolté.](../images/FY-21-recolte-produit-recolte-1.png)
+
 ## Étapes
 
 1. Ouvrez **Interventions**, puis **Nouvelle intervention**. Pour réaliser une récolte déjà planifiée, ouvrez-la puis réalisez-la.

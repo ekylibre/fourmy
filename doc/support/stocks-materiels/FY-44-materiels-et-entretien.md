@@ -12,6 +12,8 @@ ecrans: [/f/:ferme/equipments, /f/:ferme/equipments/:materiel, /f/:ferme/mainten
 
 Le menu **Matériels** liste tracteurs, outils et matériels de chai. La fiche d'un matériel rassemble identité, compteur d'heures, plan d'entretien, pièces, fiche technique, historique des interventions, parcours GPS et avatar 3D. **Entretien** donne les échéances de tous les matériels et les **Pièces à commander**.
 
+![Liste des matériels avec les boutons Attelages types, Entretien et Nouveau matériel.](../images/FY-44-materiels-1.png)
+
 ## Créer un matériel
 
 1. **Matériels** › **Nouveau matériel** (responsable de la ferme).

@@ -13,6 +13,8 @@ roles: [owner]
 
 Une parcelle se crée en cliquant dans le champ : Fourmy propose la parcelle PAC et les parcelles cadastrales de ce point. Elle se **découpe** ou se **fusionne** dans l'assolement, à une **Date d'effet** (voir FY-14). Sa fiche rassemble cultures déclarées, cadastre, eau à proximité, végétation, sol, météo et interventions. Ces actions sont réservées au responsable de la ferme.
 
+![Fiche d'une parcelle, onglet Général : carte de la parcelle, activités par campagne, certifications, identité et rangs pour le plan 3D.](../images/FY-10-fiche-parcelle-1.png)
+
 ## Créer une parcelle
 
 1. **Activités**, puis les **Parcelles** d'une activité, et **Nouvelle parcelle sur la carte**.

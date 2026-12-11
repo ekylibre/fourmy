@@ -12,6 +12,8 @@ ecrans: [/f/:ferme/interventions, /f/:ferme/interventions/new]
 
 Une intervention enregistre un travail sur des parcelles : quoi, où, quand, avec quels matériels et personnes, quels intrants et quels produits sortis. Elle est **Réalisée** (date passée) ou **À planifier** (date à venir). Fourmy contrôle la saisie et met à jour le stock et les registres à l'enregistrement. Tout part du menu **Interventions**, puis **Nouvelle intervention**.
 
+![Liste des interventions de la semaine, en vue Liste, avec le bouton Nouvelle intervention, la recherche dans la campagne et les vues Kanban et Calendrier.](../images/FY-20-interventions-1.png)
+
 ## Étapes
 
 1. **Interventions** › **Nouvelle intervention**.

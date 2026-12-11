@@ -229,3 +229,7 @@ FY-60 à FY-63 rédigées. Fournisseurs repris de `INTEGRATION_PROVIDERS` (`pack
 ### DS8 — fait le 11/12/2026
 
 FY-70 à FY-72 rédigées : une phrase par étape et des renvois. Les 49 fiches prévues sont écrites ; `check:doc-support` : 0 erreur, 0 avertissement.
+
+### DS9 — fait le 11/12/2026
+
+Spec `apps/web/e2e/captures-support.spec.ts` (à la demande, `CAPTURES=1`), sur la démo GAEC JOULIN chargée par `demo:load` (version 2026.12.2). Elle ne fait que lire : le compte e2e est ajouté comme responsable le temps des captures, puis retiré par `global-teardown`. 9 images (FY-08, 10, 11, 13, 20, 21, 22, 44, 50), une par fiche, avec texte alternatif. Pas de capture pour FY-14 (assolement), FY-52 (PAC) ni FY-06 (imports) : la démo n'a ni assolement, ni déclaration, ni import, et les créer modifierait la ferme. Les noms des intervenants de la démo (données publiques CC-BY-SA) apparaissent dans FY-20 et FY-50.
