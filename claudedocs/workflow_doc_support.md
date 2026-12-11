@@ -211,3 +211,9 @@ FY-20, FY-22 à FY-29 rédigées (180 à 416 mots), au gabarit de FY-21. Message
 ### DS4 — fait le 11/12/2026
 
 FY-30 à FY-33 rédigées (filière vigne), libellés des procédures de chai repris de `FOURMY_LABELS` (`packages/contracts/src/procedures.ts`). Constat : aucun écran ne crée de bâtiment (seule la reprise Ekylibre en apporte) ; FY-32 renvoie vers FY-06 et le support. Pas de capture possible sur la ferme de démonstration (ni vigne ni chai).
+
+### DS5 — fait le 11/12/2026
+
+FY-40 à FY-45 rédigées. Constats à signaler (hors doc) :
+- aucun écran de saisie d'achat ni d'inventaire de magasin : les entrées en stock viennent des imports, des récoltes et des réceptions ; FY-40 le dit ;
+- le message « … (fiche du matériel, onglet Chai) » parle d'un onglet qui n'existe pas : le bloc Chai est dans l'onglet Général ; FY-33 et FY-44 le précisent.

@@ -37,7 +37,7 @@ Intervention **Réduction** : **Contenant réduit**, puis l'**Eau ajoutée** ou 
 
 | Message ou situation | Que faire |
 |---|---|
-| « Aucun des matériels choisis n'est déclaré comme alambic (fiche du matériel, onglet Chai). » | Déclarez l'alambic dans la fiche du matériel (voir FY-44). |
+| « Aucun des matériels choisis n'est déclaré comme alambic (fiche du matériel, onglet Chai). » | Déclarez l'alambic dans la fiche du matériel, bloc **Chai** de l'onglet **Général** (voir FY-44). |
 | « Charge de … hl : … est déclaré pour … hl. » | La charge dépasse la capacité de l'alambic : vérifiez les volumes. |
 | « Les fractions totalisent …, plus que la charge (…). » | Corrigez les volumes des fractions. |
 | « Les fractions sortent … d'alcool pur, plus que la charge (…) : vérifiez volumes et TAV. » | Un TAV ou un volume est trop haut. |
