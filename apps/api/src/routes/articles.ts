@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { withFarm } from "@fourmy/db";
-import type { Article } from "@fourmy/contracts";
+import { harvestArticleCreate, type Article } from "@fourmy/contracts";
 import type { Env } from "../context.js";
 import { db } from "../db.js";
-import { BadRequest } from "./helpers.js";
+import { createHarvestArticle } from "../repos/harvest-articles.js";
+import { BadRequest, problem } from "./helpers.js";
 
 const KINDS = ["phyto", "fertilizer", "seed", "harvest", "wine", "must", "spirit", "byproduct", "part", "fluid", "other"];
 
@@ -28,4 +29,15 @@ export const articleRoutes = new Hono<Env>().get("/articles", async (c) => {
     })),
     nextCursor: null,
   });
-});
+})
+  /**
+   * Produit récolté créé à la saisie d'une récolte (issue #225) : ouvert à qui
+   * saisit les interventions (le compte en lecture seule est refusé en amont).
+   * 201 à la création, 200 quand un article de même nom est repris.
+   */
+  .post("/articles/harvest", async (c) => {
+    const parsed = harvestArticleCreate.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.issues.map((i) => `${i.path.join(".")} : ${i.message}`).join(" "));
+    const { article, created } = await createHarvestArticle(db(), c.get("farmId"), parsed.data);
+    return c.json(article, created ? 201 : 200);
+  });
