@@ -225,3 +225,7 @@ FY-50 à FY-55 rédigées. Règles Cognac reprises de `packages/certification-re
 ### DS7 — fait le 11/12/2026
 
 FY-60 à FY-63 rédigées. Fournisseurs repris de `INTEGRATION_PROVIDERS` (`packages/contracts/src/integrations.ts`) ; adresse MCP = origine + `/mcp` ; une clé d'API n'a que nom et durée (pas de choix de droits à la création).
+
+### DS8 — fait le 11/12/2026
+
+FY-70 à FY-72 rédigées : une phrase par étape et des renvois. Les 49 fiches prévues sont écrites ; `check:doc-support` : 0 erreur, 0 avertissement.
