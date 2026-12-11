@@ -14,7 +14,8 @@
     "test": "turbo run test",
     "build": "turbo run build",
     "migrate": "turbo run migrate --filter=@fourmy/db",
-    "dev": "turbo run dev"
+    "dev": "turbo run dev",
+    "check:doc-support": "node scripts/check-doc-support.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.5",
