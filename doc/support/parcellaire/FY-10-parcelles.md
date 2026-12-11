@@ -3,7 +3,7 @@ id: FY-10
 titre: "Parcelles : créer, découper, fusionner, renommer"
 produit: fourmy
 mots_cles: [parcelle, créer une parcelle, nouvelle parcelle, dessiner une parcelle, parcelle PAC, cadastre, découper, diviser une parcelle, fusionner, regrouper, renommer une parcelle, fiche de la parcelle, surface, eau à proximité, ZNT]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/land-parcels/new, /f/:ferme/land-parcels/:parcelle, /f/:ferme/crop-plan/:annee]
 roles: [owner]

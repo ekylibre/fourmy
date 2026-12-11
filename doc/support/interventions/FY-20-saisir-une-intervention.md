@@ -3,7 +3,7 @@ id: FY-20
 titre: "Saisir une intervention"
 produit: fourmy
 mots_cles: [intervention, saisir une intervention, nouvelle intervention, enregistrer un travail, planifier, à planifier, réalisée, attelage, matériel, intervenant, période de travail, zone partielle, feu rouge, pas de réseau, kanban, calendrier]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/interventions, /f/:ferme/interventions/new]
 ---

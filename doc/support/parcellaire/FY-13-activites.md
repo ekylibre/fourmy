@@ -3,7 +3,7 @@ id: FY-13
 titre: "Activités et cultures de la campagne"
 produit: fourmy
 mots_cles: [activité, culture, production, nouvelle activité, production de référence, culture du registre, code OEPP, variété, en sommeil, parcelles d'une activité, cultures successives, dérobée, campagne]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/activities]
 ---

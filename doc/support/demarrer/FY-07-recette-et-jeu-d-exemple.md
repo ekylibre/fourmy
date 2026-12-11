@@ -3,7 +3,7 @@ id: FY-07
 titre: "Recette et jeu d'exemple"
 produit: fourmy
 mots_cles: [recette, environnement de test, démonstration, démo, jeu d'exemple, données d'exemple, GAEC JOULIN, repartir à vide, effacer le jeu d'exemple, remise à zéro, ferme fictive]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ---
 

@@ -3,7 +3,7 @@ id: FY-03
 titre: "Assistant de démarrage"
 produit: fourmy
 mots_cles: [assistant, démarrage, mise en route, première connexion, bienvenue, créer ma ferme, importer mes données, mes fichiers, rapprochements, paramétrage, votre ferme est prête, Sirene, SIRET]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/onboarding, /f/:ferme/onboarding]
 roles: [owner]

@@ -3,7 +3,7 @@ id: FY-62
 titre: "Accès externes et clés d'API"
 produit: fourmy
 mots_cles: [API, clé d'API, accès externes, x-api-key, développeur, script, export comptable, OAuth, application, révoquer, journal des appels, openapi]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/farm, /developpeurs]
 roles: [owner]

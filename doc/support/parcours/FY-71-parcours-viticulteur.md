@@ -3,7 +3,7 @@ id: FY-71
 titre: "Viticulteur : des plantations au chai"
 produit: fourmy
 mots_cles: [parcours, viticulteur, vigne, viticulture, campagne viticole, par où commencer, plantations, vendanges, chai, distillation, registre, Cognac]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 filieres: [vigne]
 ---

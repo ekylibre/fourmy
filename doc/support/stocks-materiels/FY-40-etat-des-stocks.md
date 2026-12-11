@@ -3,7 +3,7 @@ id: FY-40
 titre: "État des stocks"
 produit: fourmy
 mots_cles: [stock, stocks, état des stocks, inventaire, quantité en stock, stock négatif, lot, achat, entrée en stock, mouvement de stock]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/stocks]
 ---

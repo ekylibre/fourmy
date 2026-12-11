@@ -3,7 +3,7 @@ id: FY-17
 titre: "Météo"
 produit: fourmy
 mots_cles: [météo, temps, pluie, vent, température, conditions de pulvérisation, créneau favorable, station météo, météo d'une intervention, prévisions]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/land-parcels/:parcelle, /f/:ferme/interventions/new]
 ---

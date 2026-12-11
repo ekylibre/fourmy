@@ -3,7 +3,7 @@ id: FY-52
 titre: "PAC et dossier telepac"
 produit: fourmy
 mots_cles: [PAC, telepac, déclaration PAC, dossier PAC, îlot, îlots, parcelle PAC, code culture, alerte telepac, XML telepac, surface admissible, SNA, haie, jachère, IAE]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/pac]
 roles: [owner]

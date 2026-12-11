@@ -3,7 +3,7 @@ id: FY-51
 titre: "Fertilisation azotée"
 produit: fourmy
 mots_cles: [fertilisation azotée, directive nitrates, zone vulnérable, plan de fumure, plan prévisionnel de fumure, PPF, bilan azoté, cahier d'enregistrement, reliquat, dose d'azote, fractionnement, pilotage, couvert d'interculture, point d'eau, période d'interdiction]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/fertilization]
 ---

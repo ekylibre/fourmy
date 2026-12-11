@@ -3,7 +3,7 @@ id: FY-33
 titre: "Distillation et eaux-de-vie"
 produit: fourmy
 mots_cles: [distillation, alambic, chauffe, première chauffe, bonne chauffe, brouillis, cœur, têtes, secondes, queues, eau-de-vie, entonnage, réduction, compte d'âge, alcool pur, AP, inventaire des fûts, Cognac]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/cellar/distillation, /f/:ferme/cellar/spirits, /f/:ferme/interventions/new]
 filieres: [vigne]

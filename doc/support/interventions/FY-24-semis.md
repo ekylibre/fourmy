@@ -3,7 +3,7 @@ id: FY-24
 titre: "Semis"
 produit: fourmy
 mots_cles: [semis, semer, plantation, semence, plant, densité de semis, PMG, grains par hectare, mélange, couvert, dose de semis]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/interventions/new]
 ---

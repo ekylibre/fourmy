@@ -3,7 +3,7 @@ id: FY-63
 titre: "Connecteur Claude (MCP)"
 produit: fourmy
 mots_cles: [MCP, connecteur, Claude, ChatGPT, Le Chat, assistant IA, IA, poser une question, connecter un assistant, serveur MCP, adresse MCP, proposer une intervention]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/farm]
 ---

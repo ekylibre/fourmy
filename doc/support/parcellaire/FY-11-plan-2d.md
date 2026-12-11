@@ -3,7 +3,7 @@ id: FY-11
 titre: "Plan 2D"
 produit: fourmy
 mots_cles: [carte, plan, plan 2D, carte des parcelles, photo aérienne, orthophoto, légende, haies, éléments PAC, fond de carte, position des matériels, trace du jour]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/map]
 ---

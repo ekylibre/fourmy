@@ -3,7 +3,7 @@ id: FY-61
 titre: "agrirouter"
 produit: fourmy
 mots_cles: [agrirouter, console, terminal, ISOBUS, ISO-XML, TaskData, TimeLog, envoyer à la machine, recevoir les travaux, carte de modulation, destinataires, route, connexion agrirouter]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/integrations]
 roles: [owner]

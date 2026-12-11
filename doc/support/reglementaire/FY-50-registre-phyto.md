@@ -3,7 +3,7 @@ id: FY-50
 titre: "Registre phyto"
 produit: fourmy
 mots_cles: [registre phyto, registre phytosanitaire, cahier phyto, registre d'utilisation, export du registre, CSV réglementaire, SIRET, détenteur, IFT, bilan IFT, contrôle, PDF]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/register]
 ---

@@ -3,7 +3,7 @@ id: FY-02
 titre: "Fermes : changer de ferme, en créer une, ferme vide ou de démonstration"
 produit: fourmy
 mots_cles: [changer de ferme, plusieurs fermes, vos fermes, créer une ferme, nouvelle ferme, aucune ferme, ferme vide, ma ferme, identité de la ferme, SIRET, PACAGE, responsable, salarié]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/farms, /f/:ferme/farm]
 ---

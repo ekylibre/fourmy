@@ -3,7 +3,7 @@ id: FY-23
 titre: "Apport d'engrais"
 produit: fourmy
 mots_cles: [engrais, fertilisation, apport d'engrais, azote, azote apporté, unités d'azote, fumier, lisier, amendement, fertilisant, dose, plan de fumure]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/interventions/new]
 ---

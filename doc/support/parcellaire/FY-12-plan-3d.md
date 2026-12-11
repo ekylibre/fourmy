@@ -3,7 +3,7 @@ id: FY-12
 titre: "Plan 3D"
 produit: fourmy
 mots_cles: [3D, plan 3D, relief, paysage, rejeu, rejouer une intervention, vue en relief, végétation 3D, rangs, cuves, matériels suivis]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/3d-plan]
 ---

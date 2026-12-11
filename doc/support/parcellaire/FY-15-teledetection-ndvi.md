@@ -3,7 +3,7 @@ id: FY-15
 titre: "Télédétection (NDVI)"
 produit: fourmy
 mots_cles: [télédétection, satellite, Sentinel-2, NDVI, indice de végétation, image satellite, végétation, Copernicus, récolte probable, récoltes probables non saisies, nuage, couvert]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/land-parcels/:parcelle]
 ---

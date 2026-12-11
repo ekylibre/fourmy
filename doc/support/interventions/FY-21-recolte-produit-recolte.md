@@ -3,7 +3,7 @@ id: FY-21
 titre: "Récolte : choisir ou créer le produit récolté"
 produit: fourmy
 mots_cles: [récolte, moisson, produit récolté, créer un produit, nouveau produit, sortie, rendement, quantité récoltée, grain, fourrage, liste vide, je ne trouve pas le produit, une récolte demande au moins un produit récolté, rangée où, lieu de stockage, silo, coproduit, paille]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/interventions/new, /f/:ferme/interventions/:intervention/complete, /f/:ferme/interventions/:intervention/edit]
 roles: [owner, worker]

@@ -3,7 +3,7 @@ id: FY-16
 titre: "Modulation"
 produit: fourmy
 mots_cles: [modulation, carte de modulation, dose variable, zonage, zones, console du tracteur, ISO-XML, Shapefile, agrirouter, préconisation, azote, semis modulé]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/prescriptions]
 ---

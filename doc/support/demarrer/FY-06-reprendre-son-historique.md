@@ -3,7 +3,7 @@ id: FY-06
 titre: "Reprendre son historique (Ekylibre, DAPLOS, Geofolia, TelePAC, CVI)"
 produit: fourmy
 mots_cles: [importer, import, reprendre mes données, historique, sauvegarde Ekylibre, Geofolia, DAPLOS, EDI, TelePAC, dossier PAC, CVI, casier viticole, annuler un import, fichier refusé, migration]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/f/:ferme/imports, /f/:ferme/onboarding]
 roles: [owner]
