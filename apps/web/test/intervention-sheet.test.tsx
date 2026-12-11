@@ -196,7 +196,8 @@ describe("modification d'une intervention", () => {
     expect((body as unknown as { periods: unknown[] }).periods).toHaveLength(1);
     // Retour à la fiche (chargée à la demande).
     expect(await screen.findByRole("heading", { name: "Pulvérisation", level: 1 }, { timeout: 5000 })).toBeInTheDocument();
-  });
+    // Saisie, enregistrement puis fiche rechargée : proche des 20 s par défaut sur un runner chargé (comme phyto.test.tsx).
+  }, 40_000);
 
   it("modifie une intervention planifiée : date prévue, sans période", async () => {
     const user = userEvent.setup();
