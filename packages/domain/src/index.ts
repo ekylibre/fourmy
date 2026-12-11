@@ -28,6 +28,7 @@ export * from "./crop-model.js";
 export * from "./modulation.js";
 export * from "./fertilization/index.js";
 export * from "./work-time.js";
+export * from "./harvest-products.js";
 export * from "./farm.js";
 export * from "./itinerary.js";
 export * from "./tika.js";
