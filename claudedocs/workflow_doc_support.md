@@ -207,3 +207,7 @@ FY-10 à FY-17 rédigées, libellés vérifiés dans le code. Choix de rédactio
 ### DS3 — fait le 11/12/2026
 
 FY-20, FY-22 à FY-29 rédigées (180 à 416 mots), au gabarit de FY-21. Messages de contrôle repris de `packages/domain` (intervention-rules, phyto) ; seuil de vent réglementaire 19 km/h (`REGULATORY_WIND_KMH`). Effets de l'annulation vérifiés dans `repos/interventions.ts` (mouvements de stock inversés, parcours GPS libérés). Validation et refus des propositions réservés au responsable (`requireOwner`).
+
+### DS4 — fait le 11/12/2026
+
+FY-30 à FY-33 rédigées (filière vigne), libellés des procédures de chai repris de `FOURMY_LABELS` (`packages/contracts/src/procedures.ts`). Constat : aucun écran ne crée de bâtiment (seule la reprise Ekylibre en apporte) ; FY-32 renvoie vers FY-06 et le support. Pas de capture possible sur la ferme de démonstration (ni vigne ni chai).
