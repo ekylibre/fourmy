@@ -3,7 +3,7 @@
 | Id | Titre | Fiche |
 |---|---|---|
 | FY-20 | Saisir une intervention | à rédiger |
-| FY-21 | Récolte : choisir ou créer le produit récolté | à rédiger |
+| FY-21 | Récolte : choisir ou créer le produit récolté | [FY-21-recolte-produit-recolte.md](FY-21-recolte-produit-recolte.md) |
 | FY-22 | Traitement phyto : conformité, ZNT et délais | à rédiger |
 | FY-23 | Apport d'engrais | à rédiger |
 | FY-24 | Semis | à rédiger |
