@@ -221,3 +221,7 @@ FY-40 à FY-45 rédigées. Constats à signaler (hors doc) :
 ### DS6 — fait le 11/12/2026
 
 FY-50 à FY-55 rédigées. Règles Cognac reprises de `packages/certification-refs/src/appellations/cognac-2022.ts` (CG-1 à CG-16). Préparation PAC : culture en place au 1er juin (`cap-prepare.ts`), sans exiger d'assolement validé. FY-53 renvoie à la grille officielle de l'organisme (CT6b en attente).
+
+### DS7 — fait le 11/12/2026
+
+FY-60 à FY-63 rédigées. Fournisseurs repris de `INTEGRATION_PROVIDERS` (`packages/contracts/src/integrations.ts`) ; adresse MCP = origine + `/mcp` ; une clé d'API n'a que nom et durée (pas de choix de droits à la création).
