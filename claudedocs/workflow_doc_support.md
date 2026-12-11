@@ -203,3 +203,7 @@ FY-01 à FY-08 rédigées (211 à 358 mots). Libellés vérifiés dans le code a
 FY-10 à FY-17 rédigées, libellés vérifiés dans le code. Choix de rédaction :
 - FY-10 : renommer une parcelle n'est pas possible à l'écran (seuls les morceaux d'une découpe se nomment ; issue #221 ouverte) ; la fiche le dit et renvoie au support.
 - Messages de fusion repris de `packages/carto/src/edit.ts`.
+
+### DS3 — fait le 11/12/2026
+
+FY-20, FY-22 à FY-29 rédigées (180 à 416 mots), au gabarit de FY-21. Messages de contrôle repris de `packages/domain` (intervention-rules, phyto) ; seuil de vent réglementaire 19 km/h (`REGULATORY_WIND_KMH`). Effets de l'annulation vérifiés dans `repos/interventions.ts` (mouvements de stock inversés, parcours GPS libérés). Validation et refus des propositions réservés au responsable (`requireOwner`).
