@@ -177,7 +177,7 @@ export async function refreshMarketPrices(
   const yearAgo = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const since = newest?.d ? new Date(Date.parse(newest.d) - 14 * 86_400_000).toISOString().slice(0, 10) : yearAgo;
   let rows = 0;
-  let unknownCodes: string[] = [];
+  let unknownCodes: string[] | undefined;
   try {
     const known = await fetchCerealProductCodes(base, fetchImpl);
     unknownCodes = EU_MARKET_CODES.map((c) => c.code).filter((c) => !known.has(c));
@@ -202,5 +202,5 @@ export async function refreshMarketPrices(
   await sql`
     INSERT INTO market_price_fetches (source, attempted_at, succeeded_at, rows, error) VALUES ('agrifood', ${now}, ${now}, ${rows}, NULL)
     ON CONFLICT (source) DO UPDATE SET attempted_at = excluded.attempted_at, succeeded_at = excluded.succeeded_at, rows = excluded.rows, error = NULL`;
-  return unknownCodes.length ? { status: "loaded", rows, unknownCodes } : { status: "loaded", rows };
+  return unknownCodes?.length ? { status: "loaded", rows, unknownCodes } : { status: "loaded", rows };
 }
