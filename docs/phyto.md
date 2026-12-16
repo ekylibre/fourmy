@@ -35,6 +35,7 @@ est jugé sur la réglementation de 2016) :
 | Dose maximale | dose à l'hectare (saisie, ou totale ramenée à la surface traitée) au-dessus du maximum | unité non comparable (L/hL, g/m²…) |
 | Applications | maximum par campagne dépassé (même n° AMM, même parcelle) | — |
 | ZNT | la zone traitée (zone de travail, sinon la parcelle) est plus près de l'eau que la ZNT ; distance réelle PostGIS, **fossés exclus**, cours d'eau intermittents compris | eau non chargée autour de la ferme |
+| ZNT bâtiments (`znt_buildings`, #222) | — | un bâtiment est plus près de la zone traitée que sa ZNT (alerte : l'intervention s'enregistre sans motif) ; information si les bâtiments IGN ne sont pas chargés |
 | Délai avant récolte | une récolte (réalisée ou planifiée) tombe avant la fin du délai | — (sinon : « récolte possible à partir du… ») |
 | Ré-entrée | — | — (information : « ré-entrée possible le … à … ») |
 
@@ -48,6 +49,35 @@ est jugé sur la réglementation de 2016) :
   `cultivation_variety` d'Ekylibre ; une vigne sans variété reste `vitis`.
 - **Unités** des articles repris (« Litre », « Kg », « Sac de 12 kg »)
   ramenées au litre ou au kilo.
+
+## ZNT riverains et bâtiments (issue #222)
+
+Conception : `claudedocs/conception_znt_batiments.md` ; fiche FY-56.
+
+- **Bâtiments** (`znt_receptors`, migration 0105) : BD TOPO de l'IGN autour
+  des **îlots de parcelles** (`ST_ClusterDBSCAN` à environ 500 m, élargis de
+  60 m), rechargée par le worker tous les 30 jours (`fourmy_znt_due()`) ou par
+  `POST /phyto/znt/sync`. Habitation = `usage_1/2` « Résidentiel » ; lieu
+  vulnérable = zone d'activité « Santé » ou « Science et enseignement » hors
+  supérieur et recherche ; ruines, projets et démolitions écartés. Saisies et
+  corrections de l'exploitant (`znt_receptor_overrides`) gardées au
+  rechargement. Un bâtiment de la ferme (`place_versions.usage`) recouvrant à
+  plus de 50 % un bâtiment IGN le remplace.
+- **Règles** (`@fourmy/domain`, `receptorZnt`, arrêté du 4 mai 2017 modifié) :
+  distance de l'AMM d'abord ; 20 m pour H340/H350/H360 et les perturbateurs
+  endocriniens ; biocontrôle exempté ; 10 m cultures hautes (genres de
+  `HIGH_CROP_GENERA`, correction par activité), 5 m sinon ; charte et
+  pulvérisateur anti-dérive (`equipments.spraying`) : 10 → 5 m (3 m à 90 %),
+  5 → 3 m ; lieux vulnérables : `max(réglage, règle)`, jamais réduits ;
+  élevage et autres : réglage de la ferme (`farm_settings.znt`). Tolérance de
+  mesure 0,5 m.
+- **Réduction** (`POST /phyto/znt/reduce`) : parcelles (ou zones de travail)
+  moins les bandes d'eau (hors fossés) et de bâtiments, coupées 0,2 m au-delà
+  de la ZNT, miettes de moins de 1 m² retirées. La cible garde la marque
+  `zntReduction` ; l'assistant la demande par `reduceZnt` (outil MCP
+  `proposer_intervention`, `reduire_znt`).
+- **Registre** : la vue `phyto_register` donne la surface travaillée
+  enregistrée, sinon la parcelle (migration 0107), comme le registre officiel.
 
 ## Pictogrammes réglementaires (lot D)
 

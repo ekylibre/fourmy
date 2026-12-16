@@ -102,6 +102,8 @@ export interface ComplianceDraft {
   /** Attelages complets (matériel et période) : contrôle de l'applicateur (FR-ATT-12). */
   staffing?: "crews";
   crews?: InterventionCrew[];
+  /** Matériels en mode libre (pulvérisateur, ZNT riverains). */
+  tools?: { equipmentId: string }[];
 }
 
 /**

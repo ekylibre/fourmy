@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Badge, Button, Group, Loader, Paper, Stack, Text, Title } from "@mantine/core";
-import { PLACE_KIND_LABELS, type PlaceAt } from "@fourmy/contracts";
+import { PLACE_KIND_LABELS, PLACE_USAGE_LABELS, type PlaceAt } from "@fourmy/contracts";
 import { useFarm } from "../../app/farm";
 import { formatLiters } from "@fourmy/ui-lyvre";
 import { PlaceEditModal } from "./PlaceEditModal";
@@ -32,6 +32,7 @@ export function PlacePanel({ place, places, at, onClose }: { place: PlaceAt; pla
         {place.version.kind === "building" && (
           <Text size="sm" c="dimmed">
             {place.version.heightM ? `${place.version.heightM.toLocaleString("fr-FR")} m de haut` : "Hauteur estimée à 6 m"}
+            {place.version.usage ? ` · ${PLACE_USAGE_LABELS[place.version.usage]}` : ""}
           </Text>
         )}
         {summary.isLoading && <Loader size="xs" />}

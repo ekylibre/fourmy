@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isoDate, uuid } from "./primitives.js";
-import { placeKind } from "./entities/batiments.js";
+import { placeKind, placeUsage } from "./entities/batiments.js";
 
 /**
  * Créer et gérer les bâtiments, locaux et lieux de stockage (issue #230,
@@ -25,6 +25,8 @@ export const placeCreate = z.object({
   heightM: z.number().positive().max(100).nullish(),
   /** Bâtiment BD TOPO choisi au clic : la source devient « ign ». */
   ignId: z.string().max(64).nullish(),
+  /** Usage (ZNT bâtiments, #222). */
+  usage: placeUsage.nullish(),
 });
 export type PlaceCreate = z.infer<typeof placeCreate>;
 
@@ -41,6 +43,7 @@ export const placeVersionWrite = z.object({
   parentId: uuid.nullish(),
   footprint: placeFootprint.nullish(),
   heightM: z.number().positive().max(100).nullish(),
+  usage: placeUsage.nullish(),
 });
 export type PlaceVersionWrite = z.infer<typeof placeVersionWrite>;
 

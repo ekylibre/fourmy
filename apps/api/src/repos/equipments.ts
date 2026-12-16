@@ -5,6 +5,7 @@ import { checkReading, estimateGap, readingCheckMessage, usageAt, usageSeries, t
 import { usageDaysOf } from "./usage.js";
 import type {
   EquipmentCellar,
+  EquipmentSpraying,
   EquipmentHistoryEntry,
   EquipmentOption,
   EquipmentOptionWrite,
@@ -97,7 +98,7 @@ export async function equipmentSheet(db: Database, farmId: string, id: string): 
     if (!s) throw new NotFound("Matériel introuvable");
     const [x] = await rows<Record<string, unknown>>(
       tx,
-      sql`SELECT manufacturer_type, commissioned_at, aggregates, technical, cellar, external_ids, notes FROM equipments WHERE id = ${id}`,
+      sql`SELECT manufacturer_type, commissioned_at, aggregates, technical, cellar, spraying, external_ids, notes FROM equipments WHERE id = ${id}`,
     );
     const options = await rows<Record<string, unknown>>(
       tx,
@@ -132,6 +133,7 @@ export async function equipmentSheet(db: Database, farmId: string, id: string): 
       aggregates: (x!.aggregates as EquipmentSheet["aggregates"]) ?? [],
       technical: x!.technical ?? null,
       cellar: (x!.cellar as EquipmentSheet["cellar"]) ?? null,
+      spraying: (x!.spraying as EquipmentSheet["spraying"]) ?? null,
       externalIds: (x!.external_ids as Record<string, string>) ?? {},
       notes: (x!.notes as string) ?? null,
       brandInfo,
@@ -438,6 +440,21 @@ export async function readAsset(db: Database, farmId: string, id: string): Promi
     );
     if (!a) throw new NotFound("Fichier introuvable");
     return { mediaType: a.media_type, bytes: a.bytes, sha256: a.sha256 };
+  });
+}
+
+/** Pulvérisateur (#222) : réduction de dérive, tracée ; null efface. */
+export async function setEquipmentSpraying(db: Database, farmId: string, ctx: DomainCtx, id: string, spraying: EquipmentSpraying): Promise<EquipmentSpraying | null> {
+  return withFarm(db, farmId, async (tx) => {
+    const [before] = await rows<{ spraying: EquipmentSpraying | null }>(tx, sql`SELECT spraying FROM equipments WHERE id = ${id} FOR UPDATE`);
+    if (!before) throw new NotFound("Matériel introuvable");
+    const value = spraying.driftReductionPct ? spraying : null;
+    await tx.execute(sql`UPDATE equipments SET spraying = ${value ? JSON.stringify(value) : null}::jsonb, updated_at = now() WHERE id = ${id}`);
+    await tx.execute(sql`
+      INSERT INTO audit_log (id, farm_id, actor, origin, entity, entity_id, action, diff, at)
+      VALUES (${ctx.newId()}, ${farmId}, ${ctx.actor}, ${ctx.origin}, 'equipments', ${id}, 'spraying_updated',
+              ${JSON.stringify({ before: before.spraying, after: value })}::jsonb, ${ctx.now}::timestamptz)`);
+    return value;
   });
 }
 

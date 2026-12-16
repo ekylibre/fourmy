@@ -4,7 +4,7 @@ titre: "Matériels et entretien"
 produit: fourmy
 mots_cles: [matériel, matériels, tracteur, outil, nouveau matériel, fiche matériel, compteur, heures moteur, relevé, entretien, plan d'entretien, vidange, révision, échéance, pièces, pièces à commander, attelage type, avatar 3D, alambic]
 statut: publie
-verifie_le: 2026-12-11
+verifie_le: 2026-12-16
 ecrans: [/f/:ferme/equipments, /f/:ferme/equipments/:materiel, /f/:ferme/maintenance]
 ---
 
@@ -22,7 +22,7 @@ Le menu **Matériels** liste tracteurs, outils et matériels de chai. La fiche d
 
 ## La fiche du matériel
 
-Onglets : **Général**, **Entretien**, **Pièces**, **Technique**, **Relevés**, **Historique**, **Parcours**, **3D**. Pour un alambic, un pressoir ou une pompe : bloc **Chai** de l'onglet **Général** (chaudière, charge…), utile à la distillation (voir FY-33).
+Onglets : **Général**, **Entretien**, **Pièces**, **Technique**, **Relevés**, **Historique**, **Parcours**, **3D**. Pour un alambic, un pressoir ou une pompe : bloc **Chai** de l'onglet **Général** (chaudière, charge…), utile à la distillation (voir FY-33). Pour un pulvérisateur : bloc **Réduction de dérive** (**Aucune**, **66 %**, **75 %**, **90 %**), qui réduit la ZNT riverains avec la charte de la ferme (voir FY-56).
 
 **Relevé** saisit les heures du compteur (**Date et heure**, **Heures moteur**). Une erreur se corrige avec « C'est une correction » ; un compteur changé avec **Compteur remplacé**.
 

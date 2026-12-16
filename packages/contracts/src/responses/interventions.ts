@@ -39,6 +39,10 @@ export const interventionsResponse = z.object({
           plantingIds: z.array(z.string()).optional(),
           share: z.number().optional(),
           workingZone: geoJsonGeometry.optional(),
+          /** La zone de travail vient d'une réduction de ZNT (#222). */
+          zntReduction: z
+            .object({ at: z.string(), waterM: z.number().nullable(), receptorZnt: z.array(z.object({ category: z.string(), distanceM: z.number() })), fromM2: z.number() })
+            .optional(),
         }),
       ),
       inputs: z.array(
@@ -265,6 +269,7 @@ export const interventionsResponse = z.object({
                     "znt",
                     "dar",
                     "applicator",
+                    "znt_buildings",
                   ]),
                   level: z.enum(["ok", "warning", "danger", "info"]),
                   message: z.string(),
@@ -281,6 +286,8 @@ export const interventionsResponse = z.object({
               harvestAllowedFrom: z.string().nullable(),
               reentryAllowedFrom: z.string().nullable(),
               zntM: z.number().nullable().optional(),
+              /** ZNT bâtiments retenues par catégorie (#222). */
+              receptorZnt: z.array(z.object({ category: z.string(), distanceM: z.number() })).optional(),
               usageConditions: z.string().nullable().optional(),
             }),
           ),
@@ -548,6 +555,10 @@ export const interventionsOneResponse = z.object({
         .optional(),
       workedAreaM2: z.number().optional(),
       workingZone: geoJsonGeometry.optional(),
+      /** La zone de travail vient d'une réduction de ZNT (#222). */
+      zntReduction: z
+        .object({ at: z.string(), waterM: z.number().nullable(), receptorZnt: z.array(z.object({ category: z.string(), distanceM: z.number() })), fromM2: z.number() })
+        .optional(),
     }),
   ),
   inputs: z.array(
@@ -791,6 +802,7 @@ export const interventionsOneResponse = z.object({
                 "znt",
                 "dar",
                 "applicator",
+                "znt_buildings",
               ]),
               level: z.enum(["ok", "warning", "danger", "info"]),
               message: z.string(),
@@ -807,6 +819,8 @@ export const interventionsOneResponse = z.object({
           harvestAllowedFrom: z.string().nullable(),
           reentryAllowedFrom: z.string().nullable(),
           zntM: z.number().nullable().optional(),
+          /** ZNT bâtiments retenues par catégorie (#222). */
+          receptorZnt: z.array(z.object({ category: z.string(), distanceM: z.number() })).optional(),
           usageConditions: z.string().nullable().optional(),
         }),
       ),
@@ -1066,6 +1080,7 @@ export const interventionsComplianceResponse = z.object({
             "znt",
             "dar",
             "applicator",
+            "znt_buildings",
           ]),
           level: z.enum(["ok", "warning", "danger", "info"]),
           message: z.string(),
@@ -1082,6 +1097,8 @@ export const interventionsComplianceResponse = z.object({
       harvestAllowedFrom: z.string().nullable(),
       reentryAllowedFrom: z.string().nullable(),
       zntM: z.number().nullable().optional(),
+      /** ZNT bâtiments retenues par catégorie (#222). */
+      receptorZnt: z.array(z.object({ category: z.string(), distanceM: z.number() })).optional(),
       usageConditions: z.string().nullable().optional(),
     }),
   ),
@@ -1103,6 +1120,8 @@ export const interventionsComplianceResponse = z.object({
 export const interventionsWaterResponse = z.object({
   zntM: z.number().nullable(),
   buffer: z.unknown(),
+  /** ZNT bâtiments (#222) : bande dans les zones traitées et bâtiments en cause. */
+  buildings: z.object({ band: z.unknown(), receptors: z.object({ type: z.literal("FeatureCollection"), features: z.array(z.unknown()) }) }).optional(),
   water: z.object({
     type: z.literal("FeatureCollection"),
     features: z.array(z.unknown()),

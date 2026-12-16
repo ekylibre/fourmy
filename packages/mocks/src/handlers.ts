@@ -573,6 +573,31 @@ export const handlers = [
   http.put(`*${base}/equipments/:id/cellar`, async ({ request }) =>
     HttpResponse.json({ cellar: await request.json() }),
   ),
+  // ZNT bâtiments (#222) : réglage, pulvérisateur, bâtiments sensibles.
+  http.put(`*${base}/equipments/:id/spraying`, async ({ request }) =>
+    HttpResponse.json({ spraying: await request.json() }),
+  ),
+  http.get(`*${base}/settings/znt`, () =>
+    HttpResponse.json({ settings: { charter: null, farmDwelling: "rule", livestockM: 0, vulnerableM: 10, otherM: 0, products: {}, highCropActivities: {} }, isDefault: true, rulesVersion: "arrêté du 4 mai 2017 modifié (27/12/2019, 25/01/2022, 14/02/2023)" }),
+  ),
+  http.put(`*${base}/settings/znt`, async ({ request }) =>
+    HttpResponse.json({ settings: await request.json(), isDefault: false, rulesVersion: "arrêté du 4 mai 2017 modifié (27/12/2019, 25/01/2022, 14/02/2023)" }),
+  ),
+  http.get(`*${base}/phyto/znt/receptors`, () =>
+    HttpResponse.json({
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", geometry: { type: "Polygon", coordinates: [[[0.5014, 44.8004], [0.5015, 44.8004], [0.5015, 44.8005], [0.5014, 44.8005], [0.5014, 44.8004]]] }, properties: { id: "BAT-DEMO-1", source: "ign_building", category: "dwelling", ignCategory: null, ignored: false, ignUsage: "Résidentiel", name: null, note: null } },
+        { type: "Feature", geometry: { type: "Point", coordinates: [0.503, 44.801] }, properties: { id: "ZAI-DEMO-1", source: "ign_activity", category: "vulnerable", ignCategory: null, ignored: false, ignUsage: "Ecole primaire", name: "École du bourg", note: null } },
+      ],
+      sync: { syncedAt: "2026-12-01T06:00:00Z", items: 2, lastError: null },
+    }),
+  ),
+  http.post(`*${base}/phyto/znt/sync`, () => HttpResponse.json({ items: 2, error: null })),
+  http.post(`*${base}/phyto/znt/receptors`, async ({ request }) => HttpResponse.json({ id: crypto.randomUUID(), ...((await request.json()) as object) }, { status: 201 })),
+  http.delete(`*${base}/phyto/znt/receptors/:id`, () => new HttpResponse(null, { status: 204 })),
+  http.put(`*${base}/phyto/znt/overrides/:ignId`, () => new HttpResponse(null, { status: 204 })),
+  http.delete(`*${base}/phyto/znt/overrides/:ignId`, () => new HttpResponse(null, { status: 204 })),
   http.get(`*${base}/tracks/coverage`, () =>
     HttpResponse.json(demoTrackCoverage),
   ),

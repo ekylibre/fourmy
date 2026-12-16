@@ -4,7 +4,7 @@ import { notifications } from "@mantine/notifications";
 import { MousePointerClick, Pentagon } from "lucide-react";
 import type { Polygon } from "geojson";
 import { areaM2 } from "@fourmy/carto";
-import { PLACE_KIND_LABELS, type PlaceAt, type PlaceIdentify, type PlaceKind } from "@fourmy/contracts";
+import { PLACE_KIND_LABELS, PLACE_USAGE_LABELS, type PlaceAt, type PlaceIdentify, type PlaceKind, type PlaceUsage } from "@fourmy/contracts";
 import { useAt } from "../../app/at";
 import { useFarm } from "../../app/farm";
 import { useSnapshot } from "../../app/queries";
@@ -14,6 +14,7 @@ import { PlaceMap, type PlaceMapShape } from "./PlaceMap";
 import { identifyPlace, useCreatePlace } from "./queries";
 
 const today = () => new Date().toISOString().slice(0, 10);
+const USAGES = Object.entries(PLACE_USAGE_LABELS).map(([value, label]) => ({ value, label }));
 const m2 = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} m²`;
 
 /** Lieux de la ferme qui ont un contour, pour la carte. */
@@ -57,6 +58,7 @@ export function PlaceCreateModal({
   const [drawing, setDrawing] = useState(false);
   const [drawn, setDrawn] = useState<Polygon | null>(null);
   const [heightM, setHeightM] = useState<number | "">("");
+  const [usage, setUsage] = useState<PlaceUsage | null>(null);
   const [since, setSince] = useState(today());
 
   const proposal = found?.ign.find((b) => b.ignId === chosen) ?? null;
@@ -91,6 +93,7 @@ export function PlaceCreateModal({
         since,
         footprint: footprint ? { type: "Polygon", coordinates: footprint.coordinates as [number, number][][] } : null,
         heightM: kind === "building" && heightM !== "" ? Number(heightM) : null,
+        usage: kind === "building" ? usage : null,
         ignId: !drawing && proposal ? proposal.ignId : null,
       },
       {
@@ -239,6 +242,17 @@ export function PlaceCreateModal({
                 min={1}
                 max={100}
                 decimalScale={1}
+              />
+            )}
+            {kind === "building" && (
+              <Select
+                label="Usage"
+                description="Décide de la ZNT : habitation (règle riverains), élevage (réglage de la ferme), sinon aucune."
+                data={USAGES}
+                value={usage}
+                onChange={(x) => setUsage(x as PlaceUsage | null)}
+                clearable
+                placeholder="Non renseigné"
               />
             )}
             <TextInput type="date" label="Mise en service" value={since} onChange={(e) => setSince(e.currentTarget.value)} />

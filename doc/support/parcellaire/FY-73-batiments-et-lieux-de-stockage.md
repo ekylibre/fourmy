@@ -19,7 +19,7 @@ Fourmy range les cuves et le stock dans des **lieux** de trois natures : **Bâti
 2. **Nature** : **Bâtiment**, puis le **Nom**.
 3. Cliquez sur le bâtiment dans la photo aérienne. Fourmy propose son contour et sa hauteur d'après la BD TOPO de l'IGN. Un bâtiment déjà dans Fourmy est signalé **déjà dans Fourmy**.
 4. Bâtiment absent de l'IGN (construction récente) : **Dessiner le contour**, puis cliquez ses angles et revenez au premier point.
-5. Vérifiez la **Hauteur (m)** (6 m si elle est vide) et la **Mise en service**, puis **Créer**.
+5. Vérifiez la **Hauteur (m)** (6 m si elle est vide), l'**Usage** (**Habitation**, **Élevage**… : il décide de la ZNT, voir FY-56) et la **Mise en service**, puis **Créer**.
 
 Un **Local** demande son bâtiment (**Dans le bâtiment**) ; son contour est facultatif. Un **Lieu de stockage** se crée aussi depuis **Stocks** › **Nouveau lieu de stockage**.
 
@@ -28,7 +28,7 @@ Un **Local** demande son bâtiment (**Dans le bâtiment**) ; son contour est fac
 Menu **…** de la ligne, ou panneau du bâtiment sur la carte :
 
 - **Renommer** : le nouveau nom s'affiche partout, interventions passées comprises.
-- **Modifier** : nature, bâtiment, hauteur, contour, **À partir du**. Le premier jour de la version en cours corrige une erreur ; une date plus tard garde l'ancienne version sur la frise (agrandissement, changement d'usage).
+- **Modifier** : nature, bâtiment, hauteur, usage, contour, **À partir du**. Le premier jour de la version en cours corrige une erreur ; une date plus tard garde l'ancienne version sur la frise (agrandissement, changement d'usage).
 
 ## Déplacer une cuve
 

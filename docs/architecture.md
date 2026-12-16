@@ -175,6 +175,7 @@ erDiagram
 | `equipments` / `equipment_versions` | `name`, `kind`, `state` | |
 | `tracker_bindings` | `equipment_id`, `source = 'traccar'`, `device_id`, `valid tstzrange` | Un traceur peut changer de matériel |
 | `positions` (hypertable) | `farm_id`, `binding_id`, `time`, `point geometry(Point)`, `speed`, `heading`, `attrs jsonb` | Index `(binding_id, time)`. **RLS active ; compression reportée** : sur `timescaledb-ha` pg17, columnstore et RLS sont mutuellement exclusifs sur une hypertable — priorité à l'isolation (2026-11-07) |
+| `znt_receptors` · `znt_receptor_overrides` · `znt_syncs` | `source ∈ {ign_building, ign_activity, manual}`, `category ∈ {dwelling, vulnerable, livestock, other}`, `geom geometry(4326)` ; corrections par identifiant IGN (`category` null = ignoré) ; dernier chargement et erreur | ZNT bâtiments (#222), voir `phyto.md` ; RLS par ferme |
 | `articles` | `lexicon_ref` (nullable), `name`, `kind ∈ {phyto, fertilizer, seed, harvest, wine, other}`, `unit`, `amm` (phyto), `custom jsonb` | FR-STK-2 : base Lexicon + personnalisation |
 | `lots` | `article_id`, `code`, `attrs jsonb` (millésime, cépages, appellation) | |
 | `lot_lineage` | `child_lot_id`, `parent_lot_id`, `share` | Assemblages viticoles, traçabilité |
@@ -241,6 +242,7 @@ Toutes les routes sont préfixées par `/api/v1/farms/:farmId` et acceptent
 | `GET /stock?at=&article=&place=` | Stocks à une date | FR-STK-1 |
 | `GET /interventions?from=&to=` · `POST` · `POST /:id/complete` | Planifier, réaliser | FR-INT-1/3 |
 | `GET /registers/phyto?campaign=` (+ `?format=csv\|pdf`) | Registre phytosanitaire | FR-REG-1 |
+| `GET /phyto/znt/receptors` · `POST /phyto/znt/sync` · `POST`/`DELETE /phyto/znt/receptors` · `PUT`/`DELETE /phyto/znt/overrides/:ignId` · `POST /phyto/znt/reduce` · `GET`/`PUT`/`DELETE /settings/znt` · `PUT /equipments/:id/spraying` | Bâtiments sensibles, réglage de la ZNT riverains, réduction de la zone travaillée ; le worker recharge les bâtiments IGN tous les 30 jours | #222 |
 | `GET /tracks?equipment=&from=&to=&format=czml\|json` | Traces simplifiées pour le rejeu | FR-GPS-2, US-1 |
 | `GET /tracks/coverage?equipment=&from=&to=` | Durée et surface par parcelle traversée | US-1 |
 | `GET /tracks/latest?at=` · `GET /tracks/hitches?equipment=&from=&to=` | Dernière position de chaque matériel suivi ; outils attelés d'après les interventions | FR-MAT-85/86 |

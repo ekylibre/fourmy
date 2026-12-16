@@ -19,6 +19,7 @@ export * from "./procedures.js";
 export * from "./procedure-icons.js";
 export * from "./integrations.js";
 export * from "./phyto.js";
+export * from "./znt.js";
 export * from "./activities.js";
 export * from "./certifications.js";
 export * from "./parcels.js";

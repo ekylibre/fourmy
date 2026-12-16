@@ -188,6 +188,13 @@ export const PROPOSAL_TOOLS: ToolDef[] = [
         .describe("Opération de chai ou chauffe : contenants désignés par leur nom ou leur identifiant, volumes en litres."),
       notes: z.string().max(2000).optional().describe("Observations reprises sur l'intervention."),
       message: z.string().max(2000).optional().describe("Mot pour le responsable (« dicté au bord du champ le 27/11 »)."),
+      reduire_znt: z
+        .boolean()
+        .optional()
+        .describe(
+          "Traitement : true pour retirer des parcelles les bandes de ZNT (cours d'eau, habitations, lieux vulnérables) que le contrôle signale. " +
+            "La zone travaillée et sa surface sont alors réduites dans la proposition ; le responsable le voit avant d'accepter.",
+        ),
     },
     async run(api, a) {
       type Procedure = { code: string; label: string; shape: string; options?: { value: string; label: string }[] };
@@ -277,7 +284,12 @@ export const PROPOSAL_TOOLS: ToolDef[] = [
         ...(cellar ? { cellar } : {}),
         ...(a.notes ? { notes: String(a.notes) } : {}),
       };
-      const p = await api.post<Proposal>("/proposals", { kind: "intervention", payload, ...(a.message ? { message: String(a.message) } : {}) });
+      const p = await api.post<Proposal>("/proposals", {
+        kind: "intervention",
+        payload,
+        ...(a.message ? { message: String(a.message) } : {}),
+        ...(a.reduire_znt ? { reduceZnt: true } : {}),
+      });
       const [d] = await describe(api, [p]);
       const alerts = p.checks?.messages ?? [];
       return {

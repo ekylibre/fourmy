@@ -62,6 +62,7 @@ import { withStart } from "./periods";
 import { bbchOptionLabel, useBbchStages } from "../reference/phyto-reference";
 import { CrewsEditor, CrewsSummary, PeriodsEditor, crewRowsOf, crewsBody, newCrew, toLocal, type CrewRow } from "./Crews";
 import { ComplianceSummary, TreatmentCheckView, useComplianceCheck, type ComplianceDraft } from "./CompliancePanel";
+import { strictestReceptorZnt, ZntReducePanel, type ZntReductionMark } from "./ZntReducePanel";
 import { AppellationCheckSection, CertificationCheckSection, useAppellationCheck, useCertificationCheck } from "../certification/controls";
 import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
 import { ReceptionFields, receptionBody, receptionDraft, receptionShares } from "./ReceptionFields";
@@ -245,10 +246,14 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
   // Surface travaillée et zone de travail des cibles : conservées, ou dessinées sur la carte.
   const [targetExtras, setTargetExtras] = useState(
     () =>
-      new Map<string, { workedAreaM2?: number; workingZone?: InterventionTarget["workingZone"] }>(
+      new Map<string, { workedAreaM2?: number; workingZone?: InterventionTarget["workingZone"]; zntReduction?: ZntReductionMark }>(
         (planned?.targets ?? fromTracks?.body.targets ?? proposed?.targets ?? []).map((t) => [
           t.id,
-          { workedAreaM2: t.workedAreaM2, workingZone: t.workingZone as InterventionTarget["workingZone"] },
+          {
+            workedAreaM2: t.workedAreaM2,
+            workingZone: t.workingZone as InterventionTarget["workingZone"],
+            ...("zntReduction" in t && t.zntReduction ? { zntReduction: t.zntReduction as ZntReductionMark } : {}),
+          },
         ]),
       ),
   );
@@ -438,6 +443,8 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
                 ...(share !== undefined ? { share } : {}),
                 ...(chosen?.ids.length ? { plantingIds: chosen.ids, workedAreaM2: chosen.areaM2 } : extra?.workedAreaM2 ? { workedAreaM2: extra.workedAreaM2 } : {}),
                 ...(extra?.workingZone && !chosen?.ids.length ? { workingZone: extra.workingZone } : {}),
+                // Zone réduite de la ZNT (#222) : la marque suit la zone, une retouche à la main l'efface.
+                ...(extra?.workingZone && extra.zntReduction && !chosen?.ids.length ? { zntReduction: extra.zntReduction } : {}),
               };
             }),
       inputs: quantity(inputs).map((r) => ({
@@ -495,6 +502,8 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
         targets: full.targets,
         inputs: full.inputs.filter((i) => phytoIds.has(i.articleId)).map(({ articleId, quantity, per, equipmentId }) => ({ articleId, quantity, per, ...(equipmentId ? { equipmentId } : {}) })),
         compliance: { usages: usageChoices },
+        // Matériels en mode libre : le pulvérisateur et sa réduction de dérive (ZNT riverains, #222).
+        ...(!inCrews && full.tools?.length ? { tools: full.tools } : {}),
         // Attelages en cours de saisie (sans matériel ou sans période) : pas encore contrôlés.
         ...(inCrews && full.crews.length && full.crews.every((c) => c.tools.length && c.periods.length) ? { staffing: "crews" as const, crews: full.crews } : {}),
       };
@@ -749,16 +758,37 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
     staleTime: 30 * 60_000,
   });
   const zntM = Math.max(0, ...(compliance?.checks ?? []).map((c) => c.zntM ?? 0));
+  // ZNT bâtiments (#222) : bande dans les parcelles et bâtiments en cause.
+  const receptorZnt = strictestReceptorZnt(compliance);
   const bufferRequest =
-    mapOpen && zntM > 0 && draft ? JSON.stringify({ targets: draft.targets, at: draft.plannedAt ?? draft.periods[0]?.startedAt, zntM }) : null;
+    mapOpen && (zntM > 0 || receptorZnt.length > 0) && draft
+      ? JSON.stringify({ targets: draft.targets, at: draft.plannedAt ?? draft.periods[0]?.startedAt, zntM: zntM || null, receptorZnt })
+      : null;
   const zntBuffer = useQuery({
     queryKey: ["phyto-buffer", farmId, bufferRequest],
     enabled: !!bufferRequest,
-    queryFn: () => api.post<{ buffer: Geometry | null }>(farmPath(farmId, "/phyto/water/buffer"), JSON.parse(bufferRequest!)),
+    queryFn: () =>
+      api.post<{ buffer: Geometry | null; buildings?: { band: Geometry | null; receptors: FeatureCollection } }>(farmPath(farmId, "/phyto/water/buffer"), JSON.parse(bufferRequest!)),
     placeholderData: (prev) => prev,
   });
   const bufferLayer: FeatureCollection | undefined =
     bufferRequest && zntBuffer.data?.buffer ? { type: "FeatureCollection", features: [{ type: "Feature", geometry: zntBuffer.data.buffer, properties: {} }] } : undefined;
+  const buildings = bufferRequest ? zntBuffer.data?.buildings : undefined;
+  const buildingsLayer: FeatureCollection | undefined = buildings
+    ? {
+        type: "FeatureCollection",
+        features: [
+          ...(buildings.band ? [{ type: "Feature" as const, geometry: buildings.band, properties: { kind: "band" } }] : []),
+          ...buildings.receptors.features.map((f) => ({ ...f, properties: { ...f.properties, kind: "receptor" } })),
+        ],
+      }
+    : undefined;
+  const applyReduction = (zones: { parcelId: string; zone: unknown; areaM2: number; mark: ZntReductionMark }[]) =>
+    setTargetExtras((m) => {
+      const next = new Map(m);
+      for (const z of zones) next.set(z.parcelId, { workingZone: z.zone as InterventionTarget["workingZone"], workedAreaM2: z.areaM2, zntReduction: z.mark });
+      return next;
+    });
 
   let crewSummary: React.ReactNode;
   try {
@@ -829,6 +859,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
                 }}
                 water={farmWater.data}
                 buffer={bufferLayer}
+                buildings={buildingsLayer}
                 onClearZone={(id) =>
                   setTargetExtras((m) => {
                     const next = new Map(m);
@@ -848,6 +879,16 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
         compliance={compliance}
       />
       <ComplianceSummary check={complianceCheck} />
+      {draft && (
+        <ZntReducePanel
+          farmId={farmId}
+          result={compliance}
+          targets={draft.targets as { kind: string; id: string; workingZone?: unknown }[]}
+          at={draft.plannedAt ?? draft.periods[0]?.startedAt}
+          names={new Map(snapshot.landParcels.map((p) => [p.id, p.name]))}
+          onApply={applyReduction}
+        />
+      )}
       <FertilizationSummary check={fertilizationCheck} />
       <CertificationCheckSection check={certificationCheck} />
       <AppellationCheckSection check={appellationCheck} />

@@ -4,7 +4,7 @@ import { notifications } from "@mantine/notifications";
 import { MoreHorizontal, Plus } from "lucide-react";
 import type { Polygon } from "geojson";
 import { areaM2 } from "@fourmy/carto";
-import { PLACE_KIND_LABELS, type PlaceAt } from "@fourmy/contracts";
+import { PLACE_KIND_LABELS, PLACE_USAGE_LABELS, type PlaceAt } from "@fourmy/contracts";
 import { useAt } from "../../app/at";
 import { useFarm } from "../../app/farm";
 import { useSnapshot } from "../../app/queries";
@@ -114,6 +114,7 @@ export function PlacesTab() {
               <Table.Th>Nom</Table.Th>
               <Table.Th>Nature</Table.Th>
               <Table.Th ta="right">Surface au sol</Table.Th>
+              <Table.Th>Usage</Table.Th>
               <Table.Th ta="right">Hauteur</Table.Th>
               <Table.Th ta="right">Contenants</Table.Th>
               {owner && <Table.Th w={40} />}
@@ -141,6 +142,7 @@ export function PlacesTab() {
                   </Table.Td>
                   <Table.Td>{PLACE_KIND_LABELS[p.version.kind]}</Table.Td>
                   <Table.Td ta="right">{shape ? `${Math.round(areaM2(shape)).toLocaleString("fr-FR")} m²` : "—"}</Table.Td>
+                  <Table.Td>{p.version.usage ? PLACE_USAGE_LABELS[p.version.usage] : "—"}</Table.Td>
                   <Table.Td ta="right">{p.version.heightM ? `${p.version.heightM.toLocaleString("fr-FR")} m` : p.version.kind === "building" ? "6 m (estimée)" : "—"}</Table.Td>
                   <Table.Td ta="right">{tanks.get(p.id) ?? 0}</Table.Td>
                   {owner && (

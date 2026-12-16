@@ -5,6 +5,8 @@ import {
   applicatorsOf,
   checkMixture,
   checkTreatment,
+  strictestZnt,
+  type ZntDistance,
   hazardPictograms,
   worstLevel,
   type ComplianceIndicator,
@@ -28,6 +30,7 @@ import {
   type WorkPeriod,
 } from "@fourmy/contracts";
 import { expand, fetchWater, type Bounds } from "@fourmy/geo-ign";
+import { buildingsBand, zntCheckContext } from "./znt.js";
 
 /**
  * Réglementation phytosanitaire côté serveur (lot 2) : rassemble ce que le
@@ -45,6 +48,8 @@ export interface CheckableBody {
   periods: WorkPeriod[];
   targets: InterventionTarget[];
   inputs: { articleId: string; quantity: number; per: "hectare" | "total"; unit?: string; equipmentId?: string }[];
+  /** Matériels en mode libre (reconnaître le pulvérisateur, ZNT bâtiments). */
+  tools?: { equipmentId: string }[];
   plannedAt?: string;
   /** Moyens : en attelages, l'applicateur est celui de l'attelage du pulvérisateur (FR-ATT-12). */
   staffing?: StaffingBody["staffing"];
@@ -97,16 +102,20 @@ async function productByAmm(tx: Tx, amm: string): Promise<{ id: number; ref: Phy
     natures: string[];
     mix_codes: number[];
     organic: boolean;
+    biocontrol: boolean;
+    hazards: string[] | null;
   }>(
     tx,
-    sql`SELECT id, amm, name, state, started_on::text, stopped_on::text, reentry_delay_hours, natures, mix_codes, organic
+    sql`SELECT id, amm, name, state, started_on::text, stopped_on::text, reentry_delay_hours, natures, mix_codes, organic, biocontrol,
+               (SELECT array_agg(DISTINCT r.code) FROM phyto_risks r WHERE r.product_id = phyto_products.id) AS hazards
         FROM phyto_products WHERE amm = ${amm}
         ORDER BY (state = 'authorized') DESC, stopped_on DESC NULLS FIRST LIMIT 1`,
   );
   if (!p) return null;
   return {
     id: p.id,
-    ref: { amm: p.amm, name: p.name, state: p.state, startedOn: p.started_on, stoppedOn: p.stopped_on, reentryDelayHours: p.reentry_delay_hours, natures: p.natures, organic: p.organic },
+    ref: { amm: p.amm, name: p.name, state: p.state, startedOn: p.started_on, stoppedOn: p.stopped_on, reentryDelayHours: p.reentry_delay_hours, natures: p.natures, organic: p.organic,
+           hazardCodes: p.hazards ?? [], biocontrol: p.biocontrol },
     mixCodes: p.mix_codes ?? [],
   };
 }
@@ -145,7 +154,7 @@ async function parcelContext(
   at: string,
   selfId: string | null,
   waterLoaded: boolean,
-): Promise<Omit<ParcelContext, "previousApplications"> & { cultivation: string | null }> {
+): Promise<Omit<ParcelContext, "previousApplications"> & { cultivation: string | null; activityId: string | null }> {
   const zone = target.workingZone ? JSON.stringify(target.workingZone) : null;
   const [r] = await rows<{
     name: string;
@@ -153,6 +162,7 @@ async function parcelContext(
     zone_area: number | null;
     cultivation: string | null;
     activity: string | null;
+    activity_id: string | null;
     reference: string | null;
     in_place: boolean | null;
     cover: string | null;
@@ -170,7 +180,7 @@ async function parcelContext(
         SELECT lp.name,
                (SELECT area_m2::float8 FROM v) AS area,
                (SELECT ST_Area(g::geography) FROM z) AS zone_area,
-               prod.cultivation, prod.activity, prod.reference, prod.in_place,
+               prod.cultivation, prod.activity, prod.activity_id, prod.reference, prod.in_place,
                -- Couvert d'interculture en place ce jour-là (du semis à la destruction comprise).
                (SELECT cc.species FROM cover_crops cc
                  WHERE cc.land_parcel_id = lp.id
@@ -190,7 +200,7 @@ async function parcelContext(
         -- (variété cultivée, sinon celle de sa production de référence), sinon de la production.
         LEFT JOIN LATERAL (
           SELECT coalesce(a.cultivation, lx.specie, p.cultivation, CASE p.nature WHEN 'vine' THEN 'vitis' END) AS cultivation,
-                 a.name AS activity, a.reference,
+                 a.name AS activity, a.id AS activity_id, a.reference,
                  (p.started_on IS NOT NULL AND (${at}::timestamptz AT TIME ZONE 'Europe/Paris')::date
                     BETWEEN p.started_on AND coalesce(p.stopped_on, 'infinity'::date)) AS in_place
           FROM productions p
@@ -217,6 +227,7 @@ async function parcelContext(
     cropLabels: fallow ? FALLOW_CROP_LABELS : null,
     organic: r?.organic ?? false,
     cultivation,
+    activityId: r?.activity_id ?? null,
     waterLoaded,
     waterDistanceM: r?.water_m ?? null,
     waterName: r?.water_name ?? null,
@@ -273,6 +284,8 @@ export async function checkCompliance(tx: Tx, body: CheckableBody, selfId: strin
   const parcelTargets = body.targets.filter((t) => t.kind === "land_parcel");
   const contexts = await Promise.all(parcelTargets.map((t) => parcelContext(tx, t, at, selfId, waterLoaded)));
   const sets = await cropsets(tx, version);
+  // ZNT bâtiments (#222) : réglage, bâtiments proches, pulvérisateur.
+  const znt = await zntCheckContext(tx, body, at);
 
   const sprayers = await sprayerHints(tx, body);
   const checks: TreatmentCheckDto[] = [];
@@ -283,7 +296,15 @@ export async function checkCompliance(tx: Tx, body: CheckableBody, selfId: strin
     const product = amm && version ? await productByAmm(tx, amm) : null;
     const usages = product ? await usagesOf(tx, product.id) : [];
     const parcels: ParcelContext[] = [];
-    for (const c of contexts) parcels.push({ ...c, previousApplications: amm ? await previousApplications(tx, c.id, amm, at, selfId) : 0 });
+    for (const c of contexts) {
+      parcels.push({
+        ...c,
+        previousApplications: amm ? await previousApplications(tx, c.id, amm, at, selfId) : 0,
+        receptorsLoaded: znt.loaded,
+        receptors: znt.receptors.get(c.id) ?? [],
+        highCrop: znt.highCrop(c.lineage, c.activityId),
+      });
+    }
     const usageId = body.compliance?.usages?.[input.articleId] ?? null;
     const result = checkTreatment({
       at,
@@ -294,6 +315,7 @@ export async function checkCompliance(tx: Tx, body: CheckableBody, selfId: strin
       usageId,
       cropsets: sets,
       parcels,
+      znt: { settings: znt.settings, driftReductionPct: znt.driftFor(input) },
     });
     if (!version) {
       result.indicators.unshift({ code: "authorization", level: "warning", message: "Référentiel phytosanitaire (Lexicon) non chargé : contrôle impossible." });
@@ -474,7 +496,7 @@ export async function interventionWater(
   db: Database,
   farmId: string,
   interventionId: string,
-  checks: Pick<TreatmentCheckDto, "zntM" | "indicators">[],
+  checks: Pick<TreatmentCheckDto, "zntM" | "indicators" | "receptorZnt">[],
 ): Promise<InterventionWaterMap | null> {
   return withFarm(db, farmId, async (tx) => {
     const [i] = await rows<{ at: string }>(
@@ -504,9 +526,22 @@ export async function interventionWater(
                 FROM water_items w, u
                 WHERE u.g IS NOT NULL AND ST_DWithin(w.geom::geography, u.g::geography, coalesce(${zntM}::float8, 0) + 200)) AS water`,
     );
+    // ZNT bâtiments (#222) : la plus exigeante des produits, par catégorie.
+    const receptorWidths = strictestZnt(checks.map((c) => (c.receptorZnt ?? []) as ZntDistance[]));
+    const buildings = receptorWidths.length
+      ? await buildingsBand(
+          tx,
+          sql`(SELECT ST_Union(coalesce(p.working_zone,
+                (SELECT v.shape FROM land_parcel_versions v WHERE v.land_parcel_id = p.ref_id AND v.valid @> ${i.at}::timestamptz LIMIT 1)))
+               FROM intervention_parameters p WHERE p.intervention_id = ${interventionId} AND p.role = 'target')`,
+          i.at,
+          receptorWidths,
+        )
+      : null;
     return {
       zntM,
       buffer: r?.buffer ?? null,
+      ...(buildings ? { buildings } : {}),
       water: {
         type: "FeatureCollection" as const,
         features: (r?.water ?? []).map(({ geometry, ...properties }) => ({ type: "Feature" as const, geometry, properties })),

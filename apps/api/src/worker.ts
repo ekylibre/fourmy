@@ -5,6 +5,7 @@ import { lexiconSourceFromEnv, syncLexicon } from "@fourmy/lexicon";
 import { db } from "./db.js";
 import { dueIntegrations, syncIntegration } from "./integrations/repo.js";
 import { syncFarmWater } from "./repos/phyto.js";
+import { syncFarmReceptors } from "./repos/znt.js";
 import { computeInterventionIft, pendingIft } from "./repos/ift.js";
 import { fillInterventionWeather, pendingWeather } from "./repos/weather.js";
 import { computeUsageDays, farmsWithTraccar } from "./repos/usage.js";
@@ -86,6 +87,16 @@ async function waterTick(): Promise<void> {
     if (stopping) return;
     const r = await syncFarmWater(db(), farm_id);
     console.log(`[worker] eau ferme ${farm_id.slice(0, 8)} : ${r.error ?? `${r.items} élément(s)`}`);
+  }
+}
+
+/** Bâtiments et lieux sensibles autour des parcelles (ZNT bâtiments, #222), tous les 30 jours. */
+async function receptorsTick(): Promise<void> {
+  const due = (await db().execute(sql`SELECT farm_id FROM fourmy_znt_due()`)) as unknown as { farm_id: string }[];
+  for (const { farm_id } of due) {
+    if (stopping) return;
+    const r = await syncFarmReceptors(db(), farm_id);
+    console.log(`[worker] bâtiments ferme ${farm_id.slice(0, 8)} : ${r.error ?? `${r.items} élément(s)`}`);
   }
 }
 
@@ -247,6 +258,7 @@ async function tick(): Promise<void> {
     ["lexicon", lexiconTick],
     ["agrifood", agrifoodTick],
     ["eau", waterTick],
+    ["bâtiments", receptorsTick],
     ["ift", iftTick],
     ["météo", weatherTick],
     ["heures", usageTick],

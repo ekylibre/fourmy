@@ -2,7 +2,7 @@ import { useArea } from "../../app/prefs";
 import { whenStyleLoaded } from "../../carto/when-style-loaded";
 import { useFarmId } from "../../app/farm";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActionIcon, Button, Group, Paper, Stack, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Badge, Button, Group, Paper, Stack, Text, Tooltip } from "@mantine/core";
 import { Map as MlMap, NavigationControl, ScaleControl, type GeoJSONSource, type LngLatBoundsLike, type MapMouseEvent } from "maplibre-gl";
 import type { Feature, FeatureCollection, Geometry, Polygon } from "geojson";
 import { Crosshair, Pentagon, Trash2, X } from "lucide-react";
@@ -19,7 +19,7 @@ export interface ParcelPickerProps {
   parcels: PickerParcel[];
   selected: string[];
   /** Zones de travail partielles déjà dessinées, par parcelle. */
-  zones: Map<string, { workingZone?: unknown; workedAreaM2?: number }>;
+  zones: Map<string, { workingZone?: unknown; workedAreaM2?: number; zntReduction?: unknown }>;
   onSelect: (ids: string[]) => void;
   onZones: (zones: WorkingZone[]) => void;
   onClearZone: (parcelId: string) => void;
@@ -27,6 +27,8 @@ export interface ParcelPickerProps {
   water?: FeatureCollection;
   /** Bande de ZNT autour des parcelles choisies. */
   buffer?: FeatureCollection;
+  /** ZNT bâtiments (#222) : bande dans les parcelles (`kind: "band"`) et bâtiments en cause. */
+  buildings?: FeatureCollection;
 }
 
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -50,7 +52,7 @@ function bounds(geometries: Area[]): LngLatBoundsLike | null {
  * sur les parcelles touchées par les outils carto communs). Les parcelles sont
  * celles de la date de l'intervention.
  */
-export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onClearZone, water = EMPTY, buffer = EMPTY }: ParcelPickerProps) {
+export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onClearZone, water = EMPTY, buffer = EMPTY, buildings = EMPTY }: ParcelPickerProps) {
   const farmId = useFarmId();
   const area = useArea();
   const container = useRef<HTMLDivElement>(null);
@@ -70,7 +72,8 @@ export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onCl
     if (!map) return;
     (map.getSource("water") as GeoJSONSource | undefined)?.setData(water);
     (map.getSource("buffer") as GeoJSONSource | undefined)?.setData(buffer);
-  }, [map, water, buffer]);
+    (map.getSource("buildings") as GeoJSONSource | undefined)?.setData(buildings);
+  }, [map, water, buffer, buildings]);
 
   useEffect(() => {
     if (!container.current) return;
@@ -88,6 +91,7 @@ export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onCl
           zones: { type: "geojson", data: EMPTY },
           water: { type: "geojson", data: EMPTY },
           buffer: { type: "geojson", data: EMPTY },
+          buildings: { type: "geojson", data: EMPTY },
         },
         layers: [
           { id: "ortho", type: "raster", source: "ortho" },
@@ -114,6 +118,9 @@ export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onCl
             id: "water-ditch", type: "line", source: "water", filter: ["all", ["!=", ["geometry-type"], "Polygon"], ["==", ["get", "ditch"], true]],
             paint: { "line-color": "#4FA3E0", "line-width": 1, "line-dasharray": [2, 2] },
           },
+          { id: "buildings-band", type: "fill", source: "buildings", filter: ["==", ["get", "kind"], "band"], paint: { "fill-color": "#B45309", "fill-opacity": 0.35 } },
+          { id: "buildings-receptor", type: "fill", source: "buildings", filter: ["all", ["==", ["get", "kind"], "receptor"], ["==", ["geometry-type"], "Polygon"]], paint: { "fill-color": "#9A3412", "fill-opacity": 0.8 } },
+          { id: "buildings-point", type: "circle", source: "buildings", filter: ["all", ["==", ["get", "kind"], "receptor"], ["==", ["geometry-type"], "Point"]], paint: { "circle-color": "#9A3412", "circle-radius": 6, "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1 } },
           { id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": "#E85D04", "fill-opacity": 0.45 } },
           { id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#E85D04", "line-width": 2 } },
         ],
@@ -281,6 +288,11 @@ export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onCl
                   <Text span size="xs" c="dimmed" className="lv-num">
                     {z?.workedAreaM2 ? `zone ${area(z.workedAreaM2)} sur ${area(p?.areaM2 ?? 0)}` : p ? area(p.areaM2) : ""}
                   </Text>
+                  {z?.zntReduction && z.workingZone ? (
+                    <Badge size="xs" variant="light" color="paille" ml={6}>
+                      réduite (ZNT)
+                    </Badge>
+                  ) : null}
                 </Text>
                 <Group gap={2} wrap="nowrap">
                   <Tooltip label="Voir sur la carte">

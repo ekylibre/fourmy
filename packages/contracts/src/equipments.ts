@@ -193,6 +193,13 @@ export const equipmentHistoryEntry = z.object({
 export type EquipmentHistoryEntry = z.infer<typeof equipmentHistoryEntry>;
 
 /**
+ * Pulvérisateur (ZNT bâtiments, #222) : réduction de dérive reconnue (liste
+ * ministérielle des matériels), qui abaisse la distance riverains avec une charte.
+ */
+export const equipmentSpraying = z.object({ driftReductionPct: z.union([z.literal(66), z.literal(75), z.literal(90)]).nullable() });
+export type EquipmentSpraying = z.infer<typeof equipmentSpraying>;
+
+/**
  * Caractéristiques de chai d'un matériel (lot VI8) : alambic (chaudière et
  * charge en hl, première chauffe seulement) ou pressoir. Saisies à part de la
  * fiche technique importée.
@@ -225,6 +232,8 @@ export const equipmentSheet = equipmentSummary.extend({
   technical: z.unknown().nullable(),
   /** Alambic ou pressoir (lot VI8). */
   cellar: equipmentCellar.nullable().optional(),
+  /** Pulvérisateur : réduction de dérive (#222). */
+  spraying: equipmentSpraying.nullable().optional(),
   externalIds: z.record(z.string(), z.string()),
   notes: z.string().nullable(),
   brandInfo: farmBrand.nullable(),

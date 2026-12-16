@@ -58,6 +58,18 @@ export const interventionTarget = z.object({
   /** Zone de travail (ex. tirée de la trace GPS). */
   workingZone: geoJsonGeometry.optional(),
   /**
+   * La zone de travail vient d'une réduction de ZNT (#222) : date, largeurs
+   * retenues et surface d'origine. Effacée quand la zone est retouchée à la main.
+   */
+  zntReduction: z
+    .object({
+      at: z.string(),
+      waterM: z.number().nullable(),
+      receptorZnt: z.array(z.object({ category: z.string(), distanceM: z.number() })).max(10),
+      fromM2: z.number(),
+    })
+    .optional(),
+  /**
    * Vigne (lot VI7, R-INT-3) : plantations de la parcelle travaillées ; la
    * surface travaillée devient la somme de leurs surfaces.
    */

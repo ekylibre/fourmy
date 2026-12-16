@@ -144,6 +144,7 @@ function toIntervention(r: Record<string, unknown>): Intervention {
         ...(p.working_zone ? { workingZone: p.working_zone as never } : {}),
         ...(Array.isArray(a(p).plantingIds) ? { plantingIds: a(p).plantingIds as string[] } : {}),
         ...(typeof a(p).share === "number" ? { share: a(p).share as number } : {}),
+        ...(a(p).zntReduction && p.working_zone ? { zntReduction: a(p).zntReduction as never } : {}),
         ...(p.ref_type === "equipment" && meters.has(p.ref_id!) ? { meter: meters.get(p.ref_id!)! } : {}),
       })),
     inputs: of("input")
@@ -585,6 +586,8 @@ async function writeBody(tx: Tx, interventionId: string, body: Body, articles: M
         ...(t.workedAreaM2 ? { workedAreaM2: t.workedAreaM2 } : {}),
         ...(t.plantingIds?.length ? { plantingIds: t.plantingIds } : {}),
         ...(t.share !== undefined ? { share: t.share } : {}),
+        // Marque de réduction de ZNT (#222) : gardée seulement avec une zone.
+        ...(t.zntReduction && t.workingZone ? { zntReduction: t.zntReduction } : {}),
       },
       t.workingZone,
     );

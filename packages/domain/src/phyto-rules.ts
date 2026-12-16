@@ -13,8 +13,10 @@
  * (`ephy_wheat`…) qui la contient.
  */
 
+import { isHighCrop, receptorZnt, strictestZnt, ZNT_CATEGORY_LABELS, type FarmZntSettings, type ZntCategory, type ZntDistance, ZNT_TOLERANCE_M } from "./znt-rules.js";
+
 export type ComplianceLevel = "ok" | "info" | "warning" | "danger";
-export type ComplianceCode = "authorization" | "organic" | "dose" | "applications" | "znt" | "dar" | "reentry" | "applicator";
+export type ComplianceCode = "authorization" | "organic" | "dose" | "applications" | "znt" | "dar" | "reentry" | "applicator" | "znt_buildings";
 
 export interface ComplianceIndicator {
   code: ComplianceCode;
@@ -32,6 +34,10 @@ export interface PhytoProductRef {
   natures: string[];
   /** Utilisable en agriculture biologique (mention E-Phy). */
   organic?: boolean;
+  /** Mentions de danger (H…), pour la ZNT riverains (CMR 1). */
+  hazardCodes?: string[];
+  /** Produit de biocontrôle : exempté de distance riverains. */
+  biocontrol?: boolean;
 }
 
 export interface PhytoUsageRef {
@@ -74,6 +80,12 @@ export interface ParcelContext {
   /** Distance (m) entre la zone traitée et l'eau la plus proche ; null si aucune à proximité. */
   waterDistanceM: number | null;
   waterName: string | null;
+  /** Bâtiments IGN chargés autour de la ferme (ZNT bâtiments, #222) ; absent : contrôle non demandé. */
+  receptorsLoaded?: boolean;
+  /** Bâtiment ou lieu sensible le plus proche de la zone traitée, par catégorie (à moins de 60 m). */
+  receptors?: { category: ZntCategory; distanceM: number; label: string | null }[];
+  /** Culture haute (vigne, verger…), réglage de l'activité compris ; sinon déduit de la lignée. */
+  highCrop?: boolean;
   /** Applications du même produit sur la parcelle dans la campagne, celle-ci exclue. */
   previousApplications: number;
   /** Prochaine récolte (réalisée ou planifiée) sur la parcelle après le traitement. */
@@ -91,6 +103,8 @@ export interface TreatmentCheckInput {
   usages: PhytoUsageRef[];
   /** Usage (cible) choisi par l'utilisateur, s'il l'a précisé. */
   usageId?: string | null;
+  /** ZNT bâtiments (#222) : réglage de la ferme et réduction de dérive du pulvérisateur. */
+  znt?: { settings: FarmZntSettings; driftReductionPct: number | null };
   /** Ensembles de cultures E-Phy : nom → espèces. */
   cropsets: Record<string, string[]>;
   parcels: ParcelContext[];
@@ -111,6 +125,8 @@ export interface TreatmentCheck {
   usageId: string | null;
   /** Conditions d'emploi de l'usage retenu. */
   usageConditions: string | null;
+  /** ZNT bâtiments retenues, par catégorie (la plus exigeante des parcelles). */
+  receptorZnt?: ZntDistance[];
 }
 
 const RANK: Record<ComplianceLevel, number> = { ok: 0, info: 1, warning: 2, danger: 3 };
@@ -341,6 +357,12 @@ export function checkTreatment(input: TreatmentCheckInput): TreatmentCheck {
     }
   }
 
+  // ZNT bâtiments (#222) : distance réelle aux habitations et lieux sensibles.
+  let zntBuildings: ZntDistance[] | undefined;
+  if (input.znt && parcels.some((p) => p.receptorsLoaded !== undefined)) {
+    zntBuildings = buildingsIndicator(input, product, parcels, indicators);
+  }
+
   // Délai avant récolte.
   let harvestAllowedFrom: string | null = null;
   const delays = applicable.map((u) => u.preHarvestDelayDays).filter((n): n is number => n !== null && n > 0);
@@ -369,5 +391,48 @@ export function checkTreatment(input: TreatmentCheckInput): TreatmentCheck {
     zntM,
     usageId: chosen?.id ?? null,
     usageConditions: chosen?.usageConditions ?? null,
+    ...(zntBuildings ? { receptorZnt: zntBuildings } : {}),
   });
+}
+
+const fmtM = (m: number) => (m < 0.5 ? "contre" : `à ${Math.round(m)} m de`);
+
+/** Indicateur `znt_buildings` : alerte (enregistrable) quand un bâtiment est plus près que sa ZNT. */
+function buildingsIndicator(input: TreatmentCheckInput, product: PhytoProductRef, parcels: ParcelContext[], indicators: ComplianceIndicator[]): ZntDistance[] {
+  const { settings, driftReductionPct } = input.znt!;
+  const zntProduct = { amm: product.amm, hazardCodes: product.hazardCodes ?? [], exempt: product.biocontrol === true };
+  const perParcel = parcels.map((p) => ({ p, d: receptorZnt({ product: zntProduct, highCrop: p.highCrop ?? isHighCrop(p.lineage), driftReductionPct, settings }) }));
+  const strictest = strictestZnt(perParcel.map((x) => x.d));
+  if (!strictest.length) {
+    indicators.push({ code: "znt_buildings", level: "ok", message: "ZNT bâtiments : aucune distance à tenir pour ce produit (biocontrôle, faible risque ou substance de base)." });
+    return strictest;
+  }
+  const breaches: string[] = [];
+  for (const { p, d } of perParcel) {
+    for (const z of d) {
+      const near = p.receptors?.find((r) => r.category === z.category);
+      if (near && near.distanceM < z.distanceM - ZNT_TOLERANCE_M) {
+        const what = near.label ? `${ZNT_CATEGORY_LABELS[z.category]} « ${near.label} »` : ZNT_CATEGORY_LABELS[z.category];
+        breaches.push(`${what} ${fmtM(near.distanceM)} ${p.name}, ZNT de ${z.distanceM} m (${z.reason})`);
+      }
+    }
+  }
+  if (breaches.length) {
+    indicators.push({ code: "znt_buildings", level: "warning", message: `ZNT bâtiments non respectée : ${breaches.join(" ; ")}. Réduisez la zone travaillée.` });
+  } else if (parcels.some((p) => !p.receptorsLoaded)) {
+    // Information seulement : une ferme pas encore synchronisée ne voit pas tous ses traitements passer à l'orange.
+    indicators.push({ code: "znt_buildings", level: "info", message: "ZNT bâtiments : bâtiments IGN non chargés autour de la ferme, distance non vérifiée." });
+  } else {
+    const dwelling = strictest.find((z) => z.category === "dwelling");
+    const closest = parcels
+      .flatMap((p) => (p.receptors ?? []).filter((r) => strictest.some((z) => z.category === r.category)).map((r) => ({ p, r })))
+      .sort((a, b) => a.r.distanceM - b.r.distanceM)[0];
+    const head = dwelling ? `ZNT riverains de ${dwelling.distanceM} m respectée (${dwelling.reason})` : "ZNT bâtiments respectée";
+    indicators.push({
+      code: "znt_buildings",
+      level: "ok",
+      message: closest ? `${head} ; bâtiment le plus proche : ${ZNT_CATEGORY_LABELS[closest.r.category].toLowerCase()} à ${Math.round(closest.r.distanceM)} m de ${closest.p.name}.` : `${head} ; aucun bâtiment concerné à moins de 60 m.`,
+    });
+  }
+  return strictest;
 }
