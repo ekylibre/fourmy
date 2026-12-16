@@ -22,7 +22,12 @@ export interface ParsedCommit extends RawCommit {
   publicText: string | false | null;
 }
 
-const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^)]*)\))?(?<bang>!)?:\s*(?<description>.+)$/i;
+/**
+ * `type(portée)!: description`, tolérant aussi `type(portée) : description` et
+ * `type(portée) LOT : description` (deux-points absent ou détaché après une
+ * portée), formes écrites de décembre 2026.
+ */
+const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^)]*)\))?(?<bang>!)?(?:\s*:|(?<=\))\s)\s*(?<description>.+)$/i;
 const PUBLIC_LINE = /^public\s*:\s*(.*)$/im;
 
 export function parseCommit(commit: RawCommit): ParsedCommit {
