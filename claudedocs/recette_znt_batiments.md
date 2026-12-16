@@ -8,7 +8,7 @@ Chaque scénario donne le chemin, le geste et ce qu'on doit voir. Les numéros Z
 
 1. **Déploiement** : les migrations `0105_znt_receptors`, `0106_znt_settings` et `0107_phyto_register_worked_area` sont passées sur dev (journaux du conteneur API dans Dokploy).
 2. **Registre avant** : **Réglementaire › Registre phyto**, campagne en cours : noter la surface de deux lignes, l'une d'un traitement partiel (surface travaillée saisie), l'autre d'un traitement sur parcelle entière. Après déploiement, la première doit donner la surface travaillée, la seconde rester la surface de la parcelle.
-3. **Bâtiments chargés** : **Ma ferme › Préférences › Pulvérisation**, bloc **Bâtiments sensibles autour des parcelles** : « Dernier chargement IGN : … ». S'il dit « pas encore chargés », **Recharger depuis l'IGN** et noter le temps : `______ s` et le nombre d'objets : `______`.
+3. **Bâtiments chargés** : **Ma ferme › Préférences réglementaires**, bloc **Bâtiments sensibles autour des parcelles** : « Dernier chargement IGN : … ». S'il dit « pas encore chargés », **Recharger depuis l'IGN** et noter le temps : `______ s` et le nombre d'objets : `______`.
 4. Choisir une vigne avec une maison voisine à moins de 10 m de son bord (photo aérienne) : `__________` ; une parcelle bordée d'un cours d'eau et d'une habitation, pour Z8 : `__________`.
 
 ## Z1. Riverain en vigne
@@ -20,7 +20,7 @@ Chaque scénario donne le chemin, le geste et ce qu'on doit voir. Les numéros Z
 
 ## Z2. Charte et pulvérisateur
 
-1. **Ma ferme › Préférences › Pulvérisation**, bloc **ZNT riverains et bâtiments** : cocher **Charte d'engagements départementale approuvée**, **Département** = celui de la ferme, **Enregistrer**.
+1. **Ma ferme › Préférences réglementaires**, bloc **ZNT riverains et bâtiments** : cocher **Charte d'engagements départementale approuvée**, **Département** = celui de la ferme, **Enregistrer**.
 2. **Matériels**, fiche du pulvérisateur : **Réduction de dérive** = **66 %**.
 3. Reprendre la saisie de Z1 avec ce pulvérisateur en matériel : « ZNT riverains de 5 m respectée (… réduite à 5 m (charte …, pulvérisateur à 66 %)) » si la maison est au-delà de 5 m. Sans le pulvérisateur : de nouveau 10 m.
 

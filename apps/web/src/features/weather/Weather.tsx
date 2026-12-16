@@ -350,7 +350,7 @@ export function SprayingConditions({
         ))}
         <Text size="xs" c="dimmed">
           {highlight ? "Heures de l'intervention soulignées. " : ""}Seuils de la ferme : vent, hygrométrie, température, pluie (
-          <Anchor component={Link} to={`/f/${farmId}/farm?tab=spraying`} size="xs">
+          <Anchor component={Link} to={`/f/${farmId}/farm?tab=regulatory`} size="xs">
             régler
           </Anchor>
           ).

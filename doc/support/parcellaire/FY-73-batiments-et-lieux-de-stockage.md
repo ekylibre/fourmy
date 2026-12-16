@@ -11,7 +11,7 @@ roles: [owner, worker, reader]
 
 ## Résumé
 
-Fourmy range les cuves et le stock dans des **lieux** de trois natures : **Bâtiment** (chai, hangar, avec son contour au sol), **Local** (une pièce d'un bâtiment, par exemple la cave à barriques) et **Lieu de stockage** (silo, aire, local phyto, dans un bâtiment ou non). Tout se retrouve dans **Ma ferme › Bâtiments**, à la date de la frise. Le responsable de la ferme crée, modifie et retire les lieux ; les autres membres les consultent.
+Fourmy range les cuves et le stock dans des **lieux** de trois natures : **Bâtiment** (chai, hangar, avec son contour au sol), **Local** (une pièce d'un bâtiment, par exemple la cave à barriques) et **Lieu de stockage** (silo, aire, local phyto, dans un bâtiment ou non). Tout se retrouve dans **Ma ferme › Bâtiments**, à la date de la frise ; sous le tableau, la carte écrit le nom de chaque lieu sur son contour. Le responsable de la ferme crée, modifie et retire les lieux ; les autres membres les consultent.
 
 ## Créer un bâtiment
 

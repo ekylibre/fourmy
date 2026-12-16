@@ -4,7 +4,7 @@ titre: "Fermes : changer de ferme, en créer une, ferme vide ou de démonstratio
 produit: fourmy
 mots_cles: [changer de ferme, plusieurs fermes, vos fermes, créer une ferme, nouvelle ferme, aucune ferme, ferme vide, ma ferme, identité de la ferme, SIRET, PACAGE, responsable, salarié]
 statut: publie
-verifie_le: 2026-12-11
+verifie_le: 2026-12-16
 ecrans: [/farms, /f/:ferme/farm]
 ---
 
@@ -28,15 +28,17 @@ Sinon, **Vos fermes** affiche « Vous n'êtes membre d'aucune ferme pour le mome
 
 ## Ma ferme
 
-Menu du compte › **Ma ferme**. Onglets :
+Bouton **Ma ferme** en haut à gauche, à droite du logo (ou menu du compte › **Ma ferme**). Onglets :
 
 - **Identité** : nom, raison sociale, SIRET, adresse, N° PACAGE ;
 - **Équipe** : personnes et accès (voir FY-04) ;
 - **Sites et cartes** : sièges et bâtiments ;
+- **Bâtiments** : bâtiments, locaux et lieux de stockage, nommés sur la carte (voir FY-73) ;
 - **Données IGN** : fonds de carte enregistrés pour la ferme ;
 - **Accès externes** : applications et clés d'API (voir FY-62) ;
 - **Vigne** : réglages viticoles, pour une ferme qui a de la vigne ;
-- **Préférences** : affichage (fond de carte **Orthophotos** ou **Plan IGN**, surfaces en **Hectares** ou en **Ares**).
+- **Préférences** : affichage (fond de carte **Orthophotos** ou **Plan IGN**, surfaces en **Hectares** ou en **Ares**) ;
+- **Préférences réglementaires** : conditions de pulvérisation, ZNT riverains et bâtiments, bâtiments sensibles autour des parcelles (voir FY-22 et FY-56).
 
 ## À savoir
 

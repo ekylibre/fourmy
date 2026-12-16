@@ -1,6 +1,5 @@
 import { useArea } from "../../app/prefs";
-import { Badge, Button, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
-import { Building } from "lucide-react";
+import { Badge, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
 import { formatLiters } from "@fourmy/ui-lyvre";
 import { useAt } from "../../app/at";
 import { useFarm } from "../../app/farm";
@@ -55,12 +54,7 @@ export function DashboardPage() {
 
   return (
     <Stack>
-      <Group justify="space-between">
-        <Title order={1}>{isToday ? "Aujourd'hui" : `Au ${formatDate(at)}`}</Title>
-        <Button component={Link} to={`/f/${farm.id}/farm`} variant="light" leftSection={<Building size={16} />}>
-          Ma ferme
-        </Button>
-      </Group>
+      <Title order={1}>{isToday ? "Aujourd'hui" : `Au ${formatDate(at)}`}</Title>
       <CertificationsDue day={day} />
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
         <Kpi label="Parcelles" value={String(s.landParcels.length)} hint={area(totalArea)} />

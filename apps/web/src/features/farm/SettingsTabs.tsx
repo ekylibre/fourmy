@@ -82,7 +82,7 @@ export function DisplaySettings({ profile }: { profile: FarmProfile }) {
   );
 }
 
-export type PreferenceSection = "maintenance" | "tracks" | "spraying" | "naming" | "brands";
+export type PreferenceSection = "maintenance" | "tracks" | "naming" | "brands";
 
 /**
  * Onglet Préférences (besoins_navigation_compte.md §3.2) : entretien et
@@ -115,16 +115,6 @@ export function PreferencesTab({ canEdit, section }: { canEdit: boolean; section
           <TrackSettingsPanel farmId={farm.id} />
         </section>
       )}
-      <section id="preferences-spraying" aria-labelledby="preferences-spraying-title">
-        <Title order={3} id="preferences-spraying-title" mb="sm">
-          Pulvérisation
-        </Title>
-        <Stack gap="md">
-          <SprayingSettingsPanel farmId={farm.id} canEdit={canEdit} />
-          <ZntSettingsPanel farmId={farm.id} canEdit={canEdit} />
-          <ZntReceptorsPanel farmId={farm.id} canEdit={canEdit} />
-        </Stack>
-      </section>
       <section id="preferences-naming" aria-labelledby="preferences-naming-title">
         <Title order={3} id="preferences-naming-title" mb="sm">
           Noms des cultures
@@ -159,6 +149,22 @@ export function BrandsTab({ canEdit }: { canEdit: boolean }) {
       {items.map((b) => (
         <BrandPanel key={b.id} brand={b} owner={canEdit} />
       ))}
+    </Stack>
+  );
+}
+
+/**
+ * Onglet « Préférences réglementaires » (retour de recette du 16/12, #222) :
+ * conditions de pulvérisation, ZNT riverains et bâtiments, bâtiments
+ * sensibles autour des parcelles. Lecture pour tous, réglage par le responsable.
+ */
+export function RegulatoryPreferencesTab({ canEdit }: { canEdit: boolean }) {
+  const farm = useFarm();
+  return (
+    <Stack gap="md">
+      <SprayingSettingsPanel farmId={farm.id} canEdit={canEdit} />
+      <ZntSettingsPanel farmId={farm.id} canEdit={canEdit} />
+      <ZntReceptorsPanel farmId={farm.id} canEdit={canEdit} />
     </Stack>
   );
 }

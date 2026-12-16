@@ -25,7 +25,7 @@ Fourmy applique ces règles d'après l'arrêté du 4 mai 2017 modifié ; le text
 
 ## Régler la ferme
 
-**Ma ferme › Préférences › Pulvérisation**, bloc **ZNT riverains et bâtiments** (responsable de la ferme) :
+**Ma ferme › Préférences réglementaires**, bloc **ZNT riverains et bâtiments** (responsable de la ferme) :
 
 1. **Charte d'engagements départementale approuvée** : cochez, puis **Département** et **Approuvée le**.
 2. **Habitations de la ferme** : **Règle riverains** ou **Distance fixe**.
@@ -45,7 +45,7 @@ Le bloc **Bâtiments sensibles autour des parcelles** montre sur la photo aérie
 2. **Réduire la zone travaillée** : l'aperçu donne, par parcelle, la surface **Avant**, **Après** et ce qui est **Retiré** (bandes des bâtiments et des cours d'eau).
 3. **Appliquer** : la parcelle porte la mention **réduite (ZNT)** ; la surface travaillée, la dose totale et le registre phyto suivent (voir FY-50). **Garder la parcelle entière** laisse l'alerte.
 
-Redessiner la zone à la main retire la mention. Sur la carte, la bande orange montre la partie de la zone traitée dans une ZNT bâtiments.
+Redessiner la zone à la main retire la mention. Sur la carte, la bande orange montre la partie de la zone traitée dans une ZNT bâtiments. Dès les parcelles choisies, la carte de saisie montre aussi en orange clair les habitations et lieux vulnérables à moins de 50 m, avec leur nature et leur distance.
 
 ## Problèmes fréquents
 

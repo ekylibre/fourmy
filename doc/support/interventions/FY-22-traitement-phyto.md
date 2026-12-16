@@ -25,7 +25,7 @@ Pour un traitement, Fourmy contrôle chaque produit face au référentiel E-Phy 
 
 - Le délai avant récolte et la réentrée sont donnés en clair : « Délai avant récolte : … j, récolte possible à partir du … », « Ré-entrée dans la parcelle possible le … ».
 - La ZNT se vérifie avec l'eau autour de la ferme (BD TOPO de l'IGN), chargée depuis la page des produits phyto (voir FY-42), et avec les habitations et lieux vulnérables proches (voir FY-56). **Réduire la zone travaillée** retire la bande à ne pas traiter.
-- Les seuils de vent, d'hygrométrie, de température et de pluie se règlent dans **Ma ferme › Préférences › Pulvérisation**. Au-delà de 19 km/h (3 Beaufort), traiter est interdit : ce seuil ne se relâche pas.
+- Les seuils de vent, d'hygrométrie, de température et de pluie se règlent dans **Ma ferme › Préférences réglementaires**. Au-delà de 19 km/h (3 Beaufort), traiter est interdit : ce seuil ne se relâche pas.
 - L'**IFT de l'intervention** se calcule en arrière-plan ; **Calculer maintenant** le force.
 - Le registre phyto reprend chaque traitement (voir FY-50).
 

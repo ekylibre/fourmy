@@ -242,7 +242,7 @@ Toutes les routes sont préfixées par `/api/v1/farms/:farmId` et acceptent
 | `GET /stock?at=&article=&place=` | Stocks à une date | FR-STK-1 |
 | `GET /interventions?from=&to=` · `POST` · `POST /:id/complete` | Planifier, réaliser | FR-INT-1/3 |
 | `GET /registers/phyto?campaign=` (+ `?format=csv\|pdf`) | Registre phytosanitaire | FR-REG-1 |
-| `GET /phyto/znt/receptors` · `POST /phyto/znt/sync` · `POST`/`DELETE /phyto/znt/receptors` · `PUT`/`DELETE /phyto/znt/overrides/:ignId` · `POST /phyto/znt/reduce` · `GET`/`PUT`/`DELETE /settings/znt` · `PUT /equipments/:id/spraying` | Bâtiments sensibles, réglage de la ZNT riverains, réduction de la zone travaillée ; le worker recharge les bâtiments IGN tous les 30 jours | #222 |
+| `GET /phyto/znt/receptors` · `POST /phyto/znt/sync` · `POST`/`DELETE /phyto/znt/receptors` · `PUT`/`DELETE /phyto/znt/overrides/:ignId` · `POST /phyto/znt/reduce` · `POST /phyto/znt/nearby` · `GET`/`PUT`/`DELETE /settings/znt` · `PUT /equipments/:id/spraying` | Bâtiments sensibles, réglage de la ZNT riverains, réduction de la zone travaillée ; le worker recharge les bâtiments IGN tous les 30 jours | #222 |
 | `GET /tracks?equipment=&from=&to=&format=czml\|json` | Traces simplifiées pour le rejeu | FR-GPS-2, US-1 |
 | `GET /tracks/coverage?equipment=&from=&to=` | Durée et surface par parcelle traversée | US-1 |
 | `GET /tracks/latest?at=` · `GET /tracks/hitches?equipment=&from=&to=` | Dernière position de chaque matériel suivi ; outils attelés d'après les interventions | FR-MAT-85/86 |

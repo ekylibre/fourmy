@@ -11,7 +11,7 @@ import { computeInterventionIft, iftBalance } from "../repos/ift.js";
 import { interventionWeather, sprayingForecast } from "../repos/weather.js";
 import { listStations } from "../repos/weather-stations.js";
 import { workPeriod, interventionTarget } from "@fourmy/contracts";
-import { addReceptor, deleteOverride, deleteReceptor, draftBuildingsBand, farmReceptors, putOverride, reduceZones, syncFarmReceptors } from "../repos/znt.js";
+import { addReceptor, deleteOverride, deleteReceptor, draftBuildingsBand, draftNearbyReceptors, farmReceptors, putOverride, reduceZones, syncFarmReceptors } from "../repos/znt.js";
 import { BadRequest, domainCtx, NotFound, problem, uuidParam } from "./helpers.js";
 
 const checkWrite = interventionPlanWrite.extend({ interventionId: z.string().uuid().optional() });
@@ -24,6 +24,12 @@ const bufferWrite = z
     receptorZnt: z.array(z.object({ category: z.enum(["dwelling", "farm_dwelling", "vulnerable", "livestock", "other"]), distanceM: z.number().min(0).max(200) })).max(10).optional(),
   })
   .refine((b) => b.zntM || b.receptorZnt?.length, { message: "Une largeur de ZNT (eau ou bâtiments) est attendue." });
+/** Riverains proches des cibles d'une saisie (carte du formulaire, recette du 16/12). */
+const nearbyWrite = z.object({
+  targets: z.array(interventionTarget).max(500),
+  at: z.string().datetime({ offset: true }),
+  withinM: z.number().positive().max(100).default(50),
+});
 const weatherWrite = z.object({
   periods: z.array(workPeriod).default([]),
   plannedAt: z.string().datetime({ offset: true }).optional(),
@@ -146,6 +152,12 @@ export const phytoRoutes = new Hono<Env>()
     return c.json(r);
   })
   // Zone travaillée réduite (#222) : parcelles moins les bandes d'eau et de bâtiments (calcul seul).
+  .post("/phyto/znt/nearby", async (c) => {
+    const parsed = nearbyWrite.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    const { targets, at, withinM } = parsed.data;
+    return c.json(await draftNearbyReceptors(db(), c.get("farmId"), targets, at, withinM));
+  })
   .post("/phyto/znt/reduce", async (c) => {
     const parsed = zntReduceRequest.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);

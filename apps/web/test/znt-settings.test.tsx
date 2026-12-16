@@ -81,6 +81,14 @@ const sprayer = {
 } satisfies EquipmentSheet;
 
 describe("ZNT bâtiments : réglages", () => {
+  it("onglet « Préférences réglementaires » : pulvérisation, ZNT et bâtiments sensibles ; anciens liens redirigés (recette du 16/12)", async () => {
+    renderApp(`/f/${FARM}/farm?tab=spraying`);
+    expect(await screen.findByRole("tab", { name: "Préférences réglementaires", selected: true }, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Seuils de pulvérisation")).toBeInTheDocument();
+    expect(screen.getByLabelText("ZNT riverains et bâtiments")).toBeInTheDocument();
+    expect(await screen.findByText("Bâtiments sensibles autour des parcelles")).toBeInTheDocument();
+  });
+
   it("réglage de la ferme : charte et lieux vulnérables enregistrés", async () => {
     const puts: Record<string, unknown>[] = [];
     server.use(
@@ -91,7 +99,7 @@ describe("ZNT bâtiments : réglages", () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp(`/f/${FARM}/farm?tab=preferences`);
+    renderApp(`/f/${FARM}/farm?tab=regulatory`);
     const panel = await screen.findByLabelText("ZNT riverains et bâtiments", undefined, { timeout: 5000 });
     expect(await within(panel).findByText(/arrêté du 4 mai 2017/)).toBeInTheDocument();
     const save = within(panel).getByRole("button", { name: "Enregistrer" });
@@ -139,7 +147,7 @@ describe("ZNT bâtiments : réglages", () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp(`/f/${FARM}/farm?tab=preferences`);
+    renderApp(`/f/${FARM}/farm?tab=regulatory`);
     const panel = await screen.findByLabelText("Bâtiments sensibles", undefined, { timeout: 5000 });
     expect(await within(panel).findByText(/Dernier chargement IGN/)).toBeInTheDocument();
     expect(within(panel).getByText("Habitation (1)")).toBeInTheDocument();
