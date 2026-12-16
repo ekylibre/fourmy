@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { containerBatch, containerCorrectionWrite, containerCreate, containerPlacementWrite, containerRetire, containerUpdate } from "@fourmy/contracts";
+import { containerBatch, containerCorrectionWrite, containerCreate, containerMove, containerPlacementWrite, containerRetire, containerUpdate } from "@fourmy/contracts";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import { listPlacesAt } from "../repos/places.js";
@@ -12,6 +12,7 @@ import {
   createContainerBatch,
   updateContainer,
   retireContainer,
+  moveContainer,
 } from "../repos/containers.js";
 import { stockAt } from "../repos/stock.js";
 import { containerCompositionAt } from "../repos/cellar-operations.js";
@@ -61,6 +62,12 @@ export const inventoryRoutes = new Hono<Env>()
     const parsed = containerRetire.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
     return c.json(await retireContainer(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data));
+  })
+  // Déplacement daté vers un autre lieu (issue #230, D8).
+  .post("/containers/:id/move", requireOwner, async (c) => {
+    const parsed = containerMove.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    return c.json(await moveContainer(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data));
   })
   .get("/containers/:id/contents", async (c) =>
     c.json(await containerContentsAt(db(), c.get("farmId"), uuidParam(c, "id"), atOrNow(c))),

@@ -11,7 +11,7 @@ import {
   type ContainerMaterial,
 } from "@fourmy/contracts";
 import { errorMessage } from "../../components/RouteError";
-import { useContainerBatch, useCreateContainer, useRetireContainer, useUpdateContainer } from "./queries";
+import { useContainerBatch, useCreateContainer, useMoveContainer, useRetireContainer, useUpdateContainer } from "./queries";
 import { PlaceSelect } from "../places/PlaceSelect";
 
 /**
@@ -47,7 +47,20 @@ function CaskFields({ value, onChange }: { value: CaskAttrs; onChange: (v: CaskA
 }
 
 /** Création ou modification d'un contenant. */
-export function ContainerModal({ farmId, places, container, onClose }: { farmId: string; places: Place[]; container?: ContainerAt; onClose: () => void }) {
+export function ContainerModal({
+  farmId,
+  places,
+  container,
+  onClose,
+  onMove,
+}: {
+  farmId: string;
+  places: Place[];
+  container?: ContainerAt;
+  onClose: () => void;
+  /** Ouvre le déplacement daté : le bâtiment ne se change pas ici. */
+  onMove?: () => void;
+}) {
   const create = useCreateContainer(farmId);
   const update = useUpdateContainer(farmId, container?.id ?? "");
   const [f, setF] = useState({
@@ -67,7 +80,7 @@ export function ContainerModal({ farmId, places, container, onClose }: { farmId:
       notifications.show({ color: "lichen", message: container ? "Contenant modifié." : "Contenant créé." });
       onClose();
     };
-    if (container) update.mutate({ name: f.name, code: f.code || null, placeId: f.placeId, material: f.material, attrs }, { onSuccess: done });
+    if (container) update.mutate({ name: f.name, code: f.code || null, material: f.material, attrs }, { onSuccess: done });
     else create.mutate({ name: f.name, code: f.code || null, placeId: f.placeId, kind: f.kind as Kind, capacityL: Number(f.capacityL), material: f.material, attrs, since: f.since }, { onSuccess: done });
   };
   return (
@@ -77,7 +90,18 @@ export function ContainerModal({ farmId, places, container, onClose }: { farmId:
           <TextInput label="Nom" value={f.name} onChange={(e) => setF({ ...f, name: e.currentTarget.value })} required />
           <TextInput label="Numéro peint (facultatif)" value={f.code} onChange={(e) => setF({ ...f, code: e.currentTarget.value })} />
         </SimpleGrid>
-        <PlaceSelect places={places} value={f.placeId} onChange={(placeId) => setF({ ...f, placeId })} canCreate />
+        {container ? (
+          <Group align="flex-end" gap="xs">
+            <TextInput label="Bâtiment" value={places.find((p) => p.id === container.placeId)?.name ?? ""} readOnly style={{ flex: 1 }} />
+            {onMove && (
+              <Button variant="default" onClick={onMove}>
+                Déplacer…
+              </Button>
+            )}
+          </Group>
+        ) : (
+          <PlaceSelect places={places} value={f.placeId} onChange={(placeId) => setF({ ...f, placeId })} canCreate />
+        )}
         {container ? (
           <Text size="sm" c="dimmed">
             {CONTAINER_KIND_LABELS[container.version.kind]} de {container.version.capacityL.toLocaleString("fr-FR")} l : une erreur de capacité ou de nature se corrige à part, avec son motif.
@@ -189,6 +213,52 @@ export function RetireModal({ farmId, container, onClose }: { farmId: string; co
           </Button>
           <Button type="submit" color="brique" loading={retire.isPending}>
             Réformer
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+/**
+ * Déplacer un contenant vers un autre lieu à une date (issue #230, D8) : son
+ * contenu le suit ; au plan 3D, il est à replacer dans son nouveau bâtiment.
+ */
+export function MoveModal({ farmId, container, places, onClose }: { farmId: string; container: ContainerAt; places: Place[]; onClose: () => void }) {
+  const move = useMoveContainer(farmId, container.id);
+  const [day, setDay] = useState(today());
+  const [placeId, setPlaceId] = useState("");
+  const from = places.find((p) => p.id === container.placeId)?.name;
+  return (
+    <Modal opened onClose={onClose} title={`Déplacer ${container.name}`}>
+      <Stack
+        component="form"
+        aria-label="Déplacement"
+        onSubmit={(e) => {
+          e.preventDefault();
+          move.mutate(
+            { placeId, on: day },
+            {
+              onSuccess: () => {
+                notifications.show({ color: "lichen", message: `${container.name} déplacé au ${day.split("-").reverse().join("/")}.` });
+                onClose();
+              },
+            },
+          );
+        }}
+      >
+        <Text size="sm">
+          {from ? `Aujourd'hui dans « ${from} ». ` : ""}Le contenu suit le contenant. Avant la date, la frise le montre toujours à son ancien emplacement ; dans le plan 3D, il sera à replacer.
+        </Text>
+        <PlaceSelect label="Vers" places={places.filter((p) => p.id !== container.placeId)} value={placeId} onChange={setPlaceId} canCreate />
+        <TextInput type="date" label="À partir du" value={day} onChange={(e) => setDay(e.currentTarget.value)} required />
+        {move.error && <Alert color="brique">{errorMessage(move.error)}</Alert>}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Annuler
+          </Button>
+          <Button type="submit" loading={move.isPending} disabled={!placeId}>
+            Déplacer
           </Button>
         </Group>
       </Stack>

@@ -560,6 +560,11 @@ export const handlers = [
   http.post(`*${base}/containers/:id/retire`, () =>
     HttpResponse.json(demoContainersAt[0]),
   ),
+  // Déplacement daté (issue #230) : la cuve revient avec son nouveau lieu.
+  http.post(`*${base}/containers/:id/move`, async ({ request }) => {
+    const { placeId } = (await request.json()) as { placeId: string };
+    return HttpResponse.json({ ...demoContainersAt[0], placeId, version: { ...demoContainersAt[0]!.version, shape3d: null, placement: "auto" } });
+  }),
   http.put(`*${base}/equipments/:id/cellar`, async ({ request }) =>
     HttpResponse.json({ cellar: await request.json() }),
   ),

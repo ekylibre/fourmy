@@ -263,3 +263,11 @@ Côté web : le parcours de retrait.
   - **Écart** : « Supprimer » est proposé dans le menu sans appeler le résumé ; un lieu cité renvoie 409 et le message liste ce qui le cite. Le retrait daté arrive en BA5.
   - **Reste** : le contrôle manuel sur le poste (chai vide → bâtiment IGN → cuve) se fait avec l'e2e avant la PR.
   - Tests : `places.test.tsx` (5 tests : B1 clic IGN depuis le chai, B2 contour dessiné, B3 local, renommage, salarié en lecture) ; ordre des onglets mis à jour dans `account-menu.test.tsx` ; suite web 360/360, typecheck et lint propres (1 avertissement préexistant).
+- **BA4** (16/12) :
+  - `containers.ts` : `moveContainerTx` (ferme la version en cours le jour J, ouvre une copie dans le nouveau lieu, forme 3D effacée et placement automatique, `updated_at` touché, audit `moved`, événement `container.moved`) et `retireContainerTx` (réforme existante, prise par une transaction pour BA5) ; route `POST /containers/:id/move` réservée au responsable ;
+  - `PATCH /containers/:id` avec un autre lieu reste une correction de la version en cours, tracée `corrected` ;
+  - web : bouton « Déplacer » dans la fiche du contenant, `MoveModal` (destination sans le lieu actuel ni le repli, « Nouveau bâtiment… » possible, date d'effet) ; le formulaire de modification montre le bâtiment en lecture seule avec « Déplacer… » ;
+  - mock MSW du déplacement.
+  - **Écart** : pas de badge « à replacer » au plan 3D. La cuve déplacée y apparaît déjà sans le badge « placée », avec la mention « placement automatique ».
+  - **Écart** : le registre des spiritueux n'a pas de test dédié ; il lit le lieu de la version à la date depuis BA1.
+  - Tests : `containers-move.integration.test.ts` (3 tests : B8 sur la liste, l'instantané, le plan 3D, le contenu, la synchro, l'audit et l'événement ; refus ; correction tracée) ; les tests API cuves, plan 3D, synchro et lieux passent (39) ; test web du déplacement dans `places.test.tsx` ; suite web 361/361.

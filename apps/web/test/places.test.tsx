@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { demoPlacesAt, demoSnapshot } from "@fourmy/mocks";
+import { demoContainersAt, demoPlacesAt, demoSnapshot } from "@fourmy/mocks";
 import type { PlaceIdentify } from "@fourmy/contracts";
 import { server } from "./setup";
 import { FARM, renderApp } from "./render";
@@ -13,7 +13,7 @@ import { FARM, renderApp } from "./render";
  * La carte est simulée : un bouton tient lieu de clic, un autre de dessin.
  * Données inventées.
  */
-const SQUARE = { type: "Polygon" as const, coordinates: [[[0.5, 44.8], [0.5003, 44.8], [0.5003, 44.8002], [0.5, 44.8002], [0.5, 44.8]]] };
+const SQUARE = { type: "Polygon" as const, coordinates: [[[0.5, 44.8], [0.5003, 44.8], [0.5003, 44.8002], [0.5, 44.8002], [0.5, 44.8]]] as [number, number][][] };
 
 vi.mock("../src/features/places/PlaceMap", () => ({
   PlaceMap: (props: { onMapClick?: (ll: { lng: number; lat: number }) => void; onDrawn?: (p: unknown) => void; drawing?: boolean }) => (
@@ -144,5 +144,38 @@ describe("bâtiments", () => {
     expect(await screen.findByRole("table", { name: "Bâtiments et lieux de stockage" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nouveau lieu" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Actions sur/ })).not.toBeInTheDocument();
+  });
+
+  it("B8 : déplacer une cuve vers un autre bâtiment à une date", async () => {
+    const other = { ...demoPlacesAt[0]!, id: "00000000-0000-7000-8000-0000000000b9", name: "Chai neuf" };
+    const fallback = { ...demoPlacesAt[0]!, id: "00000000-0000-7000-8000-0000000000ba", name: "Stock non localisé", role: "fallback" as const };
+    server.use(http.get("*/snapshot", () => HttpResponse.json({ ...demoSnapshot, places: [...demoSnapshot.places, other, fallback] })));
+    const sent: unknown[] = [];
+    const tank = demoContainersAt[0]!;
+    server.use(
+      http.post("*/containers/:id/move", async ({ request, params }) => {
+        sent.push({ id: params.id, ...((await request.json()) as object) });
+        return HttpResponse.json({ ...tank, placeId: other.id });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/cellar`);
+    await user.click(await screen.findByRole("button", { name: `Contenu de ${tank.name}` }));
+    const drawer = await screen.findByRole("dialog");
+    await user.click(within(drawer).getByRole("button", { name: "Modifier" }));
+    const edit = await screen.findByRole("form", { name: "Contenant" });
+    expect(within(edit).getByRole("textbox", { name: "Bâtiment" })).toHaveAttribute("readonly");
+    await user.click(within(edit).getByRole("button", { name: "Déplacer…" }));
+    const form = await screen.findByRole("form", { name: "Déplacement" });
+    expect(within(form).getByRole("button", { name: "Déplacer" })).toBeDisabled();
+    await user.click(within(form).getByRole("combobox", { name: "Vers" }));
+    expect(screen.queryByRole("option", { name: "Stock non localisé" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: demoPlacesAt[0]!.name })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("option", { name: "Chai neuf" }));
+    const day = within(form).getByLabelText(/^À partir du/);
+    await user.clear(day);
+    await user.type(day, "2026-06-01");
+    await user.click(within(form).getByRole("button", { name: "Déplacer" }));
+    await vi.waitFor(() => expect(sent).toEqual([{ id: tank.id, placeId: other.id, on: "2026-06-01" }]));
   });
 });

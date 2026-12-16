@@ -7,7 +7,7 @@ import { useCanWrite, useFarm } from "../../app/farm";
 import { formatDate } from "../../app/labels";
 import { useContainerContents, useSnapshot } from "../../app/queries";
 import { ErrorAlert, Loading } from "../../components/states";
-import { BatchModal, ContainerModal, RetireModal } from "./ContainerForms";
+import { BatchModal, ContainerModal, MoveModal, RetireModal } from "./ContainerForms";
 import { ContainerSheet } from "./ContainerSheet";
 import { PlaceCreateModal } from "../places/PlaceCreateModal";
 import { Warehouse } from "lucide-react";
@@ -42,7 +42,7 @@ function describe(c: ContainerAt): string {
     .join(" · ");
 }
 
-type Modal = { kind: "place" } | { kind: "create" } | { kind: "batch" } | { kind: "edit"; c: ContainerAt } | { kind: "retire"; c: ContainerAt } | null;
+type Modal = { kind: "place" } | { kind: "create" } | { kind: "batch" } | { kind: "edit"; c: ContainerAt } | { kind: "retire"; c: ContainerAt } | { kind: "move"; c: ContainerAt } | null;
 
 /**
  * Chai à la date de la frise (US-9, lot VI8) : contenants par bâtiment
@@ -68,6 +68,8 @@ export function CellarPage() {
   const tank = s.containers.find((c) => c.id === selected);
 
   const places = s.places.map((p) => ({ id: p.id, name: p.name }));
+  // On ne range pas un contenant dans le lieu de repli « Stock non localisé ».
+  const destinations = s.places.filter((p) => p.role !== "fallback").map((p) => ({ id: p.id, name: p.name }));
 
   return (
     <Stack>
@@ -165,6 +167,9 @@ export function CellarPage() {
                 <Button size="xs" variant="default" onClick={() => setModal({ kind: "edit", c: tank })}>
                   Modifier
                 </Button>
+                <Button size="xs" variant="default" onClick={() => setModal({ kind: "move", c: tank })}>
+                  Déplacer
+                </Button>
                 <Button size="xs" variant="default" color="brique" onClick={() => setModal({ kind: "retire", c: tank })}>
                   Réformer
                 </Button>
@@ -177,7 +182,10 @@ export function CellarPage() {
       </Drawer>
       {modal?.kind === "place" && <PlaceCreateModal onClose={() => setModal(null)} />}
       {modal?.kind === "create" && <ContainerModal farmId={farm.id} places={places} onClose={() => setModal(null)} />}
-      {modal?.kind === "edit" && <ContainerModal farmId={farm.id} places={places} container={modal.c} onClose={() => setModal(null)} />}
+      {modal?.kind === "edit" && (
+        <ContainerModal farmId={farm.id} places={places} container={modal.c} onClose={() => setModal(null)} onMove={() => setModal({ kind: "move", c: modal.c })} />
+      )}
+      {modal?.kind === "move" && <MoveModal farmId={farm.id} container={modal.c} places={destinations} onClose={() => setModal(null)} />}
       {modal?.kind === "batch" && <BatchModal farmId={farm.id} places={places} onClose={() => setModal(null)} />}
       {modal?.kind === "retire" && (
         <RetireModal
