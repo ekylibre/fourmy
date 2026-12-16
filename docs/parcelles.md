@@ -51,8 +51,9 @@ l'emporte sur le RPG anonyme pour sa campagne.
 
 ## Fiche (`/f/:ferme/land-parcels/:id`)
 
-Onglets : **Général** (carte avec l'eau, activités par campagne,
-certifications, identité), **Cultures** (déclarées à la PAC campagne par
+Onglets : **Général** (carte avec l'eau, cultures par campagne avec leur
+nom, certifications, identité ; **Renommer** pour le responsable, avec la
+cascade sur les cultures et plantations, issue #221), **Cultures** (déclarées à la PAC campagne par
 campagne, face aux productions de Fourmy), **Cadastre** (parcelles
 recoupées pour plus de 1 % de la surface, contenance et surface commune),
 **Eau à proximité** (BD TOPO, distances), **Météo** (conditions de
