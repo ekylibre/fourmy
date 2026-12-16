@@ -1,13 +1,14 @@
 import { Hono } from "hono";
-import { placeCreate, placeRename, placeVersionWrite } from "@fourmy/contracts";
+import { placeCreate, placeRename, placeRetire, placeVersionWrite } from "@fourmy/contracts";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
-import { createPlace, deletePlace, identifyBuildings, placeSummary, renamePlace, writePlaceVersion } from "../repos/places.js";
+import { createPlace, deletePlace, identifyBuildings, placeSummary, renamePlace, retirePlace, retirePreview, StaleRetire, writePlaceVersion } from "../repos/places.js";
 import { atOrNow, domainCtx, problem, uuidParam } from "./helpers.js";
 
 /**
  * Bâtiments, locaux et lieux de stockage (issue #230) : identification d'un
- * bâtiment IGN au clic, création, renommage, versions datées, suppression.
+ * bâtiment IGN au clic, création, renommage, versions datées, retrait daté,
+ * suppression.
  * Lecture pour tous les membres, écriture pour le propriétaire (N1).
  * `GET /places` (lieux à une date) reste dans inventory.ts.
  */
@@ -33,6 +34,22 @@ export const placeRoutes = new Hono<Env>()
     const parsed = placeVersionWrite.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
     return c.json(await writePlaceVersion(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data));
+  })
+  // Retrait daté (D7) : aperçu de ce qu'il faut déplacer, puis retrait en une transaction.
+  .get("/places/:id/retire-preview", async (c) => {
+    const on = c.req.query("on") ?? "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(on)) return problem(c, 400, "Paramètres invalides", "on (AAAA-MM-JJ) est requis.");
+    return c.json(await retirePreview(db(), c.get("farmId"), uuidParam(c, "id"), on));
+  })
+  .post("/places/:id/retire", requireOwner, async (c) => {
+    const parsed = placeRetire.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    try {
+      return c.json(await retirePlace(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data));
+    } catch (err) {
+      if (err instanceof StaleRetire) return c.json({ type: "about:blank", title: "Conflit", status: 409, detail: err.message, preview: err.preview }, 409);
+      throw err;
+    }
   })
   .delete("/places/:id", requireOwner, async (c) => {
     await deletePlace(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"));

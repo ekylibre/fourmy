@@ -511,6 +511,11 @@ export const handlers = [
   http.get(`*${base}/places/:id/summary`, ({ params }) =>
     HttpResponse.json({ id: params.id, at: new Date().toISOString(), containers: [], stock: [], children: [], deletable: true }),
   ),
+  // Retrait d'un lieu (issue #230) : lieu vide, rien ne bloque.
+  http.get(`*${base}/places/:id/retire-preview`, ({ request }) =>
+    HttpResponse.json({ on: new URL(request.url).searchParams.get("on"), containers: [], stock: [], suggestedStockPlaceId: null, children: [], blockers: [] }),
+  ),
+  http.post(`*${base}/places/:id/retire`, () => HttpResponse.json({ moved: 0, retired: 0, transferred: 0, children: 0 })),
   http.post(`*${base}/places`, async ({ request }) => {
     const body = (await request.json()) as { name: string; kind: "building" | "room" | "storage"; parentId?: string | null; ignId?: string | null };
     const id = crypto.randomUUID();

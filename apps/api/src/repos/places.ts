@@ -9,13 +9,16 @@ import type {
   PlaceIdentify,
   PlaceKind,
   PlaceRename,
+  PlaceRetire,
+  PlaceRetirePreview,
+  PlaceRetireResult,
   PlaceSummary,
   PlaceVersionWrite,
 } from "@fourmy/contracts";
 import { db as appDb } from "../db.js";
 import { getTile } from "../ign/store.js";
 import { BadRequest, Conflict, NotFound } from "../routes/helpers.js";
-import { litersSql } from "./containers.js";
+import { litersSql, moveContainerTx, retireContainerTx } from "./containers.js";
 import { forgetFarmExtent } from "./plan3d.js";
 
 /**
@@ -192,51 +195,54 @@ export async function renamePlace(db: Database, farmId: string, ctx: DomainCtx, 
  * courante si `on` est son premier jour.
  */
 export async function writePlaceVersion(db: Database, farmId: string, ctx: DomainCtx, id: string, input: PlaceVersionWrite): Promise<PlaceAt> {
-  const placeAt = await withFarm(db, farmId, async (tx) => {
-    const cur = await currentForUpdate(tx, id);
-    const startDay = parisDay(cur.lower);
-    if (input.on < startDay) throw new BadRequest(`La version en cours commence le ${startDay} : on ne réécrit pas les versions passées.`);
-    const footprintTouched = input.footprint !== undefined;
-    const footprint = footprintTouched ? (input.footprint ? JSON.stringify(input.footprint) : null) : cur.footprint ? JSON.stringify(cur.footprint) : null;
-    const next = {
-      kind: input.kind ?? cur.kind,
-      parentId: input.parentId === undefined ? cur.parent_id : input.parentId,
-      heightM: input.heightM === undefined ? (cur.height_m === null ? null : Number(cur.height_m)) : input.heightM,
-      footprint,
-      // Un contour retouché à la main n'est plus celui de l'IGN.
-      source: footprintTouched ? "manual" : cur.source,
-      ignId: footprintTouched ? null : cur.ign_id,
-    };
-    const at = dayStart(input.on);
-    await checkVersion(tx, id, { kind: next.kind, parentId: next.parentId, footprint: next.footprint, at }, footprintTouched || next.kind !== cur.kind);
-    if (cur.kind === "building" && next.kind !== "building") {
-      const children = (await tx.execute(sql`
-        SELECT 1 FROM place_versions WHERE parent_id = ${id} AND (upper(valid) IS NULL OR upper(valid) > ${at}::timestamptz) LIMIT 1`)) as unknown[];
-      if (children.length) throw new Conflict("Ce bâtiment contient des locaux : rattachez-les ailleurs avant de changer sa nature.");
-    }
-    const before = { kind: cur.kind, parentId: cur.parent_id, heightM: cur.height_m === null ? null : Number(cur.height_m), footprint: cur.footprint ? "…" : null };
-    const after = { kind: next.kind, parentId: next.parentId, heightM: next.heightM, footprint: next.footprint ? "…" : null };
-    if (input.on === startDay) {
-      await tx.execute(sql`
-        UPDATE place_versions SET kind = ${next.kind}, parent_id = ${next.parentId}, height_m = ${next.heightM},
-          footprint = ${geomSql(next.footprint)}, source = ${next.source}, ign_id = ${next.ignId}
-        WHERE id = ${cur.version_id}`);
-      await audit(tx, farmId, ctx, "place_versions", cur.version_id, "corrected", { before, after });
-    } else {
-      await tx.execute(sql`UPDATE place_versions SET valid = tstzrange(lower(valid), ${at}::timestamptz) WHERE id = ${cur.version_id}`);
-      const versionId = ctx.newId();
-      await tx.execute(sql`
-        INSERT INTO place_versions (id, place_id, kind, footprint, height_m, source, valid, parent_id, ign_id)
-        VALUES (${versionId}, ${id}, ${next.kind}, ${geomSql(next.footprint)}, ${next.heightM}, ${next.source},
-                tstzrange(${at}::timestamptz, NULL), ${next.parentId}, ${next.ignId})`);
-      await audit(tx, farmId, ctx, "place_versions", versionId, "versioned", { on: input.on, before, after });
-    }
-    await tx.execute(sql`UPDATE places SET updated_at = now() WHERE id = ${id}`);
-    await publish(tx, farmId, ctx, { placeId: id, change: "versioned", on: input.on });
-    return readPlace(tx, id);
-  });
+  const placeAt = await withFarm(db, farmId, (tx) => writePlaceVersionTx(tx, farmId, ctx, id, input));
   forgetFarmExtent(farmId);
   return placeAt;
+}
+
+/** Nouvelle version datée (ou correction le premier jour), dans la transaction donnée. */
+async function writePlaceVersionTx(tx: Tx, farmId: string, ctx: DomainCtx, id: string, input: PlaceVersionWrite): Promise<PlaceAt> {
+  const cur = await currentForUpdate(tx, id);
+  const startDay = parisDay(cur.lower);
+  if (input.on < startDay) throw new BadRequest(`La version en cours commence le ${startDay} : on ne réécrit pas les versions passées.`);
+  const footprintTouched = input.footprint !== undefined;
+  const footprint = footprintTouched ? (input.footprint ? JSON.stringify(input.footprint) : null) : cur.footprint ? JSON.stringify(cur.footprint) : null;
+  const next = {
+    kind: input.kind ?? cur.kind,
+    parentId: input.parentId === undefined ? cur.parent_id : input.parentId,
+    heightM: input.heightM === undefined ? (cur.height_m === null ? null : Number(cur.height_m)) : input.heightM,
+    footprint,
+    // Un contour retouché à la main n'est plus celui de l'IGN.
+    source: footprintTouched ? "manual" : cur.source,
+    ignId: footprintTouched ? null : cur.ign_id,
+  };
+  const at = dayStart(input.on);
+  await checkVersion(tx, id, { kind: next.kind, parentId: next.parentId, footprint: next.footprint, at }, footprintTouched || next.kind !== cur.kind);
+  if (cur.kind === "building" && next.kind !== "building") {
+    const children = (await tx.execute(sql`
+      SELECT 1 FROM place_versions WHERE parent_id = ${id} AND (upper(valid) IS NULL OR upper(valid) > ${at}::timestamptz) LIMIT 1`)) as unknown[];
+    if (children.length) throw new Conflict("Ce bâtiment contient des locaux : rattachez-les ailleurs avant de changer sa nature.");
+  }
+  const before = { kind: cur.kind, parentId: cur.parent_id, heightM: cur.height_m === null ? null : Number(cur.height_m), footprint: cur.footprint ? "…" : null };
+  const after = { kind: next.kind, parentId: next.parentId, heightM: next.heightM, footprint: next.footprint ? "…" : null };
+  if (input.on === startDay) {
+    await tx.execute(sql`
+      UPDATE place_versions SET kind = ${next.kind}, parent_id = ${next.parentId}, height_m = ${next.heightM},
+        footprint = ${geomSql(next.footprint)}, source = ${next.source}, ign_id = ${next.ignId}
+      WHERE id = ${cur.version_id}`);
+    await audit(tx, farmId, ctx, "place_versions", cur.version_id, "corrected", { before, after });
+  } else {
+    await tx.execute(sql`UPDATE place_versions SET valid = tstzrange(lower(valid), ${at}::timestamptz) WHERE id = ${cur.version_id}`);
+    const versionId = ctx.newId();
+    await tx.execute(sql`
+      INSERT INTO place_versions (id, place_id, kind, footprint, height_m, source, valid, parent_id, ign_id)
+      VALUES (${versionId}, ${id}, ${next.kind}, ${geomSql(next.footprint)}, ${next.heightM}, ${next.source},
+              tstzrange(${at}::timestamptz, NULL), ${next.parentId}, ${next.ignId})`);
+    await audit(tx, farmId, ctx, "place_versions", versionId, "versioned", { on: input.on, before, after });
+  }
+  await tx.execute(sql`UPDATE places SET updated_at = now() WHERE id = ${id}`);
+  await publish(tx, farmId, ctx, { placeId: id, change: "versioned", on: input.on });
+  return readPlace(tx, id);
 }
 
 /** Ce qui cite un lieu ; vide = suppression définitive possible (F18). */
@@ -324,6 +330,168 @@ export async function placeSummary(db: Database, farmId: string, id: string, at:
       deletable: cited.length === 0,
     };
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Retirer un lieu à une date (D7, F15 à F17)                          */
+/* ------------------------------------------------------------------ */
+
+/** L'aperçu a changé entre l'affichage et la confirmation : 409 avec le nouvel aperçu. */
+export class StaleRetire extends Conflict {
+  constructor(
+    message: string,
+    readonly preview: PlaceRetirePreview,
+  ) {
+    super(message);
+  }
+}
+
+/** Ce qui empêche de retirer un lieu le jour `on`. */
+async function retireBlockers(tx: Tx, id: string, role: string | null, on: string): Promise<PlaceRetirePreview["blockers"]> {
+  const at = dayStart(on);
+  const out: PlaceRetirePreview["blockers"] = [];
+  if (role === "fallback") out.push({ kind: "fallback", label: "« Stock non localisé » est tenu par Fourmy pour le stock sans lieu : il ne se retire pas." });
+  const [r] = (await tx.execute(sql`
+    SELECT
+      (SELECT count(*) FROM stock_movements WHERE place_id = ${id} AND occurred_at > ${at}::timestamptz) AS movements,
+      (SELECT count(*) FROM intervention_parameters ip JOIN interventions i ON i.id = ip.intervention_id
+        WHERE ip.ref_type = 'place' AND ip.ref_id = ${id} AND coalesce(i.started_at, i.stopped_at) >= ${at}::timestamptz) AS interventions,
+      (SELECT count(*) FROM place_versions WHERE place_id = ${id} AND lower(valid) >= ${at}::timestamptz)
+        + (SELECT count(*) FROM place_versions WHERE parent_id = ${id} AND lower(valid) > ${at}::timestamptz)
+        + (SELECT count(*) FROM container_versions WHERE place_id = ${id} AND lower(valid) >= ${at}::timestamptz) AS versions`)) as unknown as {
+    movements: string;
+    interventions: string;
+    versions: string;
+  }[];
+  const day = on.split("-").reverse().join("/");
+  if (Number(r?.movements)) out.push({ kind: "later_movement", label: `${r!.movements} mouvement(s) de stock au lieu après le ${day}.` });
+  if (Number(r?.interventions)) out.push({ kind: "later_intervention", label: `${r!.interventions} intervention(s) au lieu à partir du ${day}.` });
+  if (Number(r?.versions)) out.push({ kind: "later_version", label: `Le lieu, un local ou un contenant y change à partir du ${day} : choisissez une date plus tardive.` });
+  return out;
+}
+
+/** Bâtiment en service le plus proche (hors le lieu lui-même et les lieux tenus par Fourmy). */
+async function nearestBuilding(tx: Tx, id: string, at: string): Promise<string | null> {
+  const [r] = (await tx.execute(sql`
+    WITH ref AS (SELECT footprint FROM place_versions WHERE place_id = ${id} AND valid @> ${at}::timestamptz)
+    SELECT p.id FROM places p JOIN place_versions v ON v.place_id = p.id AND v.valid @> ${at}::timestamptz
+    WHERE p.id <> ${id} AND p.role IS NULL AND v.kind = 'building'
+    ORDER BY CASE WHEN v.footprint IS NULL OR (SELECT footprint FROM ref) IS NULL THEN 1e12
+                  ELSE ST_Distance(v.footprint::geography, (SELECT footprint FROM ref)::geography) END, p.name
+    LIMIT 1`)) as unknown as { id: string }[];
+  return r?.id ?? null;
+}
+
+async function previewTx(tx: Tx, cur: PlaceRow, on: string): Promise<PlaceRetirePreview> {
+  const id = cur.id;
+  const at = dayStart(on);
+  const parent = cur.parent_id;
+  const nearest = await nearestBuilding(tx, id, at);
+  const suggested = parent ?? nearest;
+  let stockPlace = suggested;
+  if (!stockPlace) {
+    const [f] = (await tx.execute(sql`SELECT id FROM places WHERE role = 'fallback' AND id <> ${id} LIMIT 1`)) as unknown as { id: string }[];
+    stockPlace = f?.id ?? null;
+  }
+  const [containers, stock, children] = [await containersInPlace(tx, id, at), await stockInPlace(tx, id, at), await childrenOf(tx, id, at)];
+  return {
+    on,
+    containers: containers.map((c) => ({ id: c.id, name: c.name, volumeL: c.volume_l, suggestedPlaceId: suggested })),
+    stock: stock.map((x) => ({ lotId: x.lot_id, lotCode: x.lot_code, articleName: x.article_name, quantity: x.quantity, unit: x.unit })),
+    suggestedStockPlaceId: stock.length ? stockPlace : null,
+    children: children.map((c) => ({ ...c, suggestedParentId: c.kind === "room" ? nearest : null })),
+    blockers: await retireBlockers(tx, id, cur.role, on),
+  };
+}
+
+/** Aperçu du retrait d'un lieu le jour `on`. */
+export async function retirePreview(db: Database, farmId: string, id: string, on: string): Promise<PlaceRetirePreview> {
+  return withFarm(db, farmId, async (tx) => {
+    const cur = await currentForUpdate(tx, id);
+    return previewTx(tx, cur, on);
+  });
+}
+
+const sameIds = (a: { id: string }[], b: { id: string }[]) => a.length === b.length && a.every((x) => b.some((y) => y.id === x.id));
+
+/** Le lieu de destination existe, est en service le jour `on` et n'est pas retiré dans la même opération. */
+async function assertDestination(tx: Tx, placeId: string, on: string, leaving: Set<string>) {
+  if (leaving.has(placeId)) throw new BadRequest("La destination est retirée dans la même opération.");
+  const [d] = (await tx.execute(sql`
+    SELECT p.retired_on::text AS retired_on, v.id AS version_id FROM places p
+    LEFT JOIN place_versions v ON v.place_id = p.id AND v.valid @> ${dayStart(on)}::timestamptz
+    WHERE p.id = ${placeId}`)) as unknown as { retired_on: string | null; version_id: string | null }[];
+  if (!d) throw new BadRequest(`Lieu ${placeId} introuvable.`);
+  if ((d.retired_on && d.retired_on <= on) || !d.version_id) throw new BadRequest("La destination n'est pas en service à cette date.");
+}
+
+/** Ferme la version en cours d'un lieu le jour `on` et pose sa date de retrait. */
+async function closePlace(tx: Tx, farmId: string, ctx: DomainCtx, cur: PlaceRow, on: string, diff: Record<string, unknown>) {
+  await tx.execute(sql`UPDATE place_versions SET valid = tstzrange(lower(valid), ${dayStart(on)}::timestamptz) WHERE id = ${cur.version_id}`);
+  await tx.execute(sql`UPDATE places SET retired_on = ${on}::date, updated_at = now() WHERE id = ${cur.id}`);
+  await audit(tx, farmId, ctx, "places", cur.id, "retired", { on, ...diff });
+  await publish(tx, farmId, ctx, { placeId: cur.id, change: "retired", on });
+}
+
+/**
+ * Retirer un lieu (D7) en une transaction : contenants déplacés ou réformés,
+ * stock transféré (deux mouvements `transfer` par lot et unité), locaux
+ * rattachés ailleurs ou retirés, puis version fermée et date de retrait.
+ */
+export async function retirePlace(db: Database, farmId: string, ctx: DomainCtx, id: string, input: PlaceRetire): Promise<PlaceRetireResult> {
+  const result = await withFarm(db, farmId, async (tx) => {
+    const cur = await currentForUpdate(tx, id);
+    const preview = await previewTx(tx, cur, input.on);
+    if (preview.blockers.length) throw new StaleRetire(preview.blockers.map((b) => b.label).join(" "), preview);
+    if (!sameIds(preview.containers, input.containers) || !sameIds(preview.children, input.children) || (preview.stock.length > 0 && !input.stock))
+      throw new StaleRetire("Le contenu du lieu a changé depuis l'aperçu : vérifiez les destinations.", preview);
+    const at = dayStart(input.on);
+    const leaving = new Set([id, ...input.children.filter((c) => "retire" in c.to).map((c) => c.id)]);
+    const out = { moved: 0, retired: 0, transferred: 0, children: 0 };
+
+    for (const c of input.containers) {
+      if ("retire" in c.to) {
+        await retireContainerTx(tx, farmId, ctx, c.id, { retiredOn: input.on, reason: `Retrait de « ${cur.name} »` });
+        out.retired++;
+      } else {
+        await assertDestination(tx, c.to.placeId, input.on, leaving);
+        await moveContainerTx(tx, farmId, ctx, c.id, { placeId: c.to.placeId, on: input.on });
+        out.moved++;
+      }
+    }
+
+    if (preview.stock.length && input.stock) {
+      await assertDestination(tx, input.stock.placeId, input.on, leaving);
+      for (const x of preview.stock) {
+        await tx.execute(sql`
+          INSERT INTO stock_movements (id, farm_id, lot_id, place_id, quantity, unit, occurred_at, cause)
+          VALUES (${ctx.newId()}, ${farmId}, ${x.lotId}, ${id}, ${-x.quantity}, ${x.unit}, ${at}::timestamptz, 'transfer'),
+                 (${ctx.newId()}, ${farmId}, ${x.lotId}, ${input.stock.placeId}, ${x.quantity}, ${x.unit}, ${at}::timestamptz, 'transfer')`);
+        out.transferred++;
+      }
+    }
+
+    for (const c of input.children) {
+      if ("retire" in c.to) {
+        const child = await currentForUpdate(tx, c.id);
+        const [inner, stock, kids] = [await containersInPlace(tx, c.id, at), await stockInPlace(tx, c.id, at), await childrenOf(tx, c.id, at)];
+        if (inner.length || stock.length || kids.length)
+          throw new BadRequest(`« ${child.name} » contient encore des contenants ou du stock : retirez-le à part, ou rattachez-le ailleurs.`);
+        const blockers = await retireBlockers(tx, c.id, child.role, input.on);
+        if (blockers.length) throw new BadRequest(`« ${child.name} » : ${blockers.map((b) => b.label).join(" ")}`);
+        await closePlace(tx, farmId, ctx, child, input.on, { with: id });
+      } else {
+        if (c.to.parentId) await assertDestination(tx, c.to.parentId, input.on, leaving);
+        await writePlaceVersionTx(tx, farmId, ctx, c.id, { on: input.on, parentId: c.to.parentId });
+      }
+      out.children++;
+    }
+
+    await closePlace(tx, farmId, ctx, cur, input.on, out);
+    return out;
+  });
+  forgetFarmExtent(farmId);
+  return result;
 }
 
 /* ------------------------------------------------------------------ */

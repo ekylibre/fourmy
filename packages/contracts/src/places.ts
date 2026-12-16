@@ -78,3 +78,31 @@ export type PlaceSummary = z.infer<typeof placeSummary>;
 /** Déplacer un contenant vers un autre lieu à une date (D8). */
 export const containerMove = z.object({ placeId: uuid, on: isoDate });
 export type ContainerMove = z.infer<typeof containerMove>;
+
+/**
+ * Aperçu du retrait d'un lieu à une date (D7, F15 à F17) : ce qu'il faut
+ * déplacer d'abord, et ce qui empêche le retrait.
+ */
+export const placeRetireBlocker = z.enum(["later_movement", "later_intervention", "later_version", "fallback"]);
+export const placeRetirePreview = z.object({
+  on: isoDate,
+  containers: z.array(z.object({ id: uuid, name: z.string(), volumeL: z.number(), suggestedPlaceId: uuid.nullable() })),
+  stock: z.array(z.object({ lotId: uuid, lotCode: z.string().nullable(), articleName: z.string(), quantity: z.number(), unit: z.string() })),
+  /** Lieu proposé pour le stock rangé au lieu. */
+  suggestedStockPlaceId: uuid.nullable(),
+  children: z.array(z.object({ id: uuid, name: z.string(), kind: placeKind, suggestedParentId: uuid.nullable() })),
+  blockers: z.array(z.object({ kind: placeRetireBlocker, label: z.string() })),
+});
+export type PlaceRetirePreview = z.infer<typeof placeRetirePreview>;
+
+/** Retirer un lieu : une destination par contenant, pour le stock et pour chaque local. */
+export const placeRetire = z.object({
+  on: isoDate,
+  containers: z.array(z.object({ id: uuid, to: z.union([z.object({ placeId: uuid }), z.object({ retire: z.literal(true) })]) })).max(2000),
+  stock: z.object({ placeId: uuid }).nullable(),
+  children: z.array(z.object({ id: uuid, to: z.union([z.object({ parentId: uuid.nullable() }), z.object({ retire: z.literal(true) })]) })).max(500),
+});
+export type PlaceRetire = z.infer<typeof placeRetire>;
+
+export const placeRetireResult = z.object({ moved: z.number(), retired: z.number(), transferred: z.number(), children: z.number() });
+export type PlaceRetireResult = z.infer<typeof placeRetireResult>;

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PlaceAt, PlaceCreate, PlaceIdentify, PlaceRename, PlaceSummary, PlaceVersionWrite } from "@fourmy/contracts";
+import type { PlaceAt, PlaceCreate, PlaceIdentify, PlaceRename, PlaceRetire, PlaceRetirePreview, PlaceRetireResult, PlaceSummary, PlaceVersionWrite } from "@fourmy/contracts";
 import { api, farmPath } from "../../app/api";
 
 /**
@@ -37,6 +37,20 @@ export function useWritePlaceVersion(farmId: string) {
 export function useDeletePlace(farmId: string) {
   const refresh = useRefresh();
   return useMutation({ mutationFn: (id: string) => api.delete(farmPath(farmId, `/places/${id}`)), onSuccess: refresh });
+}
+
+/** Aperçu du retrait d'un lieu à une date (ce qu'il faut déplacer d'abord). */
+export function useRetirePreview(farmId: string, id: string, on: string) {
+  return useQuery({
+    queryKey: ["place-retire", farmId, id, on],
+    queryFn: () => api.get<PlaceRetirePreview>(farmPath(farmId, `/places/${id}/retire-preview?on=${on}`)),
+    enabled: /^\d{4}-\d{2}-\d{2}$/.test(on),
+  });
+}
+
+export function useRetirePlace(farmId: string, id: string) {
+  const refresh = useRefresh();
+  return useMutation({ mutationFn: (body: PlaceRetire) => api.post<PlaceRetireResult>(farmPath(farmId, `/places/${id}/retire`), body), onSuccess: refresh });
 }
 
 export function usePlaceSummary(farmId: string, id: string | null, at: string) {

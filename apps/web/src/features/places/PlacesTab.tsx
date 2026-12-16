@@ -14,6 +14,7 @@ import { ErrorAlert, Loading } from "../../components/states";
 import { PlaceCreateModal, placeShapes } from "./PlaceCreateModal";
 import { PlaceEditModal } from "./PlaceEditModal";
 import { PlaceMap } from "./PlaceMap";
+import { PlaceRetireModal } from "./PlaceRetireModal";
 import { useDeletePlace, useRenamePlace } from "./queries";
 
 type Row = { place: PlaceAt; depth: number };
@@ -76,7 +77,7 @@ export function PlacesTab() {
   const { at } = useAt();
   const snap = useSnapshot(farm.id, at);
   const remove = useDeletePlace(farm.id);
-  const [modal, setModal] = useState<{ kind: "create" } | { kind: "rename" | "edit"; place: PlaceAt } | null>(null);
+  const [modal, setModal] = useState<{ kind: "create" } | { kind: "rename" | "edit" | "retire"; place: PlaceAt } | null>(null);
   const places = useMemo(() => snap.data?.places ?? [], [snap.data]);
   const tanks = useMemo(() => {
     const n = new Map<string, number>();
@@ -153,6 +154,7 @@ export function PlacesTab() {
                         <Menu.Dropdown>
                           <Menu.Item onClick={() => setModal({ kind: "rename", place: p })}>Renommer</Menu.Item>
                           <Menu.Item onClick={() => setModal({ kind: "edit", place: p })}>Modifier</Menu.Item>
+                          {p.role !== "fallback" && <Menu.Item onClick={() => setModal({ kind: "retire", place: p })}>Retirer…</Menu.Item>}
                           <Menu.Item color="brique" onClick={() => del(p)}>
                             Supprimer
                           </Menu.Item>
@@ -174,10 +176,11 @@ export function PlacesTab() {
         </Paper>
       )}
       <Text size="xs" c="dimmed">
-        « Supprimer » n'est possible que pour un lieu que rien ne cite (créé par erreur). Un lieu qui a servi se retire à une date.
+        « Supprimer » n'est possible que pour un lieu que rien ne cite (créé par erreur). Un lieu qui a servi se retire à une date : « Retirer… ».
       </Text>
       {modal?.kind === "create" && <PlaceCreateModal onClose={() => setModal(null)} />}
       {modal?.kind === "rename" && <RenameModal place={modal.place} onClose={() => setModal(null)} />}
+      {modal?.kind === "retire" && <PlaceRetireModal place={modal.place} places={places} onClose={() => setModal(null)} />}
       {modal?.kind === "edit" && <PlaceEditModal place={modal.place} places={places} onClose={() => setModal(null)} />}
     </Stack>
   );

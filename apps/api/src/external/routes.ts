@@ -227,6 +227,7 @@ export const CLOSED_ROUTES: Readonly<Record<string, string>> = {
   "/productions/:id/rename-preview": "renommage (écriture réservée au propriétaire, issue #221)",
   "/places/identify": "création d'un bâtiment (écriture réservée au propriétaire, issue #230)",
   "/places/:id/summary": "gestion des bâtiments (écriture réservée au propriétaire, issue #230)",
+  "/places/:id/retire-preview": "gestion des bâtiments (écriture réservée au propriétaire, issue #230)",
   "/farm/data": "jeu d'exemple (bandeau de l'interface)",
   "/members": "membres",
   "/accesses": "gestion des accès externes",

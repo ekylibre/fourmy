@@ -271,3 +271,11 @@ Côté web : le parcours de retrait.
   - **Écart** : pas de badge « à replacer » au plan 3D. La cuve déplacée y apparaît déjà sans le badge « placée », avec la mention « placement automatique ».
   - **Écart** : le registre des spiritueux n'a pas de test dédié ; il lit le lieu de la version à la date depuis BA1.
   - Tests : `containers-move.integration.test.ts` (3 tests : B8 sur la liste, l'instantané, le plan 3D, le contenu, la synchro, l'audit et l'événement ; refus ; correction tracée) ; les tests API cuves, plan 3D, synchro et lieux passent (39) ; test web du déplacement dans `places.test.tsx` ; suite web 361/361.
+- **BA5** (16/12) :
+  - `places.ts` : `retirePreview` (contenants avec volume, stock par lot et unité, locaux rattachés, bloqueurs, suggestions : le parent du lieu, sinon le bâtiment en service le plus proche ; le repli pour le stock s'il n'y a aucun bâtiment) et `retirePlace` en une transaction (aperçu recalculé, 409 avec le nouvel aperçu s'il a changé, contenants déplacés par `moveContainerTx` ou réformés par `retireContainerTx`, deux mouvements `transfer` par lot et unité, locaux rattachés par une version datée ou retirés, version fermée et `retired_on`) ; `writePlaceVersionTx` extrait pour être appelé dans la même transaction ;
+  - routes `GET /places/:id/retire-preview` (dans `CLOSED_ROUTES`) et `POST /places/:id/retire` ;
+  - web : `PlaceRetireModal` (date, une destination par contenant, « Réformer » proposé pour une cuve vide, destination du stock, rattachement des locaux, bloqueurs, 409 repris avec le nouvel aperçu) et « Retirer… » dans le menu de Ma ferme › Bâtiments ; mocks MSW.
+  - **Écart** : « Stock non localisé » ne se retire jamais, même vide. Sinon le repli retrouvé par son rôle (`fallbackPlace`) serait un lieu retiré.
+  - **Écart** : un local ne se retire avec son bâtiment que s'il est vide ; sinon on le rattache ailleurs ou on le retire à part.
+  - **Reste** : l'action « Retirer » du panneau de la carte arrive avec ce panneau (BA6).
+  - Tests : `places-retire.integration.test.ts` (5 tests : B7 aperçu et retrait, lecture avant et après la date, stock transféré, local rattaché ; cuve pleine réformée refusée sans rien changer ; aperçu périmé ; les quatre bloqueurs) ; suites voisines vertes (56 tests) ; test web du parcours de retrait avec 409 ; suite web 362/362.

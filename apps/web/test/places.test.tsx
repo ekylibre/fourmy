@@ -178,4 +178,52 @@ describe("bâtiments", () => {
     await user.click(within(form).getByRole("button", { name: "Déplacer" }));
     await vi.waitFor(() => expect(sent).toEqual([{ id: tank.id, placeId: other.id, on: "2026-06-01" }]));
   });
+
+  it("B7 : retirer un bâtiment ; aperçu périmé puis retrait avec les destinations", async () => {
+    const other = { ...demoPlacesAt[0]!, id: "00000000-0000-7000-8000-0000000000b9", name: "Chai neuf" };
+    server.use(http.get("*/snapshot", () => HttpResponse.json({ ...demoSnapshot, places: [...demoSnapshot.places, other] })));
+    const place = demoPlacesAt[0]!;
+    const tankA = { id: "00000000-0000-7000-8000-0000000000c1", name: "Cuve A", volumeL: 1000, suggestedPlaceId: other.id };
+    const tankB = { id: "00000000-0000-7000-8000-0000000000c2", name: "Cuve B", volumeL: 0, suggestedPlaceId: other.id };
+    const base = { stock: [], suggestedStockPlaceId: null, children: [], blockers: [] };
+    const sent: { containers: unknown[] }[] = [];
+    server.use(
+      http.get("*/places/:id/retire-preview", ({ request }) =>
+        HttpResponse.json({ ...base, on: new URL(request.url).searchParams.get("on"), containers: [tankA] }),
+      ),
+      http.post("*/places/:id/retire", async ({ request }) => {
+        const body = (await request.json()) as { on: string; containers: unknown[] };
+        sent.push(body);
+        if (sent.length === 1)
+          return HttpResponse.json({ title: "Conflit", status: 409, detail: "changé", preview: { ...base, on: body.on, containers: [tankA, tankB] } }, { status: 409 });
+        return HttpResponse.json({ moved: 1, retired: 1, transferred: 0, children: 0 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/farm?tab=places`);
+    const table = await screen.findByRole("table", { name: "Bâtiments et lieux de stockage" });
+    await user.click(within(table).getByRole("button", { name: `Actions sur ${place.name}` }));
+    await user.click(await screen.findByRole("menuitem", { name: "Retirer…" }));
+    const form = await screen.findByRole("form", { name: "Retrait du lieu" });
+    const day = within(form).getByLabelText(/^Retiré le/);
+    await user.clear(day);
+    await user.type(day, "2026-12-31");
+    expect(await within(form).findByRole("combobox", { name: "Destination de Cuve A" })).toHaveValue("Chai neuf");
+    await user.click(within(form).getByRole("button", { name: "Retirer le 31/12/2026" }));
+    expect(await within(form).findByText(/Le contenu du lieu a changé/)).toBeInTheDocument();
+    // La cuve vide apparue se réforme.
+    await user.click(within(form).getByRole("combobox", { name: "Destination de Cuve B" }));
+    await user.click(await screen.findByRole("option", { name: "Réformer (vide)" }));
+    await user.click(within(form).getByRole("button", { name: "Retirer le 31/12/2026" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual({
+      on: "2026-12-31",
+      containers: [
+        { id: tankA.id, to: { placeId: other.id } },
+        { id: tankB.id, to: { retire: true } },
+      ],
+      stock: null,
+      children: [],
+    });
+  });
 });
