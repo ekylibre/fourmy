@@ -186,4 +186,9 @@ CP3 et CP4 ne dépendent l'un de l'autre que par le résumé matériel (CP2). On
   - `SprayingPanel` : section « Caractéristiques » (six champs bornés, largeur de l'avatar avec sa provenance), débit « saisi » ou « calculé », PUT fusionné puis PUT de l'avatar si la largeur change ;
   - le panneau s'affiche aussi pour les pulvérisateurs portés et traînés reconnus par leur type (`isSprayer` avec `type`) ;
   - `apps/web/test/spraying-panel.test.tsx` (3 tests).
+- **CP4** (16/12) :
+  - `SprayMixPanel` (nouveau) : volume prérempli depuis le pulvérisateur tant qu'il n'est pas touché (calculé au rendu, sans effet), répartition, choix du pulvérisateur s'il y en a plusieurs, tableau des cuves avec pied « Total », durée et débit, largeur par rangs en vigne ;
+  - `InterventionForm` : bloc `spraying` envoyé pour la forme `treatment` (null si vidé) ; écartement des plantations retenues via `useVinePlantings` (paramètre `enabled` ajouté) ;
+  - `InterventionPage` : encart en lecture ;
+  - `apps/web/test/spray-mix-panel.test.tsx` (6 tests), suite web : 383 passés.
 
