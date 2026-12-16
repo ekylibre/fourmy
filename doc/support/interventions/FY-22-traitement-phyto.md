@@ -2,7 +2,7 @@
 id: FY-22
 titre: "Traitement phyto : conformité, ZNT et délais"
 produit: fourmy
-mots_cles: [traitement, phyto, pulvérisation, produit phytosanitaire, AMM, E-Phy, usage, dose, dose maximale, cible, ZNT, DAR, délai avant récolte, DRE, délai de réentrée, mélange, IFT, conditions de pulvérisation, feu rouge, agriculture biologique]
+mots_cles: [traitement, phyto, pulvérisation, produit phytosanitaire, AMM, E-Phy, usage, dose, dose maximale, cible, ZNT, DAR, délai avant récolte, DRE, délai de réentrée, mélange, IFT, conditions de pulvérisation, volume de bouillie, bouillie, cuve, préparation, feu rouge, agriculture biologique]
 statut: publie
 verifie_le: 2026-12-16
 ecrans: [/f/:ferme/interventions/new, /f/:ferme/farm]
@@ -20,6 +20,7 @@ Pour un traitement, Fourmy contrôle chaque produit face au référentiel E-Phy 
 2. **Cible du traitement (précise la dose, la ZNT et les délais)** : choisissez la cible par produit. Sans cible, la dose ne se contrôle que face à l'usage le plus permissif.
 3. Au besoin : **Stade BBCH (facultatif)** et **Motifs (facultatif)** (herbicide, fongicide…). En AB, **Justification (Agriculture biologique)**.
 4. Lisez **Contrôle réglementaire** : **Dose conforme**, ou les points à corriger. Les **Conditions de pulvérisation** indiquent les heures favorables (voir FY-17).
+5. **Préparation de la bouillie** : le **Volume de bouillie (l/ha)** reprend celui du pulvérisateur ; corrigez-le au besoin. Choisissez **Cuves pleines** (des cuves pleines puis un reste) ou **Cuves égales**. Le tableau donne, cuve par cuve, l'eau et la quantité de chaque produit, puis la durée estimée du chantier.
 
 ## À savoir
 
@@ -27,6 +28,7 @@ Pour un traitement, Fourmy contrôle chaque produit face au référentiel E-Phy 
 - La ZNT se vérifie avec l'eau autour de la ferme (BD TOPO de l'IGN), chargée depuis la page des produits phyto (voir FY-42), et avec les habitations et lieux vulnérables proches (voir FY-56). **Réduire la zone travaillée** retire la bande à ne pas traiter.
 - Les seuils de vent, d'hygrométrie, de température et de pluie se règlent dans **Ma ferme › Préférences réglementaires**. Au-delà de 19 km/h (3 Beaufort), traiter est interdit : ce seuil ne se relâche pas.
 - L'**IFT de l'intervention** se calcule en arrière-plan ; **Calculer maintenant** le force.
+- Le volume de bouillie et la répartition s'enregistrent avec l'intervention ; sa fiche montre la préparation. Les cuves et la durée viennent des caractéristiques du pulvérisateur (voir FY-44) : sans capacité de cuve, seul le total s'affiche ; sans débit, pas de durée. En vigne, la largeur traitée vaut le nombre de rangs par passage × l'écartement de la plantation.
 - Le registre phyto reprend chaque traitement (voir FY-50).
 
 ## Problèmes fréquents

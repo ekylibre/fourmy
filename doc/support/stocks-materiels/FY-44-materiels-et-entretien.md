@@ -2,7 +2,7 @@
 id: FY-44
 titre: "Matériels et entretien"
 produit: fourmy
-mots_cles: [matériel, matériels, tracteur, outil, nouveau matériel, fiche matériel, compteur, heures moteur, relevé, entretien, plan d'entretien, vidange, révision, échéance, pièces, pièces à commander, attelage type, avatar 3D, alambic]
+mots_cles: [matériel, matériels, tracteur, outil, nouveau matériel, fiche matériel, compteur, heures moteur, relevé, entretien, plan d'entretien, vidange, révision, échéance, pièces, pièces à commander, attelage type, avatar 3D, alambic, pulvérisateur, cuve, débit de chantier, volume de bouillie]
 statut: publie
 verifie_le: 2026-12-16
 ecrans: [/f/:ferme/equipments, /f/:ferme/equipments/:materiel, /f/:ferme/maintenance]
@@ -22,7 +22,7 @@ Le menu **Matériels** liste tracteurs, outils et matériels de chai. La fiche d
 
 ## La fiche du matériel
 
-Onglets : **Général**, **Entretien**, **Pièces**, **Technique**, **Relevés**, **Historique**, **Parcours**, **3D**. Pour un alambic, un pressoir ou une pompe : bloc **Chai** de l'onglet **Général** (chaudière, charge…), utile à la distillation (voir FY-33). Pour un pulvérisateur : bloc **Réduction de dérive** (**Aucune**, **66 %**, **75 %**, **90 %**), qui réduit la ZNT riverains avec la charte de la ferme (voir FY-56).
+Onglets : **Général**, **Entretien**, **Pièces**, **Technique**, **Relevés**, **Historique**, **Parcours**, **3D**. Pour un alambic, un pressoir ou une pompe : bloc **Chai** de l'onglet **Général** (chaudière, charge…), utile à la distillation (voir FY-33). Pour un pulvérisateur : bloc **Réduction de dérive** (**Aucune**, **66 %**, **75 %**, **90 %**), qui réduit la ZNT riverains avec la charte de la ferme (voir FY-56), puis bloc **Caractéristiques** : **Capacité de la cuve (l)**, **Volume de bouillie habituel (l/ha)**, **Vitesse d'avancement (km/h)**, **Rendement de chantier (%)**, **Débit de chantier (ha/h)**, **Rangs traités par passage (vigne)** et **Largeur de travail (m)**. Le **Débit de chantier** s'affiche **saisi**, ou **calculé** avec la largeur, la vitesse et le rendement (70 % si vide). Ces valeurs préparent la bouillie à la saisie d'un traitement (voir FY-22). Seul le responsable de la ferme les modifie.
 
 **Relevé** saisit les heures du compteur (**Date et heure**, **Heures moteur**). Une erreur se corrige avec « C'est une correction » ; un compteur changé avec **Compteur remplacé**.
 

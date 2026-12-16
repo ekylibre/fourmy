@@ -1,6 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import postgres from "postgres";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createApp } from "../src/app.js";
+import { resetRateLimits } from "../src/external/audit.js";
 import { addMember, ensurePhytoReferential, setupFarm, teardown } from "./helpers.js";
 
 /**
@@ -18,6 +21,18 @@ const parcelId = crypto.randomUUID();
 const fongiId = crypto.randomUUID();
 const sprayerId = crypto.randomUUID();
 const otherId = crypto.randomUUID();
+
+type ToolOut = { content: { type: string; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+
+async function connect(headers: Record<string, string>) {
+  const transport = new StreamableHTTPClientTransport(new URL("http://localhost:3000/mcp"), {
+    fetch: (input, init) => Promise.resolve(app.fetch(new Request(input, init))),
+    requestInit: { headers },
+  });
+  const client = new Client({ name: "test", version: "1" });
+  await client.connect(transport);
+  return client;
+}
 
 describe.skipIf(!url)("Pulvérisation : caractéristiques et volume de bouillie (intégration)", () => {
   const sql = postgres(url!, { max: 1, onnotice: () => {} });
@@ -53,6 +68,7 @@ describe.skipIf(!url)("Pulvérisation : caractéristiques et volume de bouillie 
       (${sprayerId}, ${farmId}, 'Pulvé traîné', 'sprayer', ${sql.json({ workingWidthM: 18 })}),
       (${otherId}, ${farmId}, 'Herse', 'trailed_equipment', NULL)`;
   });
+  beforeEach(() => resetRateLimits());
   afterAll(async () => {
     await sql`DELETE FROM stock_movements WHERE farm_id = ${farmId}`;
     await sql`DELETE FROM interventions WHERE farm_id = ${farmId}`;
@@ -135,5 +151,31 @@ describe.skipIf(!url)("Pulvérisation : caractéristiques et volume de bouillie 
     expect(await res.text()).toContain("ne concerne que les pulvérisations");
     const [i] = await sql`SELECT id FROM interventions WHERE farm_id = ${farmId} LIMIT 1`;
     await expect(sql`UPDATE interventions SET spraying = '{"volumeLPerHa": 5}'::jsonb WHERE id = ${i!.id}`).rejects.toThrow(/interventions_spraying_check/);
+  });
+
+  it("F13 : l'assistant propose un volume de bouillie ; le détail donne le total et les cuves", async () => {
+    const res = await send("POST", "/accesses", { name: "Assistant", grant: { modules: { parcels: "read", interventions: "write", stocks: "read", equipments: "read" }, activities: "all" } });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const c = await connect({ "x-api-key": ((await res.json()) as { key: string }).key });
+    const call = async (name: string, args: Record<string, unknown>) => (await c.callTool({ name, arguments: args })) as ToolOut;
+    const p = await call("proposer_intervention", {
+      type: "spraying",
+      parcelles: ["Vigne des cuves"],
+      debut: "2025-06-12T08:00",
+      intrants: [{ produit: "Fongi bouillie", quantite: 2 }],
+      volume_bouillie_l_ha: 180,
+    });
+    expect(p.isError, p.content[0]!.text).toBeFalsy();
+    const pid = (p.structuredContent!.proposition as { id: string }).id;
+    const [row] = await sql`SELECT payload FROM external_proposals WHERE id = ${pid}`;
+    expect((row!.payload as { spraying: unknown }).spraying).toEqual({ volumeLPerHa: 180, split: "full" });
+
+    // Intervention enregistrée avec 150 l/ha et le pulvérisateur de 1 000 l : 1,03 ha → 154 l, 1 cuve.
+    const id = crypto.randomUUID();
+    expect((await send("POST", "/interventions", { id, ...treatment({ spraying: { volumeLPerHa: 150 } }) })).status).toBe(201);
+    const d = await call("detail_intervention", { id });
+    expect(d.isError, d.content[0]!.text).toBeFalsy();
+    expect(d.content[0]!.text).toContain("Volume de bouillie : 150 l/ha, 154 l au total, 1 cuve (pleines) de Pulvé traîné.");
+    expect(d.structuredContent).toMatchObject({ bouillie: { volume_l_ha: 150, total_l: 154, cuves: 1 } });
   });
 });

@@ -25,6 +25,7 @@ Un assistant IA (par exemple Claude, voir FY-63) ou un logiciel relié par l'API
 - États : **En attente**, **Acceptée** (ou **Acceptée après correction**), **Refusée**, **Expirée**.
 - Une intervention issue d'une proposition l'indique dans son historique (« Proposée par un assistant IA » ou « Proposée par l'API »).
 - Les contrôles (phyto, stock) s'appliquent à l'enregistrement, comme pour une saisie directe.
+- Une pulvérisation proposée peut porter un volume de bouillie ; sinon, celui du pulvérisateur s'applique à la saisie (voir FY-22).
 
 ## Problèmes fréquents
 

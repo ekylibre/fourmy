@@ -191,4 +191,10 @@ CP3 et CP4 ne dépendent l'un de l'autre que par le résumé matériel (CP2). On
   - `InterventionForm` : bloc `spraying` envoyé pour la forme `treatment` (null si vidé) ; écartement des plantations retenues via `useVinePlantings` (paramètre `enabled` ajouté) ;
   - `InterventionPage` : encart en lecture ;
   - `apps/web/test/spray-mix-panel.test.tsx` (6 tests), suite web : 383 passés.
+- **CP5** (16/12) :
+  - assistant : `proposer_intervention` prend `volume_bouillie_l_ha` (payload `spraying`) ; `proposalAsIntervention` le reporte ; `detail_intervention` donne le volume, le total (surface travaillée, sinon celle de la parcelle à la date) et les cuves ; test dans `spray-mix.integration.test.ts` (7 tests) ;
+  - fiches FY-44, FY-22 et FY-26, `docs/architecture.md`, points 167 et 16 de `points_ouverts.md` ; correcteur de documentation : 52 fiches, 0 erreur ;
+  - `apps/web/e2e/spray-mix.spec.ts` passé (C1, C3, C5) ; e2e complet sur la base `fourmy_e2e_znt` réutilisée : 27 passés, 24 ignorés, 1 échec `crew-templates` dû à la base (deux personnes « Parcours e2e » laissées par un passage précédent), sans lien ;
+  - `claudedocs/recette_cuves_pulverisation.md` ;
+  - turbo complet : 81/82, seul l'échec connu `@fourmy/db › fixtures.integration` (base de travail).
 

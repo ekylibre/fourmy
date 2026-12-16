@@ -131,6 +131,12 @@ export const PROPOSAL_TOOLS: ToolDef[] = [
         .optional()
         .describe("Options du type, code ou libellé : mode de taille (« Guyot double »), zone désherbée (« Rang »)… Le type d'intervention les liste."),
       yeux_par_pied: z.number().int().min(1).max(100).optional().describe("Taille : yeux francs laissés par pied."),
+      volume_bouillie_l_ha: z
+        .number()
+        .min(10)
+        .max(2000)
+        .optional()
+        .describe("Pulvérisation : volume de bouillie par hectare (l/ha) ; par défaut, celui du pulvérisateur à l'acceptation."),
       vendange: z
         .object({
           poids_kg: z.number().positive().optional().describe("Poids de raisin reçu (kg)."),
@@ -280,6 +286,7 @@ export const PROPOSAL_TOOLS: ToolDef[] = [
         ...(done ? {} : { plannedAt: startedAt }),
         ...(options.length ? { options } : {}),
         ...(a.yeux_par_pied ? { vine: { budsPerPlant: Number(a.yeux_par_pied) } } : {}),
+        ...(a.volume_bouillie_l_ha ? { spraying: { volumeLPerHa: Number(a.volume_bouillie_l_ha), split: "full" as const } } : {}),
         ...(reception ? { reception } : {}),
         ...(cellar ? { cellar } : {}),
         ...(a.notes ? { notes: String(a.notes) } : {}),
