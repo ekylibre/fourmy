@@ -33,6 +33,8 @@ const planting = (over: Partial<VinePlanting>): VinePlanting => ({
   id: "00000000-0000-7000-8000-0000000000b1",
   versionId: "00000000-0000-7000-8000-0000000000c1",
   cadastralRef: "17999-000-0A-0001",
+  name: null,
+  nameMode: "default",
   orderNo: "00001",
   source: "cvi",
   landParcelId: PARCEL,

@@ -307,6 +307,8 @@ export interface CropPlanContext {
   };
   settings: CropPlanSettings;
   refsVersion: string;
+  /** Noms des cultures déjà enregistrées de la campagne, par production (issue #221). */
+  productionNames?: Record<string, { name: string; nameMode: "default" | "manual" }>;
 }
 
 /** Aperçu ou résultat d'une validation. */

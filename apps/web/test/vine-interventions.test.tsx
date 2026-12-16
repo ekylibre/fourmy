@@ -16,6 +16,8 @@ const planting = (id: string, orderNo: string, areaM2: number, varietyLabel: str
   id,
   versionId: id.replace(/.$/, "f"),
   cadastralRef: "17999-000-0A-0001",
+  name: null,
+  nameMode: "default",
   orderNo,
   source: "cvi",
   landParcelId: PARCEL,

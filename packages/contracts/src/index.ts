@@ -10,6 +10,7 @@ export * from "./entities/parcellaire.js";
 export * from "./entities/batiments.js";
 export * from "./entities/stocks.js";
 export * from "./entities/interventions.js";
+export * from "./naming.js";
 export * from "./events.js";
 export * from "./sync.js";
 export * from "./api.js";

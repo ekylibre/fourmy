@@ -229,6 +229,33 @@ productions la même campagne (culture principale puis dérobée, cultures
 successives). Le rôle est dans `attrs.cropPlan.role` (`main`, `secondary`),
 sinon déduit de `attrs.secondary` des imports.
 
+#### Noms des cultures et des plantations
+
+Chaque production a un nom (`productions.name`, obligatoire) et un mode
+(`name_mode` : `default` ou `manual`). Les plantations de vigne aussi
+(`vine_plantings.name`, vide tant que la plantation n'est rattachée à
+aucune parcelle). Issue #221, migrations 0101 à 0103.
+
+- **Nom par défaut** : calculé par la base à l'insertion (déclencheur
+  `productions_default_name`), quel que soit le chemin de création
+  (activités, assolement, imports, recopie vigne, migration Ekylibre),
+  d'après la convention de la filière (`farm_settings.naming`) :
+  grandes cultures `{parcel} - {activity} - {campaign}`, vigne
+  `{parcel} - {activity}`, plantation `{production} - {variety} {plantingYear}`.
+  Deux cultures du même nom sur la même parcelle et la même campagne : la
+  seconde (dans l'ordre de semis) prend la date de semis en suffixe.
+- **Jamais recalculé tout seul** : renommer une parcelle propose de
+  renommer ses cultures et plantations (cascade cochée par défaut pour les
+  noms par défaut de la campagne en cours et des suivantes) ; un nom saisi à
+  la main (`manual`) n'est jamais proposé à la cascade ni à une nouvelle
+  convention.
+- **Journal** : chaque nom changé laisse une ligne `audit_log`
+  (`action = 'rename'`). Renommer une parcelle ne crée pas de nouvelle
+  version de forme.
+- **Registres** : le registre phyto (vue `phyto_register`) donne le nom de
+  la culture en place à la date du traitement (`fourmy_production_at`, § 4),
+  au moment de la lecture : un renommage se voit aussi sur les lignes passées.
+
 ### `crop_plans`, `crop_plan_versions` (assolement)
 
 | Lien | Vers | Clé | Supprimé avec |

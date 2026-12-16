@@ -23,6 +23,7 @@ import { vineCampaignOf } from "@fourmy/domain";
 import { api, ApiError, farmPath } from "../../app/api";
 import { formatDate } from "../../app/labels";
 import { useParcelNames } from "../../app/queries";
+import { RenamePlantingDialog } from "../parcels/RenameDialogs";
 import { dayEnd, dayStart, invalidateVine } from "./queries";
 
 const fmt = (n: number, digits = 0) =>
@@ -85,7 +86,7 @@ function ProductionBadge({
 }
 
 type Dialog = {
-  kind: "edit" | "move" | "grub" | "history";
+  kind: "edit" | "move" | "grub" | "history" | "rename";
   planting: VinePlanting;
 } | null;
 
@@ -155,7 +156,14 @@ export function PlantingsTable({
                       )}
                     </Table.Td>
                   )}
-                  <Table.Td>{p.varietyLabel}</Table.Td>
+                  <Table.Td>
+                    {p.varietyLabel}
+                    {p.name && (
+                      <Text size="xs" c="dimmed">
+                        {p.name}
+                      </Text>
+                    )}
+                  </Table.Td>
                   <Table.Td>{p.rootstockLabel ?? "—"}</Table.Td>
                   <Table.Td ta="right" className="lv-num">
                     {year ?? "?"}
@@ -221,6 +229,11 @@ export function PlantingsTable({
                             >
                               Changer de parcelle
                             </Menu.Item>
+                            {p.name && (
+                              <Menu.Item onClick={() => setDialog({ kind: "rename", planting: p })}>
+                                Renommer
+                              </Menu.Item>
+                            )}
                             {p.status === "planted" && (
                               <Menu.Item
                                 color="brique"
@@ -248,6 +261,9 @@ export function PlantingsTable({
           planting={dialog.planting}
           onClose={close}
         />
+      )}
+      {dialog?.kind === "rename" && (
+        <RenamePlantingDialog plantingId={dialog.planting.id} name={dialog.planting.name ?? ""} mode={dialog.planting.nameMode} opened onClose={close} />
       )}
       {dialog?.kind === "edit" && (
         <EditModal farmId={farmId} planting={dialog.planting} onClose={close} />

@@ -148,7 +148,7 @@ export function PlanPage() {
               Plan de fumure {p.campaign} : {p.parcel.name}
             </Title>
             <Text size="sm" c="dimmed">
-              {c.cropLabel}
+              {c.cropName ? `${c.cropName} · ${c.cropLabel}` : c.cropLabel}
               {c.variety ? ` (${c.variety})` : ""} ·{" "}
               {(p.parcel.areaM2 / 10_000).toLocaleString("fr-FR", {
                 maximumFractionDigits: 2,

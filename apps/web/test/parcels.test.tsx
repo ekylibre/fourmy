@@ -22,7 +22,7 @@ describe("fiche d'une parcelle", () => {
           pacIslet: null,
           since: "2020-01-01T00:00:00Z",
           until: null,
-          productions: [{ year: 2026, activity: { id: "a", name: "Vignes AOP", color: null, pictureUrl: null } }],
+          productions: [{ id: "00000000-0000-7000-8000-0000000000c1", name: "Les Rouffiats - Vignes AOP", nameMode: "default", year: 2026, activity: { id: "a", name: "Vignes AOP", color: null, pictureUrl: null } }],
           cadastre: [
             { idu: "33001000AB0012", label: "AB 12 Saint-Caprais", areaM2: 9000, overlapM2: 8000, geometry: shape },
             { idu: "33001000AB0013", label: "AB 13 Saint-Caprais", areaM2: 4000, overlapM2: 3, geometry: shape },
@@ -36,7 +36,7 @@ describe("fiche d'une parcelle", () => {
     );
     renderApp(`/f/${FARM}/land-parcels/${PARCEL}?at=2026-06-10`);
     expect(await screen.findByRole("heading", { name: "Les Rouffiats", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: "Activités par campagne" })).toHaveTextContent("Vignes AOP");
+    expect(screen.getByRole("table", { name: "Cultures par campagne" })).toHaveTextContent("Les Rouffiats - Vignes AOP");
     expect((await screen.findAllByText("AB")).length).toBeGreaterThan(0); // certification du faux serveur
 
     await user.click(screen.getByRole("tab", { name: /Cultures/ }));

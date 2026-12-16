@@ -351,6 +351,10 @@ async function loadContext(tx: Tx, year: number, abRotation: CropPlanContext["ce
   );
   const settings = await settingsOf(tx);
   const zones = await parcelZones(tx, year);
+  const names = await rows<{ id: string; name: string; name_mode: "default" | "manual" }>(
+      tx,
+      sql`SELECT p.id, p.name, p.name_mode FROM productions p JOIN campaigns c ON c.id = p.campaign_id WHERE c.year = ${year}`,
+  );
   return {
     year,
     parcels: parcels.map((p) => ({
@@ -373,6 +377,7 @@ async function loadContext(tx: Tx, year: number, abRotation: CropPlanContext["ce
     },
     settings,
     refsVersion: REFS_VERSION,
+    productionNames: Object.fromEntries(names.map((r) => [r.id, { name: r.name, nameMode: r.name_mode }])),
   };
 }
 

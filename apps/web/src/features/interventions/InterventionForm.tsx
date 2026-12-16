@@ -67,6 +67,7 @@ import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
 import { ReceptionFields, receptionBody, receptionDraft, receptionShares } from "./ReceptionFields";
 import { CellarFields, cellarBody, cellarDraft, cellarTargets, type CellarDraft } from "./CellarFields";
 import { HarvestProducts } from "./HarvestProducts";
+import { parcelOptionsFilter, useParcelIndex } from "../parcels/parcelSearch";
 import type { Activity, InterventionWeather, MixtureDose } from "@fourmy/contracts";
 import type { FeatureCollection, Geometry } from "geojson";
 import { SprayingConditions, WeatherFields, type WeatherRequestDraft } from "../weather/Weather";
@@ -256,6 +257,8 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
     snapshot.landParcels.map((p) => [p.id, { id: p.id, name: p.name, shape: p.version.shape as unknown as import("@fourmy/carto").Area, areaM2: p.version.areaM2 }]),
   );
   const treatedM2 = treatedAreaM2(parcels, parcelShapes, targetExtras);
+  // Recherche des cibles par nom de parcelle, de culture ou de plantation (issue #221).
+  const parcelIndex = useParcelIndex(farmId);
   // Activité des parcelles choisies (production de la campagne) : désigne la culture contrôlée.
   const activities = useActivities(farmId, Number(snapshot.at.slice(0, 4)));
   const phytoArticles = usePhytoArticles(farmId);
@@ -1044,8 +1047,9 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
                   <MultiSelect
                     aria-label="Parcelles"
                     searchable
+                    filter={parcelOptionsFilter(parcelIndex)}
                     selectFirstOptionOnChange
-                    data={snapshot.landParcels.map((p) => ({ value: p.id, label: `${p.name} (${area(p.version.areaM2)})` }))}
+                    data={snapshot.landParcels.map((p) => ({ value: p.id, label: targetLabel(p.name, area(p.version.areaM2), snapshot.productions.filter((x) => x.landParcelId === p.id)) }))}
                     value={parcels}
                     onChange={setParcels}
                   />
@@ -1350,4 +1354,14 @@ function BbchField({ farmId, activities, value, onChange }: { farmId: string; ac
       nothingFoundMessage="Aucun stade"
     />
   );
+}
+
+/**
+ * Libellé d'une parcelle cible : « parcelle (surface) — culture(s) en place »
+ * (issue #221). Le nom de la parcelle n'est pas répété quand la culture porte
+ * le nom par défaut, qui commence par lui.
+ */
+export function targetLabel(parcel: string, surface: string, crops: { name?: string }[]): string {
+  const names = crops.map((c) => c.name).filter((n): n is string => !!n).map((n) => (n.startsWith(`${parcel} - `) ? n.slice(parcel.length + 3) : n));
+  return names.length ? `${parcel} (${surface}) — ${names.join(", ")}` : `${parcel} (${surface})`;
 }

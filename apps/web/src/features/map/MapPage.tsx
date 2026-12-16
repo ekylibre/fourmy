@@ -1,7 +1,7 @@
 import { useArea, useMapPrefs } from "../../app/prefs";
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { PencilRuler } from "lucide-react";
+import { Pencil, PencilRuler } from "lucide-react";
 import { Badge, Button, Grid, Group, Paper, SegmentedControl, Select, Stack, Switch, Table, Text, Title } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import type { FeatureCollection, Geometry } from "geojson";
@@ -15,6 +15,8 @@ import { ErrorAlert, Loading } from "../../components/states";
 import { MapBoundary } from "../../components/MapBoundary";
 import { ParcelMap, type Basemap } from "./ParcelMap";
 import { ParcelDelays } from "./ParcelDelays";
+import { RenameParcelDialog } from "../parcels/RenameDialogs";
+import { parcelOptionsFilter, useParcelIndex } from "../parcels/parcelSearch";
 import { indexColor } from "@fourmy/contracts";
 import { byParcel, imageFor, useParcelIndicesAt, useRemoteSensingStatus, useSatelliteLayer, useVegetationIndex } from "../remote-sensing/remote-sensing";
 import { ParcelIndex, SatelliteControl } from "../remote-sensing/SatelliteControl";
@@ -35,6 +37,9 @@ export function MapPage() {
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
   const [equipment, setEquipment] = useState<string | null>(null);
   const [showTrack, setShowTrack] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  // Recherche d'une parcelle par son nom, ou celui d'une culture ou d'une plantation (issue #221).
+  const parcelIndex = useParcelIndex(farm.id);
   const [showLandscape, setShowLandscape] = useState(true);
   // Couches viticoles (lot VI6) : cépage, âge, produit, d'après les plantations du CVI.
   const vine = useVineLayers(farm.id, day);
@@ -229,6 +234,16 @@ export function MapPage() {
               </Paper>
             )}
             <SatelliteControl farmId={farm.id} enabled={rsEnabled} data={rs.data} layer={sat} onChange={setSat} index={idx} onIndexChange={setIdx} />
+            <Select
+              aria-label="Chercher une parcelle"
+              placeholder="Chercher une parcelle, une culture, un cépage…"
+              searchable
+              clearable
+              data={(layers?.parcels.features ?? []).map((f) => ({ value: String(f.properties!.id), label: String(f.properties!.name) }))}
+              filter={parcelOptionsFilter(parcelIndex)}
+              value={selected ? String(selected.id) : null}
+              onChange={(id) => setSelected((layers?.parcels.features.find((f) => String(f.properties!.id) === id)?.properties as Record<string, unknown> | undefined) ?? null)}
+            />
             {selected && (
               <Paper p="md">
                 <Title order={4}>{String(selected.name)}</Title>
@@ -243,9 +258,27 @@ export function MapPage() {
                 )}
                 {rsEnabled && <ParcelIndex item={selectedIndex} index={index} />}
                 <ParcelDelays farmId={farm.id} parcelId={String(selected.id)} at={at} />
-                <Button component={Link} to={`/f/${farm.id}/land-parcels/${String(selected.id)}${location.search}`} variant="light" size="xs" w="fit-content">
-                  Fiche de la parcelle
-                </Button>
+                <Group gap="xs">
+                  <Button component={Link} to={`/f/${farm.id}/land-parcels/${String(selected.id)}${location.search}`} variant="light" size="xs" w="fit-content">
+                    Fiche de la parcelle
+                  </Button>
+                  {farm.role === "owner" && (
+                    <Button variant="default" size="xs" leftSection={<Pencil size={12} />} onClick={() => setRenaming(true)}>
+                      Renommer
+                    </Button>
+                  )}
+                </Group>
+                {farm.role === "owner" && (
+                  <RenameParcelDialog
+                    parcelId={String(selected.id)}
+                    name={String(selected.name)}
+                    opened={renaming}
+                    onClose={() => {
+                      setRenaming(false);
+                      setSelected(null);
+                    }}
+                  />
+                )}
               </Paper>
             )}
             <Paper p="md">

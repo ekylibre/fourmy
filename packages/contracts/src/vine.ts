@@ -55,6 +55,9 @@ export const vinePlanting = vinePlantingAttributes.extend({
   cadastralRef,
   orderNo: z.string().min(1).max(10),
   source: vinePlantingSource,
+  /** Nom (issue #221) : null tant que la plantation n'est rattachée à aucune parcelle. */
+  name: z.string().nullable(),
+  nameMode: z.enum(["default", "manual"]),
   validFrom: z.string(),
   validTo: z.string().nullable(),
   /** Pieds par hectare, d'après les écartements. */

@@ -45,6 +45,8 @@ export const landParcelsNamesResponse = z.object({
     z.object({
       id: z.string(),
       name: z.string(),
+      /** Noms des cultures de la campagne en cours et des suivantes, des plantations en place (issue #221). */
+      aliases: z.array(z.string()).optional(),
     }),
   ),
 });
@@ -61,6 +63,9 @@ export const landParcelsSheetResponse = z.object({
   until: z.string().nullable(),
   productions: z.array(
     z.object({
+      id: z.string(),
+      name: z.string(),
+      nameMode: z.enum(["default", "manual"]),
       year: z.number(),
       declared: z.boolean().optional(),
       activity: z
@@ -344,6 +349,8 @@ export const snapshotResponse = z.object({
       updatedAt: z.string(),
       species: z.string().optional(),
       activityId: z.string().nullable().optional(),
+      name: z.string().optional(),
+      nameMode: z.enum(["default", "manual"]).optional(),
     }),
   ),
   places: z.array(

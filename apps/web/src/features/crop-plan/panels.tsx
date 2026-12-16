@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Accordion, Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper, ScrollArea, SegmentedControl, Select, Stack, Table, Text, TextInput, Textarea } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
-import { Ban, Crosshair, Eraser, Plus, Sprout } from "lucide-react";
+import { Ban, Crosshair, Eraser, Pencil, Plus, Sprout } from "lucide-react";
 import { ACTIVITY_FAMILY_LABELS, COVER_FAMILY_LABELS, COVER_KIND_LABELS, getProcedure, type ActivityFamily, type ControlFinding, type ControlSection, type CropPlanChange, type CropPlanContext, type CropPlanParcelKey, type CropPlanValidation } from "@fourmy/contracts";
 import { RETURN_INTERVALS } from "@fourmy/certification-refs";
 import { forecastsKey } from "@fourmy/domain";
@@ -14,6 +14,8 @@ import { useEcoContext } from "../economics/queries";
 import { api, farmPath } from "../../app/api";
 import { ControlLight } from "../certification/controls";
 import { cropPlanKeys, useCropPlanVersion } from "./queries";
+import { RenameParcelDialog, RenameProductionDialog } from "../parcels/RenameDialogs";
+import { parcelMatcher, useParcelIndex } from "../parcels/parcelSearch";
 import { addSecondary, assignMain, clearParcels, markFallow, setCover, type CropPlanEditor } from "./useCropPlanEditor";
 
 /** Saisie numérique (« 112,5 », 112.5) → nombre ; null si vide ou invalide. */
@@ -77,9 +79,24 @@ export function ParcelsPanel({
   editable: boolean;
 }) {
   const area = useArea();
+  const farm = useFarm();
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [renamingCrop, setRenamingCrop] = useState<{ id: string; name: string; nameMode: "default" | "manual" } | null>(null);
+  // Cultures déjà enregistrées de la parcelle : nom affiché sous l'activité prévue (issue #221).
+  const cropsOf = (key: string) =>
+    editor.draft.assignments.flatMap((a) => {
+      const named = a.key === key && a.productionId ? context.productionNames?.[a.productionId] : undefined;
+      return named ? [{ id: a.productionId!, ...named }] : [];
+    });
+  // Parcelles existantes (clé « p:<id> ») : renommables par le propriétaire (issue #221).
+  const existing = new Map(context.parcels.map((p) => [`p:${p.id}`, p]));
   const sel = new Set<string>(selected);
   const todo = new Set<string>(editor.summary.unassigned.keys);
-  const parcels = editor.plan.parcels.filter((p) => filter === "all" || todo.has(p.key));
+  // Recherche par nom de parcelle, de culture ou de plantation (issue #221).
+  const [search, setSearch] = useState("");
+  const parcelIndex = useParcelIndex(farm.id);
+  const match = parcelMatcher(parcelIndex, search);
+  const parcels = editor.plan.parcels.filter((p) => (filter === "all" || todo.has(p.key)) && (!match || match(p.key.startsWith("p:") ? p.key.slice(2) : "", p.name)));
   const toggle = (key: CropPlanParcelKey) => onSelect(sel.has(key) ? selected.filter((k) => k !== key) : [...selected, key]);
   // Reconduction (lot AS5) : parcelles de l'an passé proposées pour la campagne.
   const carried = new Map(context.parcels.filter((p) => p.carryOver).map((p) => [`p:${p.id}`, p.sourceName ?? p.name]));
@@ -107,6 +124,7 @@ export function ParcelsPanel({
           </Button>
         </Group>
       </Group>
+      <TextInput size="xs" aria-label="Chercher une parcelle" placeholder="Chercher une parcelle, une culture, un cépage…" value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
       {excluded.length > 0 && (
         <Paper withBorder p="xs" aria-label="Parcelles non reconduites">
           <Group justify="space-between" gap="xs">
@@ -140,6 +158,18 @@ export function ParcelsPanel({
                 </Table.Td>
                 <Table.Td>
                   {p.name}
+                  {farm.role === "owner" && existing.has(p.key) && (
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      color="gray"
+                      ml={4}
+                      aria-label={`Renommer ${p.name}`}
+                      onClick={() => setRenaming({ id: existing.get(p.key)!.id, name: existing.get(p.key)!.name })}
+                    >
+                      <Pencil size={12} />
+                    </Button>
+                  )}
                   {carried.get(p.key) && (
                     <Badge ml={6} size="xs" variant="light" color="ardoise" title={`Parcelle ${context.year - 1} : ${carried.get(p.key)}`}>
                       reprise de {context.year - 1}
@@ -150,12 +180,28 @@ export function ParcelsPanel({
                   {area(p.areaM2)}
                 </Table.Td>
                 <Table.Td>{p.origins.length === 1 ? previousLabel(context, p.origins[0]!.parcelId) : "plusieurs"}</Table.Td>
-                <Table.Td>{plannedLabel(editor, p.key)}</Table.Td>
+                <Table.Td>
+                  {plannedLabel(editor, p.key)}
+                  {cropsOf(p.key).map((c) => (
+                    <Group key={c.id} gap={4} wrap="nowrap">
+                      <Text size="xs" c="dimmed">
+                        {c.name}
+                      </Text>
+                      {farm.role === "owner" && (
+                        <Button size="compact-xs" variant="subtle" color="gray" aria-label={`Renommer la culture ${c.name}`} onClick={() => setRenamingCrop(c)}>
+                          <Pencil size={12} />
+                        </Button>
+                      )}
+                    </Group>
+                  ))}
+                </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
         </Table>
       </ScrollArea.Autosize>
+      {renaming && <RenameParcelDialog parcelId={renaming.id} name={renaming.name} opened onClose={() => setRenaming(null)} />}
+      {renamingCrop && <RenameProductionDialog productionId={renamingCrop.id} name={renamingCrop.name} mode={renamingCrop.nameMode} opened onClose={() => setRenamingCrop(null)} />}
     </Stack>
   );
 }

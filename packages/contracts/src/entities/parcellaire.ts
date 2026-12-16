@@ -78,6 +78,9 @@ export const production = z
     species: z.string().optional(), // référence Lexicon
     /** Activité de la ferme (Maïs, Jachère, Vignes AOP…). */
     activityId: uuid.nullable().optional(),
+    /** Nom (issue #221) : par défaut d'après la parcelle et la convention de la ferme, ou saisi à la main. */
+    name: z.string().min(1).max(200).optional(),
+    nameMode: z.enum(["default", "manual"]).optional(),
   })
   .merge(auditFields);
 export type Production = z.infer<typeof production>;

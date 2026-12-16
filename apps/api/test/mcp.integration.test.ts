@@ -118,7 +118,7 @@ describe.skipIf(!url)("serveur MCP (intégration)", () => {
     const c = await connect({ "x-api-key": (await key({ modules: { parcels: "read", interventions: "read", activities: "read", stocks: "read" }, activities: [vigne] })).key });
     const parcels = await call(c, "parcelles");
     expect(parcels.content[0]!.text).toMatch(/^1 parcelle, 1 ha au total/);
-    expect((parcels.structuredContent!.parcelles as { nom: string; activites: string[] }[]).map((p) => [p.nom, p.activites])).toEqual([["Les Vignes", ["Vigne"]]]);
+    expect((parcels.structuredContent!.parcelles as { nom: string; activites: string[]; cultures: string[] }[]).map((p) => [p.nom, p.activites, p.cultures])).toEqual([["Les Vignes", ["Vigne"], ["Les Vignes - Vigne"]]]);
 
     const planned = await call(c, "interventions_prevues", { du: "2026-06-01", au: "2026-06-30" });
     expect(planned.content[0]!.text).toContain("2 interventions prévues du 01/06/2026 au 30/06/2026 sur 1 parcelle");
@@ -137,7 +137,10 @@ describe.skipIf(!url)("serveur MCP (intégration)", () => {
     expect(crop.content[0]!.text.split("\n")[0]).toBe("Assolement 2026 : 1 activité sur 1 ha (Vigne 1 ha).");
     const fiche = await call(c, "fiche_parcelle", { parcelle: "grand champ" });
     expect(fiche.isError).toBe(true);
-    expect((await call(c, "fiche_parcelle", { parcelle: "les vignes" })).content[0]!.text).toMatch(/^Les Vignes : 1 ha, Vigne en 2026/);
+    const vignes = await call(c, "fiche_parcelle", { parcelle: "les vignes" });
+    expect(vignes.content[0]!.text).toMatch(/^Les Vignes : 1 ha, Vigne en 2026/);
+    // Nom de chaque culture (issue #221).
+    expect((vignes.structuredContent!.productions as { nom: string }[])[0]!.nom).toBe("Les Vignes - Vigne");
   });
 
   it("journal : une ligne par appel d'outil, canal mcp, sous le nom de l'outil", async () => {
