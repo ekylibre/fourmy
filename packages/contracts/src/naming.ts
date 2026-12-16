@@ -68,3 +68,62 @@ export type NameMode = z.infer<typeof nameMode>;
 
 /** Nom saisi à la main (culture, plantation, parcelle). */
 export const nameInput = z.string().trim().min(1, "Le nom est vide.").max(200);
+
+// --- Renommage (lot RN2) ---------------------------------------------------------
+
+/** Ligne d'un aperçu : nom actuel, nom proposé, cochée par défaut ou non. */
+const previewLine = z.object({
+  id: z.string().uuid(),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  mode: nameMode,
+  /** Cochée par défaut : nom par défaut, campagne en cours ou suivante (besoins F13). */
+  checked: z.boolean(),
+});
+
+export const renamePreviewProduction = previewLine.extend({
+  activity: z.string().nullable(),
+  /** Même nom proposé qu'une autre culture de la parcelle et de la campagne (pas de date de semis). */
+  duplicate: z.boolean(),
+});
+export type RenamePreviewProduction = z.infer<typeof renamePreviewProduction>;
+
+export const renamePreviewPlanting = previewLine.extend({
+  /** Culture de vigne sous laquelle la plantation se range, ou null. */
+  productionId: z.string().uuid().nullable(),
+  variety: z.string(),
+});
+export type RenamePreviewPlanting = z.infer<typeof renamePreviewPlanting>;
+
+export const renamePreview = z.object({
+  /** Parcelle renommée, ou null pour le renommage d'une culture seule. */
+  parcel: z.object({ id: z.string().uuid(), from: z.string(), to: z.string() }).nullable(),
+  campaigns: z.array(
+    z.object({ year: z.number().int(), current: z.boolean(), productions: z.array(renamePreviewProduction) }),
+  ),
+  plantings: z.array(renamePreviewPlanting),
+});
+export type RenamePreview = z.infer<typeof renamePreview>;
+
+/** Renommer une parcelle, et en cascade les cultures et plantations cochées. */
+export const parcelRename = z.object({
+  name: nameInput,
+  productions: z.array(z.string().uuid()).max(2000).default([]),
+  plantings: z.array(z.string().uuid()).max(2000).default([]),
+});
+export type ParcelRename = z.input<typeof parcelRename>;
+
+/** Renommer une culture (null : retour au nom par défaut), et en cascade ses plantations cochées. */
+export const productionRename = z.object({
+  name: nameInput.nullable(),
+  plantings: z.array(z.string().uuid()).max(2000).default([]),
+});
+export type ProductionRename = z.input<typeof productionRename>;
+
+/** Renommer une plantation (null : retour au nom par défaut). */
+export const plantingRename = z.object({ name: nameInput.nullable() });
+export type PlantingRename = z.infer<typeof plantingRename>;
+
+/** Résultat d'un renommage : noms changés. */
+export const renameResult = z.object({ renamed: z.number().int() });
+export type RenameResult = z.infer<typeof renameResult>;

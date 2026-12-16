@@ -1,9 +1,10 @@
 import { Hono } from "hono";
-import { landParcelWrite, parcelCreateFromMap } from "@fourmy/contracts";
+import { landParcelWrite, nameInput, parcelCreateFromMap, parcelRename, plantingRename, productionRename } from "@fourmy/contracts";
 import { createParcelFromMap, identifyPoint, parcelSheet, refreshReferences } from "../repos/parcel-sheet.js";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import { listParcelsAt, listParcelNames, createParcel, versionParcel } from "../repos/parcels.js";
+import { parcelRenamePreview, productionRenamePreview, renameParcel, renamePlanting, renameProduction } from "../repos/naming.js";
 import { parcelItinerary } from "../repos/itinerary.js";
 import { landscapeFeatures } from "../repos/landscape-features.js";
 import { atOrNow, BadRequest, domainCtx, intQuery, problem, uuidParam } from "./helpers.js";
@@ -69,4 +70,34 @@ export const parcelRoutes = new Hono<Env>()
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
     const version = await versionParcel(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data);
     return c.json(version);
+  })
+  // Renommage (issue #221) : aperçu de la cascade, puis application des lignes cochées.
+  .get("/land-parcels/:id/rename-preview", async (c) => {
+    const name = nameInput.safeParse(c.req.query("name") ?? "");
+    if (!name.success) return problem(c, 400, "Nom invalide", name.error.issues[0]?.message);
+    return c.json(await parcelRenamePreview(db(), c.get("farmId"), uuidParam(c, "id"), name.data, parisToday()));
+  })
+  .post("/land-parcels/:id/rename", requireOwner, async (c) => {
+    const parsed = parcelRename.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.issues[0]?.message);
+    return c.json(await renameParcel(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data));
+  })
+  .get("/productions/:id/rename-preview", async (c) => {
+    const raw = c.req.query("name");
+    const name = raw === undefined || c.req.query("mode") === "default" ? null : nameInput.safeParse(raw);
+    if (name && !name.success) return problem(c, 400, "Nom invalide", name.error.issues[0]?.message);
+    return c.json(await productionRenamePreview(db(), c.get("farmId"), uuidParam(c, "id"), name ? name.data! : null, parisToday()));
+  })
+  .post("/productions/:id/rename", requireOwner, async (c) => {
+    const parsed = productionRename.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.issues[0]?.message);
+    return c.json(await renameProduction(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data, parisToday()));
+  })
+  .post("/vine/plantings/:id/rename", requireOwner, async (c) => {
+    const parsed = plantingRename.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.issues[0]?.message);
+    return c.json(await renamePlanting(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data.name));
   });
+
+/** Date du jour à Paris (AAAA-MM-JJ). */
+const parisToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });

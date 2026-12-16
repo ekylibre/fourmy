@@ -221,6 +221,8 @@ export const CLOSED_ROUTES: Readonly<Record<string, string>> = {
   "/imports/:id": "imports",
   "/imports/:id/vine-map": "imports",
   "/farm/settings/vine": "réglages",
+  "/land-parcels/:id/rename-preview": "renommage (écriture réservée au propriétaire, issue #221)",
+  "/productions/:id/rename-preview": "renommage (écriture réservée au propriétaire, issue #221)",
   "/farm/data": "jeu d'exemple (bandeau de l'interface)",
   "/members": "membres",
   "/accesses": "gestion des accès externes",
