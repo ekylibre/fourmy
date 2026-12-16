@@ -248,3 +248,11 @@ Côté web : le parcours de retrait.
   - **Écart** : les clés étrangères `container_versions.place_id` et `place_versions.parent_id` sont `DEFERRABLE INITIALLY DEFERRED`. Sinon, la suppression d'une ferme (cascade) bute sur l'ordre d'effacement.
   - **Écart** : le rejeu de la reprise Ekylibre est vérifié par lecture du code, pas par un test. La suite `migrate.integration` est ignorée sans base source ; son `ON CONFLICT` sur les versions ne touche pas `place_id`.
   - Tests : les 11 fichiers existants liés aux cuves passent sans modification (68 tests) ; nouveau `places.integration.test.ts` (4 tests).
+- **BA2** (16/12) :
+  - `repos/places.ts` : création, renommage, versions datées (correction en place le premier jour), suppression avec la liste de ce qui cite le lieu, résumé, identification IGN ; `routes/places.ts`, monté dans `farm.ts` ;
+  - contrat `places.ts`, événements `place.changed` et `container.moved` ;
+  - mocks MSW (`identify`, `summary`, `POST /places`) ;
+  - `Lru.delete` et `forgetFarmExtent` pour le cache d'emprise du plan 3D.
+  - **Écart** : les refus de règle (contour, parent, date) renvoient 400 « Requête invalide » (`BadRequest`), comme le reste de l'API, et non 422.
+  - Contrôle : identification sur deux vrais bâtiments de la base locale en 5 à 35 ms avec la tuile en cache ; les bâtiments déjà repris sont signalés.
+  - Tests : `places.integration.test.ts` passe à 11 tests (B1 à B6, B9, B10, faux IGN) ; `external-routes`, `plan3d` et `openapi` verts.

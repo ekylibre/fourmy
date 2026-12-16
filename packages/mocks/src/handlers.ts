@@ -506,6 +506,25 @@ export const handlers = [
   ),
   http.get(`*${base}/land-parcels`, () => page(demoLandParcelsAt)),
   http.get(`*${base}/places`, () => page(demoPlacesAt)),
+  // Bâtiments (issue #230) : aucun bâtiment IGN sous le clic, lieu vide.
+  http.get(`*${base}/places/identify`, () => HttpResponse.json({ ign: [], places: [], ignUnavailable: false })),
+  http.get(`*${base}/places/:id/summary`, ({ params }) =>
+    HttpResponse.json({ id: params.id, at: new Date().toISOString(), containers: [], stock: [], children: [], deletable: true }),
+  ),
+  http.post(`*${base}/places`, async ({ request }) => {
+    const body = (await request.json()) as { name: string; kind: "building" | "room" | "storage"; parentId?: string | null; ignId?: string | null };
+    const id = crypto.randomUUID();
+    return HttpResponse.json(
+      {
+        id,
+        name: body.name,
+        version: { id: crypto.randomUUID(), placeId: id, kind: body.kind, source: body.ignId ? "ign" : "manual", valid: { lower: new Date().toISOString(), upper: null }, parentId: body.parentId ?? null, ignId: body.ignId ?? null },
+        role: null,
+        retiredOn: null,
+      },
+      { status: 201 },
+    );
+  }),
   http.get(`*${base}/containers`, () => page(demoContainersAt)),
   http.get(`*${base}/containers/:id/contents`, () =>
     HttpResponse.json({ ...demoContainerContents, origins: {} }),

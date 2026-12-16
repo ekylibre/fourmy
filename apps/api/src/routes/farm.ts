@@ -4,6 +4,7 @@ import { parcelRoutes } from "./parcels.js";
 import { capRoutes } from "./cap.js";
 import { vineRoutes } from "./vine.js";
 import { inventoryRoutes } from "./inventory.js";
+import { placeRoutes } from "./places.js";
 import { registerRoutes } from "./registers.js";
 import { trackRoutes } from "./tracks.js";
 import { interventionRoutes } from "./interventions.js";
@@ -61,6 +62,7 @@ export const farmRoutes = new Hono<Env>()
   .route("/", equipmentRoutes)
   .route("/", maintenanceRoutes)
   .route("/", inventoryRoutes)
+  .route("/", placeRoutes)
   .route("/", registerRoutes)
   .route("/", trackRoutes)
   .route("/", interventionRoutes)

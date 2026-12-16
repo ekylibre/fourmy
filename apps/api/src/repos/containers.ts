@@ -78,7 +78,7 @@ const columns = sql`
  * Litres d'un mouvement en SQL : mêmes unités de volume que le domaine
  * (`VOLUME_UNIT_FACTORS`) ; NULL pour une autre unité, donc ignoré dans la somme.
  */
-const litersSql = sql.raw(
+export const litersSql = sql.raw(
   `(m.quantity * CASE regexp_replace(lower(btrim(m.unit)), 's$', '') ${Object.entries(VOLUME_UNIT_FACTORS)
     .map(([u, f]) => `WHEN '${u.replace(/'/g, "''")}' THEN ${f}`)
     .join(" ")} END)`,

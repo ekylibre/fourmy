@@ -21,6 +21,11 @@ const DEFAULT_BUILDING_HEIGHT_M = 6;
 
 const extents = new Lru<string, { bounds: Bounds; at: number }>(200);
 
+/** Oublie l'emprise en cache après une écriture de lieu (#230). */
+export function forgetFarmExtent(farmId: string): void {
+  extents.delete(farmId);
+}
+
 /** Emprise de la ferme (parcelles + bâtiments, toutes dates), en cache 10 min. */
 export async function farmExtent(db: Database, farmId: string): Promise<Bounds | null> {
   const cached = extents.get(farmId);
