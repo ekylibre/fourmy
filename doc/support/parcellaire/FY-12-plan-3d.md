@@ -4,7 +4,7 @@ titre: "Plan 3D"
 produit: fourmy
 mots_cles: [3D, plan 3D, relief, paysage, rejeu, rejouer une intervention, vue en relief, végétation 3D, rangs, cuves, matériels suivis]
 statut: publie
-verifie_le: 2026-12-11
+verifie_le: 2026-12-16
 ecrans: [/f/:ferme/3d-plan]
 ---
 
@@ -32,6 +32,7 @@ L'outil attelé ce jour-là s'affiche s'il est connu (intervention réalisée, o
 
 - L'orientation des rangs suit le grand axe de la parcelle ; corrigez-la dans la fiche de la parcelle, bloc **Rangs (plan 3D)** (voir FY-10).
 - Chai : **Placer les cuves (choisir une cuve, puis cliquer dans son bâtiment)** et **Voir les cuves** (voir FY-32).
+- Bâtiments : leur hauteur vient de l'IGN ou de **Ma ferme › Bâtiments** (6 m si elle manque, voir FY-73). Une cuve déplacée dans un autre bâtiment perd sa place : elle est en placement automatique, sans le badge **placée**, jusqu'à ce que vous la replaciez.
 - Pour une vue simple et rapide des parcelles, préférez le Plan 2D (voir FY-11).
 
 ## Problèmes fréquents

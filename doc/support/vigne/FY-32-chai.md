@@ -2,9 +2,9 @@
 id: FY-32
 titre: "Chai"
 produit: fourmy
-mots_cles: [chai, cuve, cuves, fût, fûts, contenant, soutirage, assemblage, pressurage, débourbage, fermentation, ajout œnologique, inventaire de cuve, livraison en vrac, relevé d'analyse, réformer]
+mots_cles: [chai, cuve, cuves, fût, fûts, contenant, soutirage, assemblage, pressurage, débourbage, fermentation, ajout œnologique, inventaire de cuve, livraison en vrac, relevé d'analyse, réformer, déplacer une cuve, nouveau bâtiment]
 statut: publie
-verifie_le: 2026-12-11
+verifie_le: 2026-12-16
 ecrans: [/f/:ferme/cellar, /f/:ferme/interventions/new]
 filieres: [vigne]
 ---
@@ -15,11 +15,15 @@ filieres: [vigne]
 
 ## Créer les contenants
 
-1. **Stocks › Chai** (les bâtiments viennent de la reprise Ekylibre : voir FY-06).
+1. **Stocks › Chai**. Sans bâtiment, **Nouveau bâtiment** le crée d'un clic sur la photo aérienne (voir FY-73) ; le choix du **Bâtiment** d'un contenant propose aussi **Nouveau bâtiment…**.
 2. **Nouveau contenant** : **Nom**, **Numéro peint (facultatif)**, **Bâtiment**, **Capacité (l)**, **Matériau**, **Mise en service**. Pour un fût : origine du bois, chauffe, année.
 3. **Fûts en série** crée plusieurs fûts d'un coup (**Préfixe**, **Du n°**, **Au n°**).
 
 **Réformer** retire un contenant à une date ; son historique reste consultable sur la frise.
+
+## Déplacer un contenant
+
+Cliquez le contenant › **Déplacer** : **Vers** (le nouveau lieu) et **À partir du**. Le contenu suit le contenant ; avant la date, la frise le montre dans l'ancien bâtiment. Dans le plan 3D, il est à replacer (voir FY-12). Le bâtiment ne se change plus dans **Modifier**.
 
 ## Saisir une opération
 
@@ -36,7 +40,7 @@ Cliquez un contenant : **Composition**, **Origine du contenu**, **Derniers mouve
 
 | Message ou situation | Que faire |
 |---|---|
-| « Ajoutez d'abord un bâtiment pour y ranger des contenants. » | Les bâtiments ne se créent pas encore dans Fourmy : ils viennent de la reprise Ekylibre (voir FY-06). Sinon, écrivez au support (voir FY-05). |
+| **Pas encore de bâtiment** | **Nouveau bâtiment**, puis cliquez le chai sur la photo aérienne (voir FY-73). |
 | « Choisissez au moins un contenant source. » / « … de destination. » | Complétez les contenants de l'opération. |
 | « Soutirage complet : la cuve source est vidée, sans volume à saisir. » | Ne saisissez pas de volume prélevé, ou choisissez **Soutirage partiel**. |
 | « Indiquez le volume mesuré d'au moins un contenant. » | Inventaire : saisissez au moins un volume. |

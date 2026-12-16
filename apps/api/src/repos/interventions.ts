@@ -947,10 +947,11 @@ async function treatedAreaHa(tx: Tx, body: Body, at: string): Promise<number | n
 }
 
 async function fallbackPlace(tx: Tx, farmId: string, ctx: DomainCtx): Promise<string> {
-  const [found] = await rows<{ id: string }>(tx, sql`SELECT id FROM places WHERE name = ${FALLBACK_PLACE} LIMIT 1`);
+  // Retrouvé par son rôle (#230) : l'utilisateur peut le renommer.
+  const [found] = await rows<{ id: string }>(tx, sql`SELECT id FROM places WHERE role = 'fallback' LIMIT 1`);
   if (found) return found.id;
   const id = ctx.newId();
-  await tx.execute(sql`INSERT INTO places (id, farm_id, name) VALUES (${id}, ${farmId}, ${FALLBACK_PLACE})`);
+  await tx.execute(sql`INSERT INTO places (id, farm_id, name, role) VALUES (${id}, ${farmId}, ${FALLBACK_PLACE}, 'fallback')`);
   await tx.execute(sql`
     INSERT INTO place_versions (id, place_id, kind, source, valid)
     VALUES (${ctx.newId()}, ${id}, 'storage', 'manual', tstzrange('1900-01-01'::timestamptz, NULL))`);

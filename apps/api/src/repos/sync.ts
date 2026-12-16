@@ -76,7 +76,7 @@ export async function pull(db: Database, farmId: string, lastPulledAt: string | 
     );
     const containers = await rows<Record<string, unknown>>(
       tx,
-      sql`SELECT c.id, c.name, c.place_id, c.updated_at, v.capacity_l, v.kind, v.id IS NOT NULL AS current
+      sql`SELECT c.id, c.name, coalesce(v.place_id, c.place_id) AS place_id, c.updated_at, v.capacity_l, v.kind, v.id IS NOT NULL AS current
           FROM containers c
           LEFT JOIN container_versions v ON v.container_id = c.id AND v.valid @> now()
           WHERE c.updated_at > ${since}::timestamptz`,

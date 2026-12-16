@@ -506,6 +506,30 @@ export const handlers = [
   ),
   http.get(`*${base}/land-parcels`, () => page(demoLandParcelsAt)),
   http.get(`*${base}/places`, () => page(demoPlacesAt)),
+  // Bâtiments (issue #230) : aucun bâtiment IGN sous le clic, lieu vide.
+  http.get(`*${base}/places/identify`, () => HttpResponse.json({ ign: [], places: [], ignUnavailable: false })),
+  http.get(`*${base}/places/:id/summary`, ({ params }) =>
+    HttpResponse.json({ id: params.id, at: new Date().toISOString(), containers: [], stock: [], children: [], deletable: true }),
+  ),
+  // Retrait d'un lieu (issue #230) : lieu vide, rien ne bloque.
+  http.get(`*${base}/places/:id/retire-preview`, ({ request }) =>
+    HttpResponse.json({ on: new URL(request.url).searchParams.get("on"), containers: [], stock: [], suggestedStockPlaceId: null, children: [], blockers: [] }),
+  ),
+  http.post(`*${base}/places/:id/retire`, () => HttpResponse.json({ moved: 0, retired: 0, transferred: 0, children: 0 })),
+  http.post(`*${base}/places`, async ({ request }) => {
+    const body = (await request.json()) as { name: string; kind: "building" | "room" | "storage"; parentId?: string | null; ignId?: string | null };
+    const id = crypto.randomUUID();
+    return HttpResponse.json(
+      {
+        id,
+        name: body.name,
+        version: { id: crypto.randomUUID(), placeId: id, kind: body.kind, source: body.ignId ? "ign" : "manual", valid: { lower: new Date().toISOString(), upper: null }, parentId: body.parentId ?? null, ignId: body.ignId ?? null },
+        role: null,
+        retiredOn: null,
+      },
+      { status: 201 },
+    );
+  }),
   http.get(`*${base}/containers`, () => page(demoContainersAt)),
   http.get(`*${base}/containers/:id/contents`, () =>
     HttpResponse.json({ ...demoContainerContents, origins: {} }),
@@ -541,6 +565,11 @@ export const handlers = [
   http.post(`*${base}/containers/:id/retire`, () =>
     HttpResponse.json(demoContainersAt[0]),
   ),
+  // Déplacement daté (issue #230) : la cuve revient avec son nouveau lieu.
+  http.post(`*${base}/containers/:id/move`, async ({ request }) => {
+    const { placeId } = (await request.json()) as { placeId: string };
+    return HttpResponse.json({ ...demoContainersAt[0], placeId, version: { ...demoContainersAt[0]!.version, shape3d: null, placement: "auto" } });
+  }),
   http.put(`*${base}/equipments/:id/cellar`, async ({ request }) =>
     HttpResponse.json({ cellar: await request.json() }),
   ),

@@ -4,7 +4,7 @@ titre: "Reprendre son historique (Ekylibre, DAPLOS, Geofolia, TelePAC, CVI)"
 produit: fourmy
 mots_cles: [importer, import, reprendre mes données, historique, sauvegarde Ekylibre, Geofolia, DAPLOS, EDI, TelePAC, dossier PAC, CVI, casier viticole, annuler un import, fichier refusé, migration]
 statut: publie
-verifie_le: 2026-12-11
+verifie_le: 2026-12-16
 ecrans: [/f/:ferme/imports, /f/:ferme/onboarding]
 roles: [owner]
 ---
@@ -39,6 +39,7 @@ Dans la liste des imports : **Annuler l'import**, puis confirmez **Annuler cet i
 
 - Les fichiers se complètent : ce qu'un fichier précédent a déjà apporté n'est pas doublé.
 - Un dossier TelePAC importé sert aussi à la déclaration PAC (voir FY-52), un CVI aux plantations (voir FY-30).
+- Les bâtiments arrivent avec la sauvegarde Ekylibre. Sans sauvegarde, ou pour un bâtiment qui manque, créez-le dans Fourmy (voir FY-73).
 
 ## Problèmes fréquents
 

@@ -14,6 +14,8 @@ export const eventType = z.enum([
   "intervention.corrected",
   "stock.moved",
   "container.placed",
+  "container.moved",
+  "place.changed",
   "tracker.positions_ingested",
   "import.completed",
   "vine.import.applied",

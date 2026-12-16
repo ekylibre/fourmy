@@ -16,6 +16,7 @@ import type {
   ContainerCorrectionWrite,
   ContainerCreate,
   ContainerKind,
+  ContainerMove,
   ContainerMaterial,
   ContainerPlacementWrite,
   ContainerRetire,
@@ -71,14 +72,14 @@ const toContainer = (r: Row): ContainerAt => ({
 });
 
 const columns = sql`
-  c.id, c.place_id, c.name, c.code, c.retired_on::text AS retired_on, v.id AS version_id, v.kind, v.capacity_l, v.shape3d, v.placement,
+  c.id, v.place_id, c.name, c.code, c.retired_on::text AS retired_on, v.id AS version_id, v.kind, v.capacity_l, v.shape3d, v.placement,
   v.material, v.attrs, lower(v.valid) AS lower, upper(v.valid) AS upper`;
 
 /**
  * Litres d'un mouvement en SQL : mêmes unités de volume que le domaine
  * (`VOLUME_UNIT_FACTORS`) ; NULL pour une autre unité, donc ignoré dans la somme.
  */
-const litersSql = sql.raw(
+export const litersSql = sql.raw(
   `(m.quantity * CASE regexp_replace(lower(btrim(m.unit)), 's$', '') ${Object.entries(VOLUME_UNIT_FACTORS)
     .map(([u, f]) => `WHEN '${u.replace(/'/g, "''")}' THEN ${f}`)
     .join(" ")} END)`,
@@ -243,8 +244,9 @@ async function audit(tx: Tx, farmId: string, ctx: DomainCtx, entity: string, ent
 }
 
 async function assertPlace(tx: Tx, placeId: string) {
-  const found = (await tx.execute(sql`SELECT 1 FROM places WHERE id = ${placeId}`)) as unknown[];
-  if (!found.length) throw new BadRequest(`Bâtiment ${placeId} introuvable.`);
+  const [found] = (await tx.execute(sql`SELECT retired_on::text AS retired_on FROM places WHERE id = ${placeId}`)) as unknown as { retired_on: string | null }[];
+  if (!found) throw new BadRequest(`Bâtiment ${placeId} introuvable.`);
+  if (found.retired_on) throw new BadRequest(`Ce bâtiment est retiré depuis le ${found.retired_on}.`);
 }
 
 async function assertFreeCodes(tx: Tx, codes: string[], except?: string) {
@@ -268,8 +270,8 @@ async function insertContainer(tx: Tx, farmId: string, ctx: DomainCtx, input: Co
   await tx.execute(sql`
     INSERT INTO containers (id, farm_id, place_id, name, code) VALUES (${id}, ${farmId}, ${input.placeId}, ${input.name}, ${input.code ?? null})`);
   await tx.execute(sql`
-    INSERT INTO container_versions (id, container_id, kind, capacity_l, placement, material, attrs, valid)
-    VALUES (${ctx.newId()}, ${id}, ${input.kind}, ${input.capacityL}, 'auto', ${input.material ?? null},
+    INSERT INTO container_versions (id, container_id, place_id, kind, capacity_l, placement, material, attrs, valid)
+    VALUES (${ctx.newId()}, ${id}, ${input.placeId}, ${input.kind}, ${input.capacityL}, 'auto', ${input.material ?? null},
             ${input.attrs ? JSON.stringify(attrsFor(input.kind, input.attrs)) : null}::jsonb, tstzrange(${since}::timestamptz, NULL))`);
   return id;
 }
@@ -328,10 +330,17 @@ export async function updateContainer(db: Database, farmId: string, ctx: DomainC
       material: input.material === undefined ? row.material : input.material,
       attrs: input.attrs === undefined ? row.attrs : attrsFor(row.kind, input.attrs),
     };
-    await tx.execute(sql`UPDATE containers SET name = ${after.name}, code = ${after.code}, place_id = ${after.placeId}, updated_at = now() WHERE id = ${id}`);
+    // Changer le bâtiment ici corrige la version courante (erreur de saisie) ;
+    // un déménagement daté passe par moveContainer. Le lieu de mise en service
+    // (containers.place_id) ne suit que si la cuve n'a qu'une version.
     await tx.execute(sql`
-      UPDATE container_versions SET material = ${after.material}, attrs = ${after.attrs ? JSON.stringify(after.attrs) : null}::jsonb WHERE id = ${row.version_id}`);
-    await audit(tx, farmId, ctx, "containers", id, "updated", {
+      UPDATE containers SET name = ${after.name}, code = ${after.code}, updated_at = now(),
+        place_id = CASE WHEN (SELECT count(*) FROM container_versions WHERE container_id = ${id}) = 1 THEN ${after.placeId}::uuid ELSE place_id END
+      WHERE id = ${id}`);
+    await tx.execute(sql`
+      UPDATE container_versions SET place_id = ${after.placeId}, material = ${after.material}, attrs = ${after.attrs ? JSON.stringify(after.attrs) : null}::jsonb WHERE id = ${row.version_id}`);
+    // Un changement de lieu ici est une correction de saisie, tracée comme telle.
+    await audit(tx, farmId, ctx, "containers", id, after.placeId !== row.place_id ? "corrected" : "updated", {
       before: { name: row.name, code: row.code, placeId: row.place_id, material: row.material, attrs: row.attrs },
       after,
     });
@@ -343,19 +352,61 @@ export async function updateContainer(db: Database, farmId: string, ctx: DomainC
  * Réforme (R-CHAI-1) : le contenant n'existe plus à partir de `retiredOn`
  * (version courante fermée), son historique reste lisible. Refusée s'il
  * contient encore du volume à cette date ou si des mouvements suivent.
+ * Prend la transaction : le retrait d'un bâtiment (BA5) l'appelle aussi.
  */
+export async function retireContainerTx(tx: Tx, farmId: string, ctx: DomainCtx, id: string, input: ContainerRetire): Promise<ContainerAt> {
+  const row = await currentForUpdate(tx, id);
+  const at = `${input.retiredOn}T00:00:00Z`;
+  if (new Date(at) <= new Date(row.lower)) throw new BadRequest("La réforme doit suivre la mise en service du contenant.");
+  const volume = await volumeAt(tx, id, at);
+  if (volume > 1e-3) throw new Conflict(`Le contenant contient encore ${Math.round(volume * 10) / 10} l au ${input.retiredOn} : le vider avant de le réformer.`);
+  const later = (await tx.execute(sql`SELECT 1 FROM stock_movements WHERE container_id = ${id} AND occurred_at >= ${at}::timestamptz LIMIT 1`)) as unknown[];
+  if (later.length) throw new Conflict("Des mouvements suivent la date de réforme.");
+  await tx.execute(sql`UPDATE containers SET retired_on = ${input.retiredOn}::date, updated_at = now() WHERE id = ${id}`);
+  await tx.execute(sql`UPDATE container_versions SET valid = tstzrange(lower(valid), ${at}::timestamptz) WHERE id = ${row.version_id}`);
+  await audit(tx, farmId, ctx, "containers", id, "retired", { retiredOn: input.retiredOn, reason: input.reason ?? null });
+  return readCurrent(tx, id);
+}
+
 export async function retireContainer(db: Database, farmId: string, ctx: DomainCtx, id: string, input: ContainerRetire): Promise<ContainerAt> {
-  return withFarm(db, farmId, async (tx) => {
-    const row = await currentForUpdate(tx, id);
-    const at = `${input.retiredOn}T00:00:00Z`;
-    if (new Date(at) <= new Date(row.lower)) throw new BadRequest("La réforme doit suivre la mise en service du contenant.");
-    const volume = await volumeAt(tx, id, at);
-    if (volume > 1e-3) throw new Conflict(`Le contenant contient encore ${Math.round(volume * 10) / 10} l au ${input.retiredOn} : le vider avant de le réformer.`);
-    const later = (await tx.execute(sql`SELECT 1 FROM stock_movements WHERE container_id = ${id} AND occurred_at >= ${at}::timestamptz LIMIT 1`)) as unknown[];
-    if (later.length) throw new Conflict("Des mouvements suivent la date de réforme.");
-    await tx.execute(sql`UPDATE containers SET retired_on = ${input.retiredOn}::date, updated_at = now() WHERE id = ${id}`);
-    await tx.execute(sql`UPDATE container_versions SET valid = tstzrange(lower(valid), ${at}::timestamptz) WHERE id = ${row.version_id}`);
-    await audit(tx, farmId, ctx, "containers", id, "retired", { retiredOn: input.retiredOn, reason: input.reason ?? null });
-    return readCurrent(tx, id);
-  });
+  return withFarm(db, farmId, (tx) => retireContainerTx(tx, farmId, ctx, id, input));
+}
+
+/**
+ * Déplacer un contenant (issue #230, D8) : la version courante se ferme le
+ * jour `on`, une copie s'ouvre dans le nouveau lieu, à replacer dans le plan
+ * 3D (forme effacée, placement automatique). Le contenu suit la cuve : les
+ * mouvements sont rattachés au contenant, pas au lieu.
+ */
+export async function moveContainerTx(tx: Tx, farmId: string, ctx: DomainCtx, id: string, input: ContainerMove): Promise<ContainerAt> {
+  const row = await currentForUpdate(tx, id);
+  const at = `${input.on}T00:00:00Z`;
+  if (new Date(at) <= new Date(row.lower))
+    throw new BadRequest(`Le déplacement doit suivre le début de la version en cours (${row.lower.slice(0, 10)}).`);
+  if (input.placeId === row.place_id) throw new BadRequest("Le contenant est déjà dans ce lieu.");
+  const [dest] = (await tx.execute(sql`
+    SELECT p.role, p.retired_on::text AS retired_on, v.id AS version_id
+    FROM places p
+    LEFT JOIN place_versions v ON v.place_id = p.id AND v.valid @> ${at}::timestamptz
+    WHERE p.id = ${input.placeId}`)) as unknown as { role: string | null; retired_on: string | null; version_id: string | null }[];
+  if (!dest) throw new BadRequest(`Lieu ${input.placeId} introuvable.`);
+  if (dest.role === "fallback") throw new BadRequest("On ne range pas un contenant dans le lieu « Stock non localisé ».");
+  if (dest.retired_on && dest.retired_on <= input.on) throw new BadRequest(`Ce lieu est retiré depuis le ${dest.retired_on}.`);
+  if (!dest.version_id) throw new BadRequest(`Ce lieu n'existe pas encore le ${input.on}.`);
+  await tx.execute(sql`UPDATE container_versions SET valid = tstzrange(lower(valid), ${at}::timestamptz) WHERE id = ${row.version_id}`);
+  await tx.execute(sql`
+    INSERT INTO container_versions (id, container_id, place_id, kind, capacity_l, shape3d, placement, material, attrs, valid)
+    VALUES (${ctx.newId()}, ${id}, ${input.placeId}, ${row.kind}, ${row.capacity_l}, NULL, 'auto', ${row.material},
+            ${row.attrs ? JSON.stringify(row.attrs) : null}::jsonb, tstzrange(${at}::timestamptz, NULL))`);
+  await tx.execute(sql`UPDATE containers SET updated_at = now() WHERE id = ${id}`);
+  await audit(tx, farmId, ctx, "containers", id, "moved", { from: row.place_id, to: input.placeId, on: input.on });
+  const event = buildEvent(ctx, farmId, "container.moved", { containerId: id, fromPlaceId: row.place_id, toPlaceId: input.placeId, on: input.on });
+  await tx.execute(sql`
+    INSERT INTO outbox_events (id, farm_id, type, payload)
+    VALUES (${event.id}, ${farmId}, ${event.type}, ${JSON.stringify(event)}::jsonb)`);
+  return readCurrent(tx, id);
+}
+
+export async function moveContainer(db: Database, farmId: string, ctx: DomainCtx, id: string, input: ContainerMove): Promise<ContainerAt> {
+  return withFarm(db, farmId, (tx) => moveContainerTx(tx, farmId, ctx, id, input));
 }

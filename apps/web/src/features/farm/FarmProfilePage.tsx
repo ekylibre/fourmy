@@ -1,3 +1,4 @@
+import { PlacesTab } from "../places/PlacesTab";
 import { useSearchParams } from "react-router";
 import { Badge, Group, Stack, Tabs, Title } from "@mantine/core";
 import { useFarm } from "../../app/farm";
@@ -17,7 +18,7 @@ import { useHasVine } from "../vine/queries";
  * onglet précis (E22). Tous les membres la consultent, le responsable la
  * modifie (E3). Onglets Équipe et Préférences : claudedocs/besoins_navigation_compte.md.
  */
-const TABS = ["identity", "team", "sites", "ign", "accesses", "vine", "preferences"] as const;
+const TABS = ["identity", "team", "sites", "places", "ign", "accesses", "vine", "preferences"] as const;
 type Tab = (typeof TABS)[number];
 /** Anciens onglets, devenus des sections de Préférences : les liens existants restent valables. */
 const LEGACY_SECTIONS: Record<string, PreferenceSection> = { maintenance: "maintenance", tracks: "tracks", spraying: "spraying", brands: "brands" };
@@ -63,12 +64,14 @@ export function FarmProfilePage() {
           <Tabs.Tab value="identity">Identité</Tabs.Tab>
           <Tabs.Tab value="team">Équipe</Tabs.Tab>
           <Tabs.Tab value="sites">Sites et cartes</Tabs.Tab>
+          <Tabs.Tab value="places">Bâtiments</Tabs.Tab>
           <Tabs.Tab value="ign">Données IGN</Tabs.Tab>
           <Tabs.Tab value="accesses">Accès externes</Tabs.Tab>
           {(vine || tab === "vine") && <Tabs.Tab value="vine">Vigne</Tabs.Tab>}
           <Tabs.Tab value="preferences">Préférences</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="team">{tab === "team" && <TeamPage embedded />}</Tabs.Panel>
+        <Tabs.Panel value="places">{tab === "places" && <PlacesTab />}</Tabs.Panel>
         <Tabs.Panel value="ign">{tab === "ign" && <IgnTab />}</Tabs.Panel>
         <Tabs.Panel value="accesses">{tab === "accesses" && <AccessesTab />}</Tabs.Panel>
         <Tabs.Panel value="vine">{tab === "vine" && <VineSettingsTab farmId={farm.id} canEdit={p.canEdit} />}</Tabs.Panel>

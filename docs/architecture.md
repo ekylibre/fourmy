@@ -170,8 +170,8 @@ erDiagram
 | `campaigns` | `year`, `starts_on`, `stops_on` | |
 | `land_parcels` / `land_parcel_versions` | `name`, `shape geometry(MultiPolygon,4326)`, `area_m2`, `pac_islet`, `viti jsonb` (cépage, porte-greffe, rangs, densité, plantation), `valid tstzrange` | Contrainte d'exclusion `EXCLUDE USING gist (land_parcel_id WITH =, valid WITH &&)` : jamais deux versions qui se chevauchent |
 | `productions` | `campaign_id`, `land_parcel_id`, `nature` (grande culture, vigne, prairie), `species` (référence Lexicon) | |
-| `places` / `place_versions` | `kind ∈ {building, room, storage}`, `footprint geometry(Polygon)`, `height_m`, `source ∈ {ign, ekylibre, manual}` | |
-| `containers` / `container_versions` | `place_id`, `kind ∈ {tank, silo, barrel}`, `capacity_l`, `shape3d jsonb` (`{x, y, z, radius, height}` en mètres dans le repère local du bâtiment), `placement ∈ {auto, manual}` | ADR-10 |
+| `places` / `place_versions` | `places.role ∈ {fallback}`, `places.retired_on` ; versions : `kind ∈ {building, room, storage}`, `footprint geometry(Polygon)`, `height_m`, `source ∈ {ign, ekylibre, manual}`, `parent_id` (local ou stockage dans un bâtiment), `ign_id` | §4.5 |
+| `containers` / `container_versions` | `containers.place_id` (lieu de mise en service), `container_versions.place_id` (lieu à la date, §4.5), `kind ∈ {tank, silo, barrel}`, `capacity_l`, `shape3d jsonb` (`{x, y, z, radius, height}` en mètres dans le repère local du bâtiment), `placement ∈ {auto, manual}` | ADR-10 |
 | `equipments` / `equipment_versions` | `name`, `kind`, `state` | |
 | `tracker_bindings` | `equipment_id`, `source = 'traccar'`, `device_id`, `valid tstzrange` | Un traceur peut changer de matériel |
 | `positions` (hypertable) | `farm_id`, `binding_id`, `time`, `point geometry(Point)`, `speed`, `heading`, `attrs jsonb` | Index `(binding_id, time)`. **RLS active ; compression reportée** : sur `timescaledb-ha` pg17, columnstore et RLS sont mutuellement exclusifs sur une hypertable — priorité à l'isolation (2026-11-07) |
@@ -204,6 +204,26 @@ erDiagram
 - **Contenu d'une cuve à une date** : somme des mouvements par lot sur ce
   contenant jusqu'à la date, composition déduite de `lot_lineage`.
 
+### 4.5 Lieux (issue #230)
+
+- **Trois natures**, portées par la version : bâtiment (contour obligatoire,
+  jamais de parent), local (parent obligatoire, un bâtiment valide à la
+  date), lieu de stockage (parent facultatif). Une version nouvelle s'ouvre à
+  une date d'effet ; le premier jour de la version en cours, la modification
+  est une correction (audit `corrected`).
+- **Lieu daté d'un contenant** : `container_versions.place_id`. Déplacer une
+  cuve ferme sa version le jour J (minuit UTC, comme la réforme) et en ouvre
+  une copie dans le nouveau lieu, forme 3D effacée et placement automatique.
+  Le contenu ne bouge pas : les mouvements sont rattachés au contenant.
+- **Retrait** : `retired_on` et version fermée, en une transaction avec le
+  déplacement ou la réforme des cuves, le transfert du stock (deux mouvements
+  `transfer` par lot et unité) et le rattachement des locaux. L'aperçu est
+  recalculé dans la transaction : s'il a changé, 409 avec le nouvel aperçu.
+- **Repli** : « Stock non localisé » est retrouvé par `role = 'fallback'`
+  (un par ferme), renommable, jamais retiré.
+- **Suppression** définitive seulement si rien ne cite le lieu (contenants,
+  mouvements, interventions, locaux).
+
 ## 5. Interfaces
 
 ### 5.1 API REST (extrait, contrat complet dans `packages/contracts`)
@@ -216,6 +236,7 @@ Toutes les routes sont préfixées par `/api/v1/farms/:farmId` et acceptent
 | `GET /snapshot?at=` | État consolidé de la ferme à une date : parcelles, productions, bâtiments, cuves et leur contenu, matériels | FR-TIME-1, US-3 |
 | `GET /land-parcels?at=` · `POST` · `PATCH /:id` | Parcellaire versionné (le `PATCH` crée une version) | FR-PARC-1/2 |
 | `GET /places?at=` · `GET /containers?at=` · `PATCH /containers/:id/placement` | Bâtiments, cuves, placement 3D | FR-VIZ-3, US-9 |
+| `POST /places` · `PATCH /places/:id` · `POST /places/:id/versions` · `DELETE /places/:id` · `GET /places/identify?lat&lon` · `GET /places/:id/summary` · `GET /places/:id/retire-preview?on=` · `POST /places/:id/retire` · `POST /containers/:id/move` | Créer, modifier, retirer un lieu ; identifier un bâtiment IGN au clic ; déplacer une cuve | #230 |
 | `GET /containers/:id/contents?at=` | Volume, composition, derniers mouvements | US-9 |
 | `GET /stock?at=&article=&place=` | Stocks à une date | FR-STK-1 |
 | `GET /interventions?from=&to=` · `POST` · `POST /:id/complete` | Planifier, réaliser | FR-INT-1/3 |
@@ -292,7 +313,7 @@ configuration (`EKYLIBRE_SOURCES_URL`). Exécution asynchrone (202 + suivi).
 ### 5.2 Événements (contrat, publiés via l'outbox)
 
 `land_parcel.versioned`, `intervention.planned`, `intervention.completed`,
-`intervention.corrected`, `stock.moved`, `container.placed`,
+`intervention.corrected`, `stock.moved`, `container.placed`, `container.moved`, `place.changed`,
 `tracker.positions_ingested`, `import.completed`.
 
 Format : enveloppe CloudEvents (`id`, `type`, `source`, `time`, `farmid`,
