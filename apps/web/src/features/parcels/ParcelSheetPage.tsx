@@ -1,10 +1,10 @@
 import { useArea, useMapPrefs } from "../../app/prefs";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
-import { Alert, Badge, Button, Grid, Group, Paper, Stack, Table, Tabs, Text, Title } from "@mantine/core";
+import { Alert, Badge, Button, Grid, Group, Paper, Stack, Table, Tabs, Text, Title, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Pencil, RefreshCw } from "lucide-react";
+import { ArrowLeft, Pencil, RefreshCw, TriangleAlert } from "lucide-react";
 import type { FeatureCollection, Geometry } from "geojson";
 import type { ParcelSheet } from "@fourmy/contracts";
 import { api, ApiError, farmPath } from "../../app/api";
@@ -19,7 +19,7 @@ import { CertificationBadges, ParcelCertificationsModal } from "../certification
 import { ParcelMap } from "../map/ParcelMap";
 import { SprayingConditions } from "../weather/Weather";
 import { ParcelRows } from "./ParcelRows";
-import { RenameParcelDialog } from "./RenameDialogs";
+import { RenameParcelDialog, RenameProductionDialog } from "./RenameDialogs";
 import { useAt } from "../../app/at";
 import { PlantingsTab } from "../vine/PlantingsTab";
 import { useVineParcelSheet } from "../vine/queries";
@@ -65,6 +65,9 @@ function Sheet({ sheet: s }: { sheet: ParcelSheet }) {
   const certifications = useCertifications(farm.id);
   const [certifying, setCertifying] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [renamingCrop, setRenamingCrop] = useState<ParcelSheet["productions"][number] | null>(null);
+  // Deux cultures du même nom la même campagne : signalées (issue #221, § 6.4 de la conception).
+  const duplicateNames = new Set(s.productions.map((p) => `${p.year}|${p.name}`).filter((k, i, all) => all.indexOf(k) !== i));
   const owner = farm.role === "owner";
   const today = new Date().toISOString().slice(0, 10);
   const certs = (certifications.data?.items ?? []).filter((c) => c.landParcelId === s.id);
@@ -154,24 +157,42 @@ function Sheet({ sheet: s }: { sheet: ParcelSheet }) {
               <Stack>
                 <Paper withBorder p="md">
                   <Title order={4} mb="xs">
-                    Activités par campagne
+                    Cultures par campagne
                   </Title>
                   {s.productions.length === 0 ? (
                     <Text size="sm" c="dimmed">
-                      Aucune production.
+                      Aucune culture.
                     </Text>
                   ) : (
-                    <Table aria-label="Activités par campagne">
+                    <Table aria-label="Cultures par campagne">
                       <Table.Tbody>
-                        {s.productions.map((p, k) => (
-                          <Table.Tr key={k}>
-                            <Table.Td className="lv-num">{p.year}</Table.Td>
-                            <Table.Td>{p.activity ? <ActivityBadge activity={p.activity} /> : "—"}</Table.Td>
+                        {s.productions.map((p) => (
+                          <Table.Tr key={p.id}>
+                            <Table.Td className="lv-num" style={{ verticalAlign: "top" }}>
+                              {p.year}
+                            </Table.Td>
+                            <Table.Td>
+                              <Group gap={6} wrap="nowrap">
+                                <Text size="sm">{p.name}</Text>
+                                {duplicateNames.has(`${p.year}|${p.name}`) && (
+                                  <Tooltip label="Deux cultures portent ce nom cette campagne : renseignez la date de semis ou renommez-en une.">
+                                    <TriangleAlert size={14} color="var(--mantine-color-paille-6)" aria-label="Nom en double" />
+                                  </Tooltip>
+                                )}
+                                {owner && (
+                                  <Button size="compact-xs" variant="subtle" color="gray" aria-label={`Renommer la culture ${p.name}`} onClick={() => setRenamingCrop(p)}>
+                                    <Pencil size={12} />
+                                  </Button>
+                                )}
+                              </Group>
+                              {p.activity && <ActivityBadge activity={p.activity} />}
+                            </Table.Td>
                           </Table.Tr>
                         ))}
                       </Table.Tbody>
                     </Table>
                   )}
+                  {renamingCrop && <RenameProductionDialog productionId={renamingCrop.id} name={renamingCrop.name} mode={renamingCrop.nameMode} opened onClose={() => setRenamingCrop(null)} />}
                 </Paper>
                 <Paper withBorder p="md">
                   <Group justify="space-between" mb="xs">

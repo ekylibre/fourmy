@@ -14,7 +14,7 @@ import { useEcoContext } from "../economics/queries";
 import { api, farmPath } from "../../app/api";
 import { ControlLight } from "../certification/controls";
 import { cropPlanKeys, useCropPlanVersion } from "./queries";
-import { RenameParcelDialog } from "../parcels/RenameDialogs";
+import { RenameParcelDialog, RenameProductionDialog } from "../parcels/RenameDialogs";
 import { addSecondary, assignMain, clearParcels, markFallow, setCover, type CropPlanEditor } from "./useCropPlanEditor";
 
 /** Saisie numérique (« 112,5 », 112.5) → nombre ; null si vide ou invalide. */
@@ -80,6 +80,13 @@ export function ParcelsPanel({
   const area = useArea();
   const farm = useFarm();
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [renamingCrop, setRenamingCrop] = useState<{ id: string; name: string; nameMode: "default" | "manual" } | null>(null);
+  // Cultures déjà enregistrées de la parcelle : nom affiché sous l'activité prévue (issue #221).
+  const cropsOf = (key: string) =>
+    editor.draft.assignments.flatMap((a) => {
+      const named = a.key === key && a.productionId ? context.productionNames?.[a.productionId] : undefined;
+      return named ? [{ id: a.productionId!, ...named }] : [];
+    });
   // Parcelles existantes (clé « p:<id> ») : renommables par le propriétaire (issue #221).
   const existing = new Map(context.parcels.map((p) => [`p:${p.id}`, p]));
   const sel = new Set<string>(selected);
@@ -167,13 +174,28 @@ export function ParcelsPanel({
                   {area(p.areaM2)}
                 </Table.Td>
                 <Table.Td>{p.origins.length === 1 ? previousLabel(context, p.origins[0]!.parcelId) : "plusieurs"}</Table.Td>
-                <Table.Td>{plannedLabel(editor, p.key)}</Table.Td>
+                <Table.Td>
+                  {plannedLabel(editor, p.key)}
+                  {cropsOf(p.key).map((c) => (
+                    <Group key={c.id} gap={4} wrap="nowrap">
+                      <Text size="xs" c="dimmed">
+                        {c.name}
+                      </Text>
+                      {farm.role === "owner" && (
+                        <Button size="compact-xs" variant="subtle" color="gray" aria-label={`Renommer la culture ${c.name}`} onClick={() => setRenamingCrop(c)}>
+                          <Pencil size={12} />
+                        </Button>
+                      )}
+                    </Group>
+                  ))}
+                </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
         </Table>
       </ScrollArea.Autosize>
       {renaming && <RenameParcelDialog parcelId={renaming.id} name={renaming.name} opened onClose={() => setRenaming(null)} />}
+      {renamingCrop && <RenameProductionDialog productionId={renamingCrop.id} name={renamingCrop.name} mode={renamingCrop.nameMode} opened onClose={() => setRenamingCrop(null)} />}
     </Stack>
   );
 }

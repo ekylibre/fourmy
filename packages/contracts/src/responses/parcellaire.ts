@@ -61,6 +61,9 @@ export const landParcelsSheetResponse = z.object({
   until: z.string().nullable(),
   productions: z.array(
     z.object({
+      id: z.string(),
+      name: z.string(),
+      nameMode: z.enum(["default", "manual"]),
       year: z.number(),
       declared: z.boolean().optional(),
       activity: z

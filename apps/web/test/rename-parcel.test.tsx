@@ -5,11 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { RenamePreview } from "@fourmy/contracts";
 import { server } from "./setup";
 import { FARM, renderApp } from "./render";
+import { targetLabel } from "../src/features/interventions/InterventionForm";
 
 /**
  * Renommage d'une parcelle depuis sa fiche (issue #221, lot RN3) : aperçu de
  * la cascade, cases cochées par défaut, nom saisi à la main décoché,
- * « Renommer seulement la parcelle ». Données inventées.
+ * « Renommer seulement la parcelle ». Lot RN4 : nom des cultures sur la fiche,
+ * renommer une culture, retour au nom par défaut, libellé des cibles.
+ * Données inventées.
  */
 vi.mock("../src/features/map/ParcelMap", async (original) => ({
   ...(await original<typeof import("../src/features/map/ParcelMap")>()),
@@ -36,6 +39,11 @@ const preview = (to: string): RenamePreview => ({
   ],
 });
 
+const crops = [
+  { id: VINE, name: "Parcelle 12 - Vigne", nameMode: "default", year: 2027, activity: { id: "a1", name: "Vigne", color: null, pictureUrl: null } },
+  { id: PAST, name: "Mon maïs", nameMode: "manual", year: 2024, activity: { id: "a2", name: "Maïs", color: null, pictureUrl: null } },
+];
+
 function serve() {
   const posts: unknown[] = [];
   server.use(
@@ -49,7 +57,7 @@ function serve() {
         pacIslet: null,
         since: "2020-01-01T00:00:00Z",
         until: null,
-        productions: [],
+        productions: crops,
         cadastre: [],
         cap: [],
         referencesFetchedAt: null,
@@ -61,6 +69,15 @@ function serve() {
     http.post(`${base}/land-parcels/:id/rename`, async ({ request }) => {
       posts.push(await request.json());
       return HttpResponse.json({ renamed: 3 });
+    }),
+    http.get(`${base}/productions/:id/rename-preview`, ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      const to = q.get("mode") === "default" ? "Parcelle 12 - Maïs - 2024" : q.get("name")!;
+      return HttpResponse.json({ parcel: null, campaigns: [{ year: 2024, current: false, productions: [{ id: PAST, from: "Mon maïs", to, mode: q.get("mode") === "default" ? "default" : "manual", checked: true, activity: "Maïs", duplicate: false }] }], plantings: [] });
+    }),
+    http.post(`${base}/productions/:id/rename`, async ({ request }) => {
+      posts.push(await request.json());
+      return HttpResponse.json({ renamed: 1 });
     }),
   );
   return posts;
@@ -100,5 +117,26 @@ describe("renommer une parcelle", () => {
     await user.click(await within(dialog).findByRole("button", { name: "Renommer seulement la parcelle" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ name: "Les Ormes", productions: [], plantings: [] });
+  });
+
+  it("RN4 : cultures nommées sur la fiche, retour au nom par défaut d'un nom saisi à la main", async () => {
+    const user = userEvent.setup();
+    const posts = serve();
+    renderApp(`/f/${FARM}/land-parcels/${PARCEL}?at=2026-06-10`);
+    const table = await screen.findByRole("table", { name: "Cultures par campagne" });
+    expect(table).toHaveTextContent("Parcelle 12 - Vigne");
+    expect(table).toHaveTextContent("Mon maïs");
+    await user.click(within(table).getByRole("button", { name: "Renommer la culture Mon maïs" }));
+    const dialog = await screen.findByRole("dialog", { name: "Renommer la culture" });
+    await user.click(within(dialog).getByRole("button", { name: "Revenir au nom par défaut" }));
+    await waitFor(() => expect(within(dialog).getByLabelText("Nom de la culture")).toHaveValue("Parcelle 12 - Maïs - 2024"));
+    await user.click(within(dialog).getByRole("button", { name: "Renommer" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toEqual({ name: null, plantings: [] });
+  });
+
+  it("RN4 : libellé d'une parcelle cible avec les cultures en place", () => {
+    expect(targetLabel("Parcelle 12", "1,2 ha", [{ name: "Parcelle 12 - Maïs - 2026" }, { name: "Mon colza" }])).toBe("Parcelle 12 (1,2 ha) — Maïs - 2026, Mon colza");
+    expect(targetLabel("Parcelle 12", "1,2 ha", [])).toBe("Parcelle 12 (1,2 ha)");
   });
 });

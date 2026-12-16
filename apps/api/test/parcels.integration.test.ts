@@ -78,7 +78,7 @@ describe.skipIf(!url)("parcelles depuis la carte (intégration)", () => {
     const fake = fakeCarto();
     expect(await refreshReferences(db, farmId, id, fake.fetchImpl)).toEqual({ cadastre: 1, cap: 10 });
     const sheet = await parcelSheet(db, farmId, id);
-    expect(sheet).toMatchObject({ name: "Le Grand Champ Maïs 2026", pacIslet: "rpg-2024", productions: [{ year: 2026, activity: { id: activityId, name: "Maïs" } }] });
+    expect(sheet).toMatchObject({ name: "Le Grand Champ Maïs 2026", pacIslet: "rpg-2024", productions: [{ name: "Le Grand Champ Maïs 2026 - Maïs - 2026", nameMode: "default", year: 2026, activity: { id: activityId, name: "Maïs" } }] });
     expect(sheet.since.slice(0, 10)).toBe("2026-01-01");
     expect(sheet.cap.map((c) => c.year)).toEqual([2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015]);
     expect(sheet.cap.find((c) => c.year === 2023)).toMatchObject({ cropCode: "ZZT", cropLabel: "Maïs" });

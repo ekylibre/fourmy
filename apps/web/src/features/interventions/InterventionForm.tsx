@@ -1045,7 +1045,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
                     aria-label="Parcelles"
                     searchable
                     selectFirstOptionOnChange
-                    data={snapshot.landParcels.map((p) => ({ value: p.id, label: `${p.name} (${area(p.version.areaM2)})` }))}
+                    data={snapshot.landParcels.map((p) => ({ value: p.id, label: targetLabel(p.name, area(p.version.areaM2), snapshot.productions.filter((x) => x.landParcelId === p.id)) }))}
                     value={parcels}
                     onChange={setParcels}
                   />
@@ -1350,4 +1350,14 @@ function BbchField({ farmId, activities, value, onChange }: { farmId: string; ac
       nothingFoundMessage="Aucun stade"
     />
   );
+}
+
+/**
+ * Libellé d'une parcelle cible : « parcelle (surface) — culture(s) en place »
+ * (issue #221). Le nom de la parcelle n'est pas répété quand la culture porte
+ * le nom par défaut, qui commence par lui.
+ */
+export function targetLabel(parcel: string, surface: string, crops: { name?: string }[]): string {
+  const names = crops.map((c) => c.name).filter((n): n is string => !!n).map((n) => (n.startsWith(`${parcel} - `) ? n.slice(parcel.length + 3) : n));
+  return names.length ? `${parcel} (${surface}) — ${names.join(", ")}` : `${parcel} (${surface})`;
 }
