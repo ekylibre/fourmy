@@ -598,6 +598,7 @@ export const handlers = [
   http.delete(`*${base}/phyto/znt/receptors/:id`, () => new HttpResponse(null, { status: 204 })),
   http.put(`*${base}/phyto/znt/overrides/:ignId`, () => new HttpResponse(null, { status: 204 })),
   http.delete(`*${base}/phyto/znt/overrides/:ignId`, () => new HttpResponse(null, { status: 204 })),
+  http.post(`*${base}/phyto/znt/nearby`, () => HttpResponse.json({ type: "FeatureCollection", features: [] })),
   http.get(`*${base}/tracks/coverage`, () =>
     HttpResponse.json(demoTrackCoverage),
   ),

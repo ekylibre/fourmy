@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Map as MlMap, NavigationControl, ScaleControl, type GeoJSONSource } from "maplibre-gl";
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { CartoEditor } from "../../carto/editor";
+import { addMapLabels, labelPoint } from "../../carto/map-label";
 import { useFarmId } from "../../app/farm";
 import { useMapPrefs } from "../../app/prefs";
 import { whenStyleLoaded } from "../../carto/when-style-loaded";
@@ -121,6 +122,15 @@ export function PlaceMap({
     (map.getSource("places") as GeoJSONSource).setData(collection(places));
     (map.getSource("proposals") as GeoJSONSource).setData(collection(proposals, (s) => ({ chosen: s.id === chosen })));
   }, [map, places, proposals, chosen]);
+
+  // Noms des lieux sur la carte (retour de recette du 16/12) : on sait quel bâtiment est dessiné.
+  // Clé stable : les formes sont recalculées à chaque rendu de l'appelant.
+  const labelsKey = JSON.stringify(places.filter((p) => p.name).map((p) => [p.name, labelPoint(p.footprint)]));
+  useEffect(() => {
+    if (!map) return;
+    const labels = JSON.parse(labelsKey) as [string, [number, number]][];
+    return addMapLabels(map, labels.map(([text, at]) => ({ text, at })));
+  }, [map, labelsKey]);
 
   // Dessin ou modification d'un contour dans l'éditeur commun.
   useEffect(() => {

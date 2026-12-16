@@ -8,7 +8,7 @@ import { IdentityTab } from "./IdentityTab";
 import { SitesTab } from "./SitesTab";
 import { IgnTab } from "./IgnTab";
 import { AccessesTab } from "./AccessesTab";
-import { DisplaySettings, PreferencesTab, type PreferenceSection } from "./SettingsTabs";
+import { DisplaySettings, PreferencesTab, RegulatoryPreferencesTab, type PreferenceSection } from "./SettingsTabs";
 import { TeamPage } from "../team/TeamPage";
 import { VineSettingsTab } from "../vine/VineSettingsTab";
 import { useHasVine } from "../vine/queries";
@@ -18,10 +18,10 @@ import { useHasVine } from "../vine/queries";
  * onglet précis (E22). Tous les membres la consultent, le responsable la
  * modifie (E3). Onglets Équipe et Préférences : claudedocs/besoins_navigation_compte.md.
  */
-const TABS = ["identity", "team", "sites", "places", "ign", "accesses", "vine", "preferences"] as const;
+const TABS = ["identity", "team", "sites", "places", "ign", "accesses", "vine", "preferences", "regulatory"] as const;
 type Tab = (typeof TABS)[number];
 /** Anciens onglets, devenus des sections de Préférences : les liens existants restent valables. */
-const LEGACY_SECTIONS: Record<string, PreferenceSection> = { maintenance: "maintenance", tracks: "tracks", spraying: "spraying", brands: "brands" };
+const LEGACY_SECTIONS: Record<string, PreferenceSection> = { maintenance: "maintenance", tracks: "tracks", brands: "brands" };
 
 export function FarmProfilePage() {
   const farm = useFarm();
@@ -31,7 +31,8 @@ export function FarmProfilePage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab") ?? "";
   const section = LEGACY_SECTIONS[raw] ?? null;
-  const tab: Tab = section ? "preferences" : TABS.includes(raw as Tab) ? (raw as Tab) : "identity";
+  // `?tab=spraying` (anciens liens) : les réglages de pulvérisation sont dans « Préférences réglementaires ».
+  const tab: Tab = raw === "spraying" ? "regulatory" : section ? "preferences" : TABS.includes(raw as Tab) ? (raw as Tab) : "identity";
 
   if (profile.isLoading) return <Loading />;
   if (profile.error) return <ErrorAlert error={profile.error} />;
@@ -69,6 +70,7 @@ export function FarmProfilePage() {
           <Tabs.Tab value="accesses">Accès externes</Tabs.Tab>
           {(vine || tab === "vine") && <Tabs.Tab value="vine">Vigne</Tabs.Tab>}
           <Tabs.Tab value="preferences">Préférences</Tabs.Tab>
+          <Tabs.Tab value="regulatory">Préférences réglementaires</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="team">{tab === "team" && <TeamPage embedded />}</Tabs.Panel>
         <Tabs.Panel value="places">{tab === "places" && <PlacesTab />}</Tabs.Panel>
@@ -85,6 +87,7 @@ export function FarmProfilePage() {
           </Stack>
         </Tabs.Panel>
         <Tabs.Panel value="preferences">{tab === "preferences" && <PreferencesTab canEdit={p.canEdit} section={section} />}</Tabs.Panel>
+        <Tabs.Panel value="regulatory">{tab === "regulatory" && <RegulatoryPreferencesTab canEdit={p.canEdit} />}</Tabs.Panel>
       </Tabs>
     </Stack>
   );

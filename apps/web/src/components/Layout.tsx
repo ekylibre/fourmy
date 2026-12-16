@@ -7,6 +7,7 @@ import {
   Indicator,
   Tooltip,
   Burger,
+  Button,
   Group,
   NavLink,
   Stack,
@@ -19,6 +20,7 @@ import { useHasVine } from "../features/vine/queries";
 import {
   BadgeCheck,
   Box,
+  Building,
   Boxes,
   Grid3x3,
   Leaf,
@@ -312,6 +314,12 @@ export function Layout() {
                 <Wordmark />
               </Link>
             </MBox>
+            {/* « Ma ferme » à côté du logo (retour de recette du 16/12), et non plus sur le tableau de bord. */}
+            {farm.role !== "guest" && (
+              <Button component={Link} to={`${base}/farm`} variant="light" size="compact-sm" leftSection={<Building size={16} />}>
+                Ma ferme
+              </Button>
+            )}
             {staging && (
               <Tooltip
                 label="Recette : environnement de test d'Ekylibre, séparé de la production"

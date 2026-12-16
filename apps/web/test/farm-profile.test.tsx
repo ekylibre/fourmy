@@ -8,11 +8,10 @@ import { FARM, renderApp } from "./render";
 
 /** « Ma ferme », lot F1 : accès, lecture seule, identité, saisie assistée de l'adresse du siège. */
 describe("Ma ferme", () => {
-  it("s'ouvre depuis le bouton du tableau de bord (R1)", async () => {
+  it("s'ouvre depuis le bouton de l'en-tête, à côté du logo (R1, recette du 16/12)", async () => {
     const user = userEvent.setup();
     renderApp(`/f/${FARM}`);
-    // Le bouton du tableau de bord (le menu a aussi une entrée « Ma ferme »).
-    await user.click(await within(await screen.findByRole("main")).findByRole("link", { name: "Ma ferme" }, { timeout: 10_000 }));
+    await user.click(await within(await screen.findByRole("banner")).findByRole("link", { name: "Ma ferme" }, { timeout: 10_000 }));
     expect(await screen.findByRole("heading", { name: "Ma ferme", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Identité de la ferme" })).toBeInTheDocument();
   });

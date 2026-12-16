@@ -8,6 +8,8 @@ import type { Feature, FeatureCollection, Geometry, Polygon } from "geojson";
 import { Crosshair, Pentagon, Trash2, X } from "lucide-react";
 import type { Area } from "@fourmy/carto";
 import { CartoEditor } from "../../carto/editor";
+import { addMapLabels, labelPoint } from "../../carto/map-label";
+import { RECEPTOR_CATEGORY_LABELS, type ReceptorCategory } from "@fourmy/contracts";
 import { ignSource } from "../map/ParcelMap"; // règle aussi le worker de MapLibre
 import { parcelsInBox, zonesFor, type ParcelShape, type WorkingZone } from "./zones";
 
@@ -29,6 +31,8 @@ export interface ParcelPickerProps {
   buffer?: FeatureCollection;
   /** ZNT bâtiments (#222) : bande dans les parcelles (`kind: "band"`) et bâtiments en cause. */
   buildings?: FeatureCollection;
+  /** Habitations et lieux vulnérables à moins de 50 m des parcelles choisies (`category`, `label`, `distanceM`). */
+  nearby?: FeatureCollection;
 }
 
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -52,7 +56,7 @@ function bounds(geometries: Area[]): LngLatBoundsLike | null {
  * sur les parcelles touchées par les outils carto communs). Les parcelles sont
  * celles de la date de l'intervention.
  */
-export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onClearZone, water = EMPTY, buffer = EMPTY, buildings = EMPTY }: ParcelPickerProps) {
+export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onClearZone, water = EMPTY, buffer = EMPTY, buildings = EMPTY, nearby = EMPTY }: ParcelPickerProps) {
   const farmId = useFarmId();
   const area = useArea();
   const container = useRef<HTMLDivElement>(null);
@@ -73,7 +77,22 @@ export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onCl
     (map.getSource("water") as GeoJSONSource | undefined)?.setData(water);
     (map.getSource("buffer") as GeoJSONSource | undefined)?.setData(buffer);
     (map.getSource("buildings") as GeoJSONSource | undefined)?.setData(buildings);
-  }, [map, water, buffer, buildings]);
+    (map.getSource("nearby") as GeoJSONSource | undefined)?.setData(nearby);
+  }, [map, water, buffer, buildings, nearby]);
+
+  // Nature et distance des riverains proches (recette du 16/12), au-dessus de chaque bâtiment.
+  const nearbyKey = JSON.stringify(
+    nearby.features.flatMap((f) => {
+      const at = f.geometry ? labelPoint(f.geometry) : null;
+      const p = (f.properties ?? {}) as { category?: ReceptorCategory; distanceM?: number };
+      return at && p.category ? [[`${RECEPTOR_CATEGORY_LABELS[p.category] ?? p.category} · ${p.distanceM ?? "?"} m`, at]] : [];
+    }),
+  );
+  useEffect(() => {
+    if (!map) return;
+    const labels = JSON.parse(nearbyKey) as [string, [number, number]][];
+    return addMapLabels(map, labels.map(([text, at]) => ({ text, at, color: "#9A3412", offsetY: 6 })));
+  }, [map, nearbyKey]);
 
   useEffect(() => {
     if (!container.current) return;
@@ -92,6 +111,7 @@ export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onCl
           water: { type: "geojson", data: EMPTY },
           buffer: { type: "geojson", data: EMPTY },
           buildings: { type: "geojson", data: EMPTY },
+          nearby: { type: "geojson", data: EMPTY },
         },
         layers: [
           { id: "ortho", type: "raster", source: "ortho" },
@@ -118,6 +138,9 @@ export function ParcelPicker({ parcels, selected, zones, onSelect, onZones, onCl
             id: "water-ditch", type: "line", source: "water", filter: ["all", ["!=", ["geometry-type"], "Polygon"], ["==", ["get", "ditch"], true]],
             paint: { "line-color": "#4FA3E0", "line-width": 1, "line-dasharray": [2, 2] },
           },
+          { id: "nearby-fill", type: "fill", source: "nearby", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#F97316", "fill-opacity": 0.45 } },
+          { id: "nearby-line", type: "line", source: "nearby", filter: ["==", ["geometry-type"], "Polygon"], paint: { "line-color": "#FFFFFF", "line-width": 1.5 } },
+          { id: "nearby-point", type: "circle", source: "nearby", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-color": "#F97316", "circle-radius": 5, "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1 } },
           { id: "buildings-band", type: "fill", source: "buildings", filter: ["==", ["get", "kind"], "band"], paint: { "fill-color": "#B45309", "fill-opacity": 0.35 } },
           { id: "buildings-receptor", type: "fill", source: "buildings", filter: ["all", ["==", ["get", "kind"], "receptor"], ["==", ["geometry-type"], "Polygon"]], paint: { "fill-color": "#9A3412", "fill-opacity": 0.8 } },
           { id: "buildings-point", type: "circle", source: "buildings", filter: ["all", ["==", ["get", "kind"], "receptor"], ["==", ["geometry-type"], "Point"]], paint: { "circle-color": "#9A3412", "circle-radius": 6, "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1 } },

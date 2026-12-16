@@ -423,6 +423,34 @@ export function targetsUnionSql(targets: readonly ZntReduceTarget[], at: string)
 }
 
 /** Bande bâtiments d'une saisie en cours (carte du formulaire). */
+/** Riverains montrés sur la carte de saisie (retour de recette du 16/12). */
+export const NEARBY_CATEGORIES = ["dwelling", "farm_dwelling", "vulnerable"] as const;
+
+/**
+ * Habitations et lieux vulnérables à moins de `withinM` mètres des cibles
+ * d'une saisie, avec leur distance arrondie au mètre : la carte les montre
+ * qu'ils soient ou non dans la ZNT.
+ */
+export async function draftNearbyReceptors(db: Database, farmId: string, targets: readonly ZntReduceTarget[], at: string, withinM: number) {
+  const zone = targetsUnionSql(targets, at);
+  const empty = { type: "FeatureCollection" as const, features: [] as unknown[] };
+  if (!zone) return empty;
+  const found = await withFarm(db, farmId, (tx) =>
+    rows<{ category: string; label: string | null; distance_m: number; geometry: unknown }>(
+      tx,
+      sql`WITH u AS (SELECT ${zone} AS g)
+          SELECT r.category, r.label, round(ST_Distance(r.geom::geography, u.g::geography))::int AS distance_m, ST_AsGeoJSON(r.geom, 7)::json AS geometry
+          FROM ${receptorsAtSql(at)} r, u
+          WHERE u.g IS NOT NULL AND r.category IN (${sql.join(NEARBY_CATEGORIES.map((c) => sql`${c}`), sql`, `)})
+            AND r.geom && ST_Expand(u.g, ${withinM / 50_000}::float8)
+            AND ST_DWithin(r.geom::geography, u.g::geography, ${withinM}::float8)
+          ORDER BY 3
+          LIMIT 300`,
+    ),
+  );
+  return { type: "FeatureCollection" as const, features: found.map(({ geometry, distance_m, ...p }) => ({ type: "Feature", geometry, properties: { ...p, distanceM: distance_m } })) };
+}
+
 export async function draftBuildingsBand(db: Database, farmId: string, targets: readonly ZntReduceTarget[], at: string, widths: ZntWidth[]) {
   const zone = targetsUnionSql(targets, at);
   if (!zone) return null;

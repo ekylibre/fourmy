@@ -13,10 +13,10 @@ import { addMember, ensurePhytoReferential, setupFarm, teardown } from "./helper
 const url = process.env.DATABASE_URL;
 const app = createApp();
 
-const PRODUCT = 99_000_101;
-const CMR = 99_000_102;
-const AMM = "9900101";
-const AMM_CMR = "9900102";
+const PRODUCT = 99_000_401; // plage 99_000_4xx propre à ce fichier (99_000_101 est aux activités)
+const CMR = 99_000_402;
+const AMM = "9900401";
+const AMM_CMR = "9900402";
 const parcelId = crypto.randomUUID();
 const fongiId = crypto.randomUUID();
 const cmrId = crypto.randomUUID();
@@ -173,6 +173,14 @@ describe.skipIf(!url)("ZNT bâtiments dans le contrôle phyto (intégration)", (
     expect(draft.buildings.band.type).toMatch(/Polygon/);
     expect(draft.buildings.receptors.features).toHaveLength(1);
     expect((await send("POST", "/phyto/water/buffer", { targets: [], at })).status).toBe(400);
+    // Carte de saisie (recette du 16/12) : riverains à moins de 50 m, dans la ZNT ou non, avec leur distance.
+    const nearby = async (body: object) => (await (await send("POST", "/phyto/znt/nearby", body)).json()) as { features: { properties: { category: string; label: string; distanceM: number } }[] };
+    const near = await nearby({ targets: [{ kind: "land_parcel", id: parcelId }], at });
+    expect(near.features.map((f) => f.properties)).toEqual([{ category: "farm_dwelling", label: "Maison des vignes", distanceM: expect.any(Number) }]);
+    expect(near.features[0]!.properties.distanceM).toBeGreaterThanOrEqual(7);
+    expect(near.features[0]!.properties.distanceM).toBeLessThanOrEqual(8);
+    expect((await nearby({ targets: [{ kind: "land_parcel", id: parcelId }], at, withinM: 5 })).features).toEqual([]);
+    expect((await nearby({ targets: [], at })).features).toEqual([]);
   });
 
   it("F19 : une proposition de l'assistant avec reduceZnt porte la zone réduite ; sans, la parcelle entière", async () => {

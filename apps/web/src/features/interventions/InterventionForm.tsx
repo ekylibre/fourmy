@@ -783,6 +783,22 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
         ],
       }
     : undefined;
+  // Riverains à moins de 50 m des parcelles choisies (recette du 16/12) : montrés pour tout traitement, dans la ZNT ou non.
+  // Dès les parcelles choisies, avant le produit : la date et les cibles de la demande météo.
+  const nearbyAt = weatherRequest ? (weatherRequest.plannedAt ?? weatherRequest.periods[0]?.startedAt) : undefined;
+  const nearbyTargets = (weatherRequest?.targets ?? []) as InterventionTarget[];
+  const nearbyRequest =
+    mapOpen && shape === "treatment" && nearbyAt && nearbyTargets.some((t) => t.kind === "land_parcel")
+      ? JSON.stringify({ targets: nearbyTargets.map((t) => ({ kind: t.kind, id: t.id, ...(t.workingZone ? { workingZone: t.workingZone } : {}) })), at: nearbyAt })
+      : null;
+  const nearby = useQuery({
+    queryKey: ["znt-nearby", farmId, nearbyRequest],
+    enabled: !!nearbyRequest,
+    queryFn: () => api.post<FeatureCollection>(farmPath(farmId, "/phyto/znt/nearby"), JSON.parse(nearbyRequest!)),
+    placeholderData: (prev) => prev,
+    staleTime: 5 * 60_000,
+  });
+  const nearbyLayer = nearbyRequest ? nearby.data : undefined;
   const applyReduction = (zones: { parcelId: string; zone: unknown; areaM2: number; mark: ZntReductionMark }[]) =>
     setTargetExtras((m) => {
       const next = new Map(m);
@@ -860,6 +876,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
                 water={farmWater.data}
                 buffer={bufferLayer}
                 buildings={buildingsLayer}
+                nearby={nearbyLayer}
                 onClearZone={(id) =>
                   setTargetExtras((m) => {
                     const next = new Map(m);
@@ -922,7 +939,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
       }}
     >
       <Grid>
-        <Grid.Col span={{ base: 12, lg: 7 }}>
+        <Grid.Col span={{ base: 12, lg: 6 }}>
           <Stack>
             <Divider label="1 · Intervention" labelPosition="left" />
             <Select
@@ -1250,7 +1267,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
             </Button>
           </Stack>
         </Grid.Col>
-        <Grid.Col span={{ base: 12, lg: 5 }}>{aside}</Grid.Col>
+        <Grid.Col span={{ base: 12, lg: 6 }}>{aside}</Grid.Col>
       </Grid>
       <Modal opened={askOverride} onClose={() => setAskOverride(false)} title="Feu rouge réglementaire" size="lg">
         <Stack>
