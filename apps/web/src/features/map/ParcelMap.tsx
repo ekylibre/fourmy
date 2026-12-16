@@ -30,6 +30,8 @@ export interface ParcelMapProps {
   water?: FeatureCollection;
   /** Bande de ZNT autour de la zone traitée, hachurée de rouge, incluse dans le cadrage. */
   buffer?: FeatureCollection;
+  /** ZNT bâtiments (#222) : bande dans la zone traitée (`kind: "band"`) et bâtiments en cause. */
+  buildings?: FeatureCollection;
   /** Hauteur minimale (480 px par défaut ; 0 pour suivre son cadre). */
   minHeight?: number;
   basemap: Basemap;
@@ -70,6 +72,7 @@ export function ParcelMap({
   zones = EMPTY,
   water = EMPTY,
   buffer = EMPTY,
+  buildings = EMPTY,
   minHeight = 480,
   basemap,
   onSelect,
@@ -112,6 +115,7 @@ export function ParcelMap({
           zones: { type: "geojson", data: EMPTY },
           water: { type: "geojson", data: EMPTY },
           buffer: { type: "geojson", data: EMPTY },
+          buildings: { type: "geojson", data: EMPTY },
           highlight: { type: "geojson", data: EMPTY },
           landscape: { type: "geojson", data: EMPTY },
         },
@@ -123,6 +127,9 @@ export function ParcelMap({
           { id: "parcels-line", type: "line", source: "parcels", paint: { "line-color": ["get", "color"], "line-width": 2 } },
           { id: "buffer-fill", type: "fill", source: "buffer", paint: { "fill-color": "#C0392B", "fill-opacity": 0.18 } },
           { id: "buffer-line", type: "line", source: "buffer", paint: { "line-color": "#C0392B", "line-width": 1.5, "line-dasharray": [3, 2] } },
+          { id: "buildings-band", type: "fill", source: "buildings", filter: ["==", ["get", "kind"], "band"], paint: { "fill-color": "#B45309", "fill-opacity": 0.35 } },
+          { id: "buildings-receptor", type: "fill", source: "buildings", filter: ["all", ["==", ["get", "kind"], "receptor"], ["==", ["geometry-type"], "Polygon"]], paint: { "fill-color": "#9A3412", "fill-opacity": 0.8 } },
+          { id: "buildings-point", type: "circle", source: "buildings", filter: ["all", ["==", ["get", "kind"], "receptor"], ["==", ["geometry-type"], "Point"]], paint: { "circle-color": "#9A3412", "circle-radius": 6, "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1 } },
           { id: "water-fill", type: "fill", source: "water", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#2B7BB9", "fill-opacity": 0.5 } },
           {
             id: "water-line", type: "line", source: "water", filter: ["all", ["!=", ["geometry-type"], "Polygon"], ["!=", ["get", "ditch"], true]],
@@ -213,6 +220,7 @@ export function ParcelMap({
     (m.getSource("zones") as GeoJSONSource).setData(zones);
     (m.getSource("water") as GeoJSONSource).setData(water);
     (m.getSource("buffer") as GeoJSONSource).setData(buffer);
+    (m.getSource("buildings") as GeoJSONSource).setData(buildings);
     (m.getSource("highlight") as GeoJSONSource).setData(highlight);
     (m.getSource("landscape") as GeoJSONSource).setData(landscape);
     if (onMapClick) m.getCanvas().style.cursor = "crosshair";
@@ -227,7 +235,7 @@ export function ParcelMap({
       m.jumpTo({ center: [home.lon, home.lat], zoom: 14 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parcels, places, zones, water, buffer, highlight, landscape, ready, home?.lat, home?.lon]);
+  }, [parcels, places, zones, water, buffer, buildings, highlight, landscape, ready, home?.lat, home?.lon]);
 
   useEffect(() => {
     const m = map.current;

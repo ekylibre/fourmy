@@ -199,3 +199,10 @@ flowchart LR
   - **Bâtiments** : champ « Usage » à la création et à la modification, colonne dans Ma ferme › Bâtiments, mention dans le panneau du bâtiment.
   - **Mocks MSW** des nouvelles routes.
   - **Tests web** : `znt-settings` (4 tests). Toute la suite web : 78 fichiers, 368 tests.
+- **ZB5** (16/12) :
+  - **Panneau `ZntReducePanel`** sous la synthèse du contrôle, en saisie comme en planification (même formulaire). Il apparaît seulement si `znt_buildings` ou `znt` est en `warning` ou `danger`. Il montre un aperçu par parcelle (avant, après, retiré), puis propose « Appliquer » ou « Garder la parcelle entière ».
+  - **Écart** : le bouton est dans ce panneau, et non sous chaque indicateur de `CompliancePanel`. La réduction porte sur toute l'intervention : eau et bâtiments ensemble, la ZNT la plus exigeante des produits.
+  - **Marque `zntReduction`** sur la cible, envoyée avec la zone. Un nouveau dessin sur la carte remplace la zone sans la marque (F17). Si un changement de produit demande plus de distance, le contrôle redevient orange : on réduit à nouveau, à partir de la zone en place.
+  - **Contrôle en direct** : il envoie désormais les matériels en mode libre (`tools`), donc la réduction de dérive du pulvérisateur compte dès la saisie.
+  - **Cartes** : bande bâtiments orange et bâtiments en cause sur la carte du formulaire (`ParcelPicker`) et sur la fiche d'une intervention (`ParcelMap`), avec une ligne de légende. Badge « réduite (ZNT) » dans les parcelles choisies et dans les cibles de la fiche.
+  - **Tests web** : `znt-form` (3 tests : pas de bouton si la ZNT est respectée ; aperçu, application et corps envoyé ; refus). Toute la suite web : 79 fichiers, 371 tests.

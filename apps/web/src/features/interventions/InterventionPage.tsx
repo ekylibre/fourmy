@@ -11,7 +11,7 @@ import { ArrowLeft, Box as Box3d, CalendarClock, ChevronDown, Pencil, Timer, Use
 import { formatDuration } from "./periods";
 import { CrewsSummary } from "./Crews";
 import { crewLabel } from "./week";
-import type { FeatureCollection, Geometry } from "geojson";
+import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { ComplianceResult, Intervention, InterventionDetail, InterventionWaterMap, Snapshot, TrackReplay, TrackSession } from "@fourmy/contracts";
 import { getProcedure, TREATMENT_PURPOSE_LABELS } from "@fourmy/contracts";
 import { displayStatus, storedUnit, type Light } from "@fourmy/domain";
@@ -162,6 +162,18 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
         : EMPTY_FC,
     [water.data],
   );
+  // ZNT bâtiments (#222) : bande dans la zone traitée et bâtiments en cause.
+  const buildingsLayer = useMemo<FeatureCollection>(() => {
+    const b = water.data?.buildings;
+    if (!b) return EMPTY_FC;
+    return {
+      type: "FeatureCollection",
+      features: [
+        ...(b.band ? [{ type: "Feature" as const, geometry: b.band as Geometry, properties: { kind: "band" } }] : []),
+        ...(b.receptors.features as Feature[]).map((f) => ({ ...f, properties: { ...f.properties, kind: "receptor" } })),
+      ],
+    };
+  }, [water.data]);
   const trackLayer = useMemo<FeatureCollection>(
     () => ({
       type: "FeatureCollection",
@@ -194,13 +206,18 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
     <Stack gap={6}>
       <Paper withBorder style={{ height: 360, overflow: "hidden" }}>
         <MapBoundary>
-          <ParcelMap parcels={layers.parcels} places={EMPTY_FC} zones={layers.zones} water={waterLayer} buffer={bufferLayer} track={trackLayer} minHeight={0} basemap={mapPrefs.basemap} />
+          <ParcelMap parcels={layers.parcels} places={EMPTY_FC} zones={layers.zones} water={waterLayer} buffer={bufferLayer} buildings={buildingsLayer} track={trackLayer} minHeight={0} basemap={mapPrefs.basemap} />
         </MapBoundary>
       </Paper>
       {treatment && water.data && (
         <Text size="xs" c="dimmed">
           En bleu, les cours d'eau et plans d'eau (fossés en pointillés) ;
           {water.data.zntM ? ` en rouge, la ZNT de ${water.data.zntM} m autour de la zone traitée.` : " aucune ZNT fixée par les usages."}
+          {water.data.buildings
+            ? water.data.buildings.band
+              ? " En orange, la partie de la zone traitée dans une ZNT bâtiments, et les bâtiments en cause."
+              : " ZNT bâtiments respectée."
+            : ""}
         </Text>
       )}
       {trackSamples.length > 0 && (
@@ -273,6 +290,11 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
                   <Group gap="xs">
                     {activity && <ActivityBadge activity={activity} />}
                     <CertificationBadges certs={(certifications.data?.items ?? []).filter((c) => c.landParcelId === t.id && activeDuring(c, day.slice(0, 10), day.slice(0, 10)))} />
+                    {"zntReduction" in t && t.zntReduction ? (
+                      <Badge size="xs" variant="light" color="paille">
+                        réduite (ZNT)
+                      </Badge>
+                    ) : null}
                   </Group>
                 </Table.Td>
                 <Table.Td ta="right" className="lv-num" fw={600}>
