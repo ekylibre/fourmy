@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { withFarm } from "@fourmy/db";
-import { interventionPlanWrite, phytoArticleCreate, phytoArticleLink } from "@fourmy/contracts";
+import { interventionPlanWrite, phytoArticleCreate, phytoArticleLink, zntOverrideWrite, zntReceptorWrite } from "@fourmy/contracts";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import { bufferAround, checkComplianceFor, farmWater, interventionWater, parcelDelays, phytoArticles, phytoStatus, searchProducts, syncFarmWater } from "../repos/phyto.js";
@@ -11,7 +11,8 @@ import { computeInterventionIft, iftBalance } from "../repos/ift.js";
 import { interventionWeather, sprayingForecast } from "../repos/weather.js";
 import { listStations } from "../repos/weather-stations.js";
 import { workPeriod, interventionTarget } from "@fourmy/contracts";
-import { BadRequest, NotFound, problem, uuidParam } from "./helpers.js";
+import { addReceptor, deleteOverride, deleteReceptor, farmReceptors, putOverride, syncFarmReceptors } from "../repos/znt.js";
+import { BadRequest, domainCtx, NotFound, problem, uuidParam } from "./helpers.js";
 
 const checkWrite = interventionPlanWrite.extend({ interventionId: z.string().uuid().optional() });
 const bufferWrite = z.object({
@@ -136,6 +137,32 @@ export const phytoRoutes = new Hono<Env>()
     const r = await syncFarmWater(db(), c.get("farmId"));
     if (r.error) return problem(c, 502, "Données d'eau indisponibles", r.error);
     return c.json(r);
+  })
+  // ZNT bâtiments (#222) : bâtiments et lieux sensibles autour des parcelles.
+  .get("/phyto/znt/receptors", async (c) => c.json(await farmReceptors(db(), c.get("farmId"), { includeOther: c.req.query("all") === "1" })))
+  .post("/phyto/znt/sync", requireOwner, async (c) => {
+    const r = await syncFarmReceptors(db(), c.get("farmId"));
+    if (r.error) return problem(c, 502, "Bâtiments IGN indisponibles", r.error);
+    return c.json(r);
+  })
+  .post("/phyto/znt/receptors", requireOwner, async (c) => {
+    const parsed = zntReceptorWrite.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    return c.json(await addReceptor(db(), c.get("farmId"), domainCtx(c), parsed.data), 201);
+  })
+  .delete("/phyto/znt/receptors/:id", requireOwner, async (c) => {
+    await deleteReceptor(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"));
+    return c.body(null, 204);
+  })
+  .put("/phyto/znt/overrides/:ignId", requireOwner, async (c) => {
+    const parsed = zntOverrideWrite.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    await putOverride(db(), c.get("farmId"), domainCtx(c), c.req.param("ignId"), parsed.data);
+    return c.body(null, 204);
+  })
+  .delete("/phyto/znt/overrides/:ignId", requireOwner, async (c) => {
+    await deleteOverride(db(), c.get("farmId"), domainCtx(c), c.req.param("ignId"));
+    return c.body(null, 204);
   })
   // Créer un article phyto depuis le référentiel (nom, n° AMM).
   .post("/articles/phyto", requireOwner, async (c) => {

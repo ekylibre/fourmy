@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { avatarWrite, equipmentCellar, equipmentOptionWrite, equipmentWrite, farmBrandWrite, meterReadingWrite } from "@fourmy/contracts";
+import { avatarWrite, equipmentCellar, equipmentSpraying, equipmentOptionWrite, equipmentWrite, farmBrandWrite, meterReadingWrite } from "@fourmy/contracts";
 import { avatarGlb, avatarInfo, saveAvatar, setModel } from "../repos/avatar.js";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
@@ -15,6 +15,7 @@ import {
   listReadings,
   readAsset,
   setEquipmentCellar,
+  setEquipmentSpraying,
   setLogo,
   updateBrand,
   updateEquipment,
@@ -58,6 +59,12 @@ export const equipmentRoutes = new Hono<Env>()
     const parsed = equipmentCellar.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
     return c.json({ cellar: await setEquipmentCellar(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data) });
+  })
+  // Pulvérisateur (#222) : réduction de dérive, pour la ZNT riverains.
+  .put("/equipments/:id/spraying", requireOwner, async (c) => {
+    const parsed = equipmentSpraying.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    return c.json({ spraying: await setEquipmentSpraying(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data) });
   })
   .post("/equipments/:id/options", requireOwner, async (c) => {
     const parsed = equipmentOptionWrite.safeParse(await c.req.json().catch(() => null));

@@ -20,7 +20,7 @@ export const complianceWrite = z.object({
 export type ComplianceWrite = z.infer<typeof complianceWrite>;
 
 export const complianceIndicator = z.object({
-  code: z.enum(["authorization", "organic", "dose", "applications", "znt", "dar", "reentry", "applicator"]),
+  code: z.enum(["authorization", "organic", "dose", "applications", "znt", "dar", "reentry", "applicator", "znt_buildings"]),
   level: complianceLevel,
   message: z.string(),
 });
@@ -38,6 +38,10 @@ export const treatmentCheck = z.object({
   zntM: z.number().nullable().optional(),
   /** Conditions d'emploi de l'usage retenu (E-Phy). */
   usageConditions: z.string().nullable().optional(),
+  /** ZNT bâtiments retenues par catégorie (#222) ; absentes des contrôles plus anciens. */
+  receptorZnt: z
+    .array(z.object({ category: z.enum(["dwelling", "farm_dwelling", "vulnerable", "livestock", "other"]), distanceM: z.number(), reduced: z.boolean(), reason: z.string() }))
+    .optional(),
 });
 export type TreatmentCheckDto = z.infer<typeof treatmentCheck>;
 

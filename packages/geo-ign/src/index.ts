@@ -9,3 +9,4 @@ export * from "./communes.js";
 export * from "./coverage.js";
 export * from "./landscape.js";
 export * from "./canopy.js";
+export * from "./receptors.js";

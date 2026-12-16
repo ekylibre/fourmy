@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { ZodType } from "zod";
-import { farmCertificationWrite, farmDisplay, farmProfileIdentity, farmSiteWrite, farmSpraying } from "@fourmy/contracts";
+import { farmCertificationWrite, farmDisplay, farmProfileIdentity, farmSiteWrite, farmSpraying, farmZntSettings } from "@fourmy/contracts";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import { resetSampleForRealData } from "../provisioning/sample.js";
@@ -19,6 +19,7 @@ import {
   updateSite,
 } from "../repos/farm-profile.js";
 import { setLogo } from "../repos/equipments.js";
+import { getZntSettings, putZntSettings } from "../repos/znt.js";
 import { queueAutoRefresh } from "../ign/cache.js";
 import { logoUpload } from "./equipments.js";
 import { saveOnboarding } from "../repos/farms.js";
@@ -103,6 +104,10 @@ export const farmProfileRoutes = new Hono<Env>()
   .get("/settings/spraying", async (c) => c.json(await getSpraying(db(), c.get("farmId"))))
   .put("/settings/spraying", requireOwner, async (c) => c.json(await putSpraying(db(), c.get("farmId"), domainCtx(c), await body(c, farmSpraying))))
   .delete("/settings/spraying", requireOwner, async (c) => c.json(await putSpraying(db(), c.get("farmId"), domainCtx(c), null)))
+  // ZNT bâtiments (#222) : charte, distances par catégorie et par produit.
+  .get("/settings/znt", async (c) => c.json(await getZntSettings(db(), c.get("farmId"))))
+  .put("/settings/znt", requireOwner, async (c) => c.json(await putZntSettings(db(), c.get("farmId"), domainCtx(c), await body(c, farmZntSettings))))
+  .delete("/settings/znt", requireOwner, async (c) => c.json(await putZntSettings(db(), c.get("farmId"), domainCtx(c), null)))
   .get("/geocode", requireOwner, async (c) =>
     geocoding(c, async () => c.json(await geocodeSearch(c.req.query("q") ?? "", Number(c.req.query("limit") ?? 5) || 5, c.get("userId")))),
   )

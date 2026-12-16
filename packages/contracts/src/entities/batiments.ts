@@ -27,8 +27,22 @@ export const placeVersion = z.object({
   parentId: uuid.nullish(),
   /** Bâtiment BD TOPO d'origine, quand le contour vient de l'IGN. */
   ignId: z.string().nullish(),
+  /** Usage d'un bâtiment (ZNT bâtiments, #222) ; absent : non renseigné, sans ZNT. */
+  usage: z.enum(["dwelling", "livestock", "storage", "cellar", "workshop", "other"]).nullish(),
 });
 export type PlaceVersion = z.infer<typeof placeVersion>;
+
+/** Usage d'un bâtiment : l'habitation et l'élevage portent une ZNT (#222). */
+export const placeUsage = z.enum(["dwelling", "livestock", "storage", "cellar", "workshop", "other"]);
+export type PlaceUsage = z.infer<typeof placeUsage>;
+export const PLACE_USAGE_LABELS: Record<PlaceUsage, string> = {
+  dwelling: "Habitation",
+  livestock: "Élevage",
+  storage: "Stockage",
+  cellar: "Chai",
+  workshop: "Atelier",
+  other: "Autre",
+};
 
 export const placeKind = z.enum(["building", "room", "storage"]);
 export type PlaceKind = z.infer<typeof placeKind>;

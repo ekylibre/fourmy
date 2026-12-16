@@ -8,6 +8,7 @@ import type {
   PlaceCreate,
   PlaceIdentify,
   PlaceKind,
+  PlaceUsage,
   PlaceRename,
   PlaceRetire,
   PlaceRetirePreview,
@@ -42,6 +43,7 @@ type PlaceRow = {
   upper: string | null;
   parent_id: string | null;
   ign_id: string | null;
+  usage: PlaceUsage | null;
   role: "fallback" | null;
   retired_on: string | null;
 };
@@ -50,7 +52,7 @@ const placeColumns = sql`
   p.id, p.name, v.id AS version_id, v.kind,
   CASE WHEN v.footprint IS NULL THEN NULL ELSE ST_AsGeoJSON(v.footprint)::json END AS footprint,
   v.height_m, v.source, lower(v.valid) AS lower, upper(v.valid) AS upper,
-  v.parent_id, v.ign_id, p.role, p.retired_on::text AS retired_on`;
+  v.parent_id, v.ign_id, v.usage, p.role, p.retired_on::text AS retired_on`;
 
 const toPlace = (r: PlaceRow): PlaceAt => ({
   id: r.id,
@@ -65,6 +67,7 @@ const toPlace = (r: PlaceRow): PlaceAt => ({
     valid: { lower: r.lower, upper: r.upper },
     parentId: r.parent_id,
     ignId: r.ign_id,
+    usage: r.usage,
   },
   role: r.role,
   retiredOn: r.retired_on,
@@ -165,9 +168,10 @@ export async function createPlace(db: Database, farmId: string, ctx: DomainCtx, 
     const id = ctx.newId();
     await tx.execute(sql`INSERT INTO places (id, farm_id, name) VALUES (${id}, ${farmId}, ${input.name})`);
     await tx.execute(sql`
-      INSERT INTO place_versions (id, place_id, kind, footprint, height_m, source, valid, parent_id, ign_id)
+      INSERT INTO place_versions (id, place_id, kind, footprint, height_m, source, valid, parent_id, ign_id, usage)
       VALUES (${ctx.newId()}, ${id}, ${input.kind}, ${geomSql(footprint)}, ${input.heightM ?? null},
-              ${input.ignId ? "ign" : "manual"}, tstzrange(${dayStart(since)}::timestamptz, NULL), ${input.parentId ?? null}, ${input.ignId ?? null})`);
+              ${input.ignId ? "ign" : "manual"}, tstzrange(${dayStart(since)}::timestamptz, NULL), ${input.parentId ?? null}, ${input.ignId ?? null},
+              ${input.usage ?? null})`);
     await audit(tx, farmId, ctx, "places", id, "created", { after: { ...input, since, footprint: footprint ? "…" : null } });
     await publish(tx, farmId, ctx, { placeId: id, change: "created" });
     return readPlace(tx, id);
@@ -215,6 +219,7 @@ async function writePlaceVersionTx(tx: Tx, farmId: string, ctx: DomainCtx, id: s
     // Un contour retouché à la main n'est plus celui de l'IGN.
     source: footprintTouched ? "manual" : cur.source,
     ignId: footprintTouched ? null : cur.ign_id,
+    usage: input.usage === undefined ? cur.usage : input.usage,
   };
   const at = dayStart(input.on);
   await checkVersion(tx, id, { kind: next.kind, parentId: next.parentId, footprint: next.footprint, at }, footprintTouched || next.kind !== cur.kind);
@@ -223,21 +228,21 @@ async function writePlaceVersionTx(tx: Tx, farmId: string, ctx: DomainCtx, id: s
       SELECT 1 FROM place_versions WHERE parent_id = ${id} AND (upper(valid) IS NULL OR upper(valid) > ${at}::timestamptz) LIMIT 1`)) as unknown[];
     if (children.length) throw new Conflict("Ce bâtiment contient des locaux : rattachez-les ailleurs avant de changer sa nature.");
   }
-  const before = { kind: cur.kind, parentId: cur.parent_id, heightM: cur.height_m === null ? null : Number(cur.height_m), footprint: cur.footprint ? "…" : null };
-  const after = { kind: next.kind, parentId: next.parentId, heightM: next.heightM, footprint: next.footprint ? "…" : null };
+  const before = { kind: cur.kind, parentId: cur.parent_id, heightM: cur.height_m === null ? null : Number(cur.height_m), footprint: cur.footprint ? "…" : null, usage: cur.usage };
+  const after = { kind: next.kind, parentId: next.parentId, heightM: next.heightM, footprint: next.footprint ? "…" : null, usage: next.usage };
   if (input.on === startDay) {
     await tx.execute(sql`
       UPDATE place_versions SET kind = ${next.kind}, parent_id = ${next.parentId}, height_m = ${next.heightM},
-        footprint = ${geomSql(next.footprint)}, source = ${next.source}, ign_id = ${next.ignId}
+        footprint = ${geomSql(next.footprint)}, source = ${next.source}, ign_id = ${next.ignId}, usage = ${next.usage}
       WHERE id = ${cur.version_id}`);
     await audit(tx, farmId, ctx, "place_versions", cur.version_id, "corrected", { before, after });
   } else {
     await tx.execute(sql`UPDATE place_versions SET valid = tstzrange(lower(valid), ${at}::timestamptz) WHERE id = ${cur.version_id}`);
     const versionId = ctx.newId();
     await tx.execute(sql`
-      INSERT INTO place_versions (id, place_id, kind, footprint, height_m, source, valid, parent_id, ign_id)
+      INSERT INTO place_versions (id, place_id, kind, footprint, height_m, source, valid, parent_id, ign_id, usage)
       VALUES (${versionId}, ${id}, ${next.kind}, ${geomSql(next.footprint)}, ${next.heightM}, ${next.source},
-              tstzrange(${at}::timestamptz, NULL), ${next.parentId}, ${next.ignId})`);
+              tstzrange(${at}::timestamptz, NULL), ${next.parentId}, ${next.ignId}, ${next.usage})`);
     await audit(tx, farmId, ctx, "place_versions", versionId, "versioned", { on: input.on, before, after });
   }
   await tx.execute(sql`UPDATE places SET updated_at = now() WHERE id = ${id}`);
