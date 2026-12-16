@@ -3,6 +3,7 @@ import { Map as MlMap, NavigationControl, ScaleControl, type GeoJSONSource } fro
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { CartoEditor } from "../../carto/editor";
 import { useFarmId } from "../../app/farm";
+import { useMapPrefs } from "../../app/prefs";
 import { whenStyleLoaded } from "../../carto/when-style-loaded";
 import { ignSource } from "../map/ParcelMap"; // règle aussi le worker de MapLibre
 
@@ -61,6 +62,7 @@ export function PlaceMap({
   height?: number;
 }) {
   const farmId = useFarmId();
+  const { home } = useMapPrefs();
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MlMap | null>(null);
   const editor = useRef<CartoEditor | null>(null);
@@ -145,11 +147,18 @@ export function PlaceMap({
     const key = JSON.stringify(boundsOf(shapes));
     if (key === framed.current) return;
     const b = boundsOf(shapes);
-    if (!b) return;
+    if (!b) {
+      // Aucun lieu encore : on s'ouvre sur le siège de la ferme, à l'échelle d'un bâtiment.
+      if (home && framed.current !== "home") {
+        framed.current = "home";
+        map.jumpTo({ center: [home.lon, home.lat], zoom: 17 });
+      }
+      return;
+    }
     framed.current = key;
     if (!focus && proposals.length) return; // on ne bouge pas sous le clic de l'utilisateur
     map.fitBounds(b, { padding: 60, duration: 0, maxZoom: 19 });
-  }, [map, places, proposals, focus]);
+  }, [map, places, proposals, focus, home]);
 
   return <div ref={container} style={{ height, width: "100%" }} aria-label="Carte des bâtiments" />;
 }

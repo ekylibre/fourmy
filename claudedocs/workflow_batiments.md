@@ -284,3 +284,10 @@ Côté web : le parcours de retrait.
   - stocks : « Nouveau lieu de stockage » ouvre la création sur la nature « Lieu de stockage ».
   - **Écart** (déjà noté au plan, F11) : il n'y a pas d'écran d'entrée en stock auquel brancher le choix d'un lieu.
   - Tests : panneau de carte et recherche, création depuis les stocks (`places.test.tsx`, 9 tests) ; suite web 364/364, typecheck et lint propres (1 avertissement préexistant).
+- **BA7** (16/12) :
+  - fiches support : nouvelle FY-73 « Bâtiments et lieux de stockage » (parcellaire) et son index ; FY-32 (création du bâtiment depuis le chai, section « Déplacer un contenant », ligne de problème remplacée), FY-12 (hauteur, cuve à replacer), FY-06 (bâtiment qui manque après la reprise) ; `check-doc-support.mjs` : 51 fiches, 0 erreur (liste des noms bannis absente du poste) ;
+  - `docs/architecture.md` : tables `places`, `place_versions` et `container_versions`, routes, événements, nouvelle section 4.5 « Lieux » ;
+  - `PlaceMap` s'ouvre sur le siège de la ferme, au zoom 17, quand il n'y a encore aucun lieu (nécessaire au parcours B1 sur une ferme neuve) ;
+  - e2e `places.spec.ts` (ferme neuve, chai vide, bâtiment dessiné, cuve, Ma ferme) ;
+  - recette `claudedocs/recette_batiments.md` (B1 à B10 sur dev).
+  - Contrôle : e2e sur une base neuve migrée (`fourmy_e2e_230`, supprimée ensuite) : 26/26 après correction du spec (le siège existe dès la création de la ferme) ; turbo complet : 81 tâches sur 82. Le seul échec, `@fourmy/db` › `fixtures.integration`, vient de la base locale (la ferme pilote y a 116 parcelles au lieu de 9) et ne touche pas aux lieux.

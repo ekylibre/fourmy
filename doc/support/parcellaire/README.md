@@ -11,3 +11,4 @@
 | FY-16 | Modulation | [FY-16-modulation.md](FY-16-modulation.md) |
 | FY-17 | Météo | [FY-17-meteo.md](FY-17-meteo.md) |
 | FY-18 | Noms des cultures et des plantations | [FY-18-noms-des-cultures.md](FY-18-noms-des-cultures.md) |
+| FY-73 | Bâtiments et lieux de stockage | [FY-73-batiments-et-lieux-de-stockage.md](FY-73-batiments-et-lieux-de-stockage.md) |
