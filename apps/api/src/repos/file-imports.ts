@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
 import { importDecisions, type ImportDecisions, type ImportPreview, type ImportRunView } from "@fourmy/contracts";
 import type { DomainCtx } from "@fourmy/domain";
-import { analyzeFile, buildPreview, detectFormat, isBlocked, type FileAnalysis, type ReaderOptions } from "@fourmy/importers";
+import { analyzeFile, buildPreview, detectFormat, isBlocked, refreshSiret, type FileAnalysis, type ReaderOptions } from "@fourmy/importers";
 import { Conflict, NotFound } from "../routes/helpers.js";
 import { applyPlan, type ImportReport } from "./import-apply.js";
 import { applyVineImport, prepareVineImport, type VineImportReport } from "./vine-import.js";
@@ -44,7 +44,8 @@ async function analyze(q: Pick<Tx, "execute">, name: string, bytes: Uint8Array):
 
 const VIEW = sql`
   SELECT r.id, r.source, r.format, r.status, r.started_at, r.finished_at, r.preview, r.decisions, r.report,
-         f.name AS file_name, f.size AS file_size, f.sha256 AS file_sha256, f.uploaded_at, f.expires_at
+         f.name AS file_name, f.size AS file_size, f.sha256 AS file_sha256, f.uploaded_at, f.expires_at,
+         (SELECT siret FROM farms WHERE id = r.farm_id) AS farm_siret
   FROM import_runs r LEFT JOIN import_files f ON f.id = r.file_id`;
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
@@ -68,7 +69,11 @@ export function toRunView(r: Record<string, unknown>): ImportRunView {
           expiresAt: iso(r.expires_at)!,
         }
       : null,
-    preview: (r.preview as ImportRunView["preview"]) ?? null,
+    // Import en attente : le SIRET de la ferme a pu être corrigé depuis l'analyse.
+    preview:
+      r.preview && r.status === "analyzed"
+        ? refreshSiret(r.preview as ImportPreview, (r.farm_siret as string | null) ?? null, !!(decisions.success && decisions.data.confirmSiret))
+        : ((r.preview as ImportRunView["preview"]) ?? null),
     decisions: decisions.success ? decisions.data : {},
     report: r.report ?? null,
   };

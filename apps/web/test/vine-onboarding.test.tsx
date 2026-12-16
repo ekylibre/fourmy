@@ -178,6 +178,36 @@ function serve(withCvi = true) {
 }
 
 describe("vigne : étape de l'assistant et rattachement du CVI", () => {
+  it("étape « Vigne » : un SIRET différent est expliqué et se confirme, puis « Continuer » s'active", async () => {
+    const user = userEvent.setup();
+    let decisions: ImportDecisions = {};
+    const run = () => {
+      const r = cviRun(decisions);
+      const p = r.preview as ImportPreview;
+      p.farm = { ...p.farm, identity: { ...p.farm.identity, siret: "40000000000003" }, siretMatches: false };
+      if (!decisions.confirmSiret) p.warnings = [{ level: "blocking", message: "Ce fichier concerne le SIRET 40000000000003, la ferme a le SIRET 12345678901234 : confirmez qu'il s'agit bien de votre ferme.", ref: "siret" }, ...p.warnings];
+      return r;
+    };
+    const base = `*/api/v1/farms/${FARM}`;
+    server.use(
+      http.get(`${base}/imports`, () => HttpResponse.json({ items: [run()] })),
+      http.get(`${base}/imports/:id/vine-map`, () => HttpResponse.json(map)),
+      http.get(`${base}/imports/:id`, () => HttpResponse.json(run())),
+      http.put(`${base}/imports/:id/decisions`, async ({ request }) => {
+        decisions = (await request.json()) as ImportDecisions;
+        return HttpResponse.json(run());
+      }),
+      http.put(`${base}/farm/onboarding`, () => HttpResponse.json({ ok: true })),
+    );
+    renderApp(`/f/${FARM}/onboarding/vine`);
+    const blockers = await screen.findByLabelText("Points bloquants", {}, { timeout: 10_000 });
+    expect(within(blockers).getByText(/confirmez qu'il s'agit bien de votre ferme/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuer" })).toBeDisabled();
+    await user.click(within(blockers).getByLabelText("Ce fichier concerne bien ma ferme"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuer" })).toBeEnabled());
+    expect(decisions.confirmSiret).toBe(true);
+  });
+
   it("sans CVI déposé, la frise n'a pas d'étape « Vigne » ; avec un CVI, elle l'a", async () => {
     serve(false);
     const { unmount } = renderApp(`/f/${FARM}/onboarding/matching`);
