@@ -94,13 +94,14 @@ interface PlanRow {
   reference: string | null;
   cultivation: string | null;
   species: string | null;
+  crop_name: string | null;
 }
 
 const PLAN_SELECT = sql`
   SELECT p.id, p.kind, p.campaign, p.land_parcel_id, lp.name AS parcel_name, p.status, p.current_version, p.draft,
          (SELECT v.area_m2 FROM land_parcel_versions v WHERE v.land_parcel_id = lp.id
           ORDER BY (v.valid @> make_date(p.campaign, 6, 1)::timestamptz) DESC, upper(v.valid) DESC NULLS FIRST LIMIT 1) AS area_m2,
-         a.reference, coalesce(pr.cultivation, a.cultivation) AS cultivation, pr.species
+         a.reference, coalesce(pr.cultivation, a.cultivation) AS cultivation, pr.species, pr.name AS crop_name
   FROM fertilization_plans p
   JOIN land_parcels lp ON lp.id = p.land_parcel_id
   LEFT JOIN productions pr ON pr.id = p.production_id
@@ -358,6 +359,7 @@ async function contextOf(
     department,
     crop,
     cropLabel: cropLabel(crop),
+    cropName: plan.crop_name,
     variety,
     soilType: soil?.soil_type ?? null,
     irrigated,
@@ -544,6 +546,7 @@ export async function listPlans(db: Database, farmId: string, campaign: number, 
       campaign: row.campaign,
       parcel: { id: row.land_parcel_id, name: row.parcel_name, areaM2: Math.round(Number(row.area_m2)) },
       cropLabel: context.cropLabel,
+      cropName: context.cropName ?? null,
       zone: context.zone,
       status: row.status,
       currentVersion: row.current_version,

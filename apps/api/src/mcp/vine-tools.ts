@@ -53,6 +53,7 @@ export const VINE_TOOLS: ToolDef[] = [
             id: p.id,
             parcelle: parcel,
             parcelle_id: p.landParcelId,
+            nom: p.name,
             cepage: p.varietyLabel,
             couleur: p.color,
             surface_ha: ha(p.areaM2),
@@ -66,7 +67,7 @@ export const VINE_TOOLS: ToolDef[] = [
         })
         .filter(
           (r) =>
-            matches(a.recherche as string | undefined, r.parcelle, r.cepage, r.produit, r.cru) &&
+            matches(a.recherche as string | undefined, r.nom, r.parcelle, r.cepage, r.produit, r.cru) &&
             (!wantedParcel || r.parcelle_id === a.parcelle || fold(r.parcelle).includes(wantedParcel)),
         );
       const area = (list: typeof rows) => list.reduce((s, r) => s + (r.surface_ha ?? 0) * 10_000, 0);

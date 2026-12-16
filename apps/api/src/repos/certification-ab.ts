@@ -282,7 +282,7 @@ export async function abProductions(tx: Tx, parcelIds: string[], from: string, t
     cultivation_mode: string | null;
   }>(
     tx,
-    sql`SELECT p.id, p.land_parcel_id, coalesce(a.name, lp.label, p.species, p.nature, 'Production') AS label, p.cycle,
+    sql`SELECT p.id, p.land_parcel_id, coalesce(p.name, a.name, lp.label, p.species, p.nature, 'Production') AS label, p.cycle,
                coalesce(a.cultivation, lp.specie, p.cultivation) AS specie, ${speciesLineage(sql`coalesce(a.cultivation, lp.specie, p.cultivation)`)} AS lineage,
                nullif(btrim(p.species), '') AS variety, p.cultivation_mode,
                lp.life_years::float8 AS life_years, lp.usage,
@@ -328,7 +328,7 @@ export async function nonAbProductions(tx: Tx, abParcelIds: string[], campaign: 
   const list = await rows<{ specie: string | null; lineage: string[] | null; label: string; variety: string | null }>(
     tx,
     sql`SELECT coalesce(a.cultivation, lp.specie, p.cultivation) AS specie, ${speciesLineage(sql`coalesce(a.cultivation, lp.specie, p.cultivation)`)} AS lineage,
-               coalesce(a.name, lp.label, p.nature, 'Production') AS label, nullif(btrim(p.species), '') AS variety
+               coalesce(p.name, a.name, lp.label, p.nature, 'Production') AS label, nullif(btrim(p.species), '') AS variety
         FROM productions p
         JOIN campaigns c ON c.id = p.campaign_id AND c.year = ${campaign}
         LEFT JOIN activities a ON a.id = p.activity_id

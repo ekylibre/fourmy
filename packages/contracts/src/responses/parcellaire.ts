@@ -347,6 +347,8 @@ export const snapshotResponse = z.object({
       updatedAt: z.string(),
       species: z.string().optional(),
       activityId: z.string().nullable().optional(),
+      name: z.string().optional(),
+      nameMode: z.enum(["default", "manual"]).optional(),
     }),
   ),
   places: z.array(

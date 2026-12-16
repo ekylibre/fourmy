@@ -206,7 +206,7 @@ function PlansDoc({ farmId, farmName, campaign }: { farmId: string; farmName: st
             <Table.Tr key={p.id}>
               <Table.Td>{p.parcel.name}</Table.Td>
               <Table.Td>{n(p.parcel.areaM2 / 10_000)}</Table.Td>
-              <Table.Td>{p.cropLabel}</Table.Td>
+              <Table.Td>{p.cropName ? `${p.cropName} (${p.cropLabel})` : p.cropLabel}</Table.Td>
               <Table.Td>{zone(p.zone)}</Table.Td>
               <Table.Td>{p.status === "draft" ? "brouillon" : `établi (v${p.currentVersion}, ${p.establishedAt ? formatDate(p.establishedAt) : ""})`}</Table.Td>
               <Table.Td>{p.dose ?? "—"}</Table.Td>
@@ -224,7 +224,7 @@ function PlansDoc({ farmId, farmName, campaign }: { farmId: string; farmName: st
         return (
           <section key={p.id} className="print-block print-break" aria-label={`Plan ${p.parcel.name}`}>
             <Title order={2} size="h4">
-              {p.parcel.name} · {n(p.parcel.areaM2 / 10_000)} ha · {c.cropLabel}
+              {p.parcel.name} · {n(p.parcel.areaM2 / 10_000)} ha · {c.cropName ? `${c.cropName} (${c.cropLabel})` : c.cropLabel}
               {c.variety ? ` (${c.variety})` : ""}
             </Title>
             <Text size="sm">

@@ -116,16 +116,20 @@ export const TOOLS: ToolDef[] = [
     name: "parcelles",
     title: "Parcelles",
     module: "parcels",
-    description: "Liste les parcelles de la ferme avec leur surface, leur îlot PAC et leurs activités ; recherche par nom, îlot ou culture.",
-    input: { recherche: z.string().optional().describe("Texte cherché dans le nom, l'îlot ou l'activité."), curseur },
+    description: "Liste les parcelles de la ferme avec leur surface, leur îlot PAC, leurs activités et le nom de leurs cultures de l'année ; recherche par nom, îlot, activité ou culture.",
+    input: { recherche: z.string().optional().describe("Texte cherché dans le nom, l'îlot, l'activité ou la culture."), curseur },
     async run(api, a) {
       const list = api.get<{ items: { id: string; name: string; version: { areaM2: number; pacIslet: string | null } | null }[] }>("/land-parcels");
-      const [{ items }, acts] = await Promise.all([list, api.activities()]);
+      // Cultures de la campagne de l'année, nommées (issue #221).
+      const snapshot = api.get<{ productions: { landParcelId: string; name?: string }[] }>(`/snapshot?at=${encodeURIComponent(new Date().toISOString())}`);
+      const [{ items }, acts, snap] = await Promise.all([list, api.activities(), snapshot]);
       const byParcel = new Map<string, string[]>();
       for (const act of acts) for (const p of act.parcelIds) byParcel.set(p, [...(byParcel.get(p) ?? []), act.name]);
+      const crops = new Map<string, string[]>();
+      for (const p of snap.productions) if (p.name) crops.set(p.landParcelId, [...(crops.get(p.landParcelId) ?? []), p.name]);
       const rows = items
-        .map((p) => ({ id: p.id, nom: p.name, surface_ha: ha(p.version?.areaM2), ilot_pac: p.version?.pacIslet ?? null, activites: byParcel.get(p.id) ?? [] }))
-        .filter((p) => matches(a.recherche as string | undefined, p.nom, p.ilot_pac, ...p.activites))
+        .map((p) => ({ id: p.id, nom: p.name, surface_ha: ha(p.version?.areaM2), ilot_pac: p.version?.pacIslet ?? null, activites: byParcel.get(p.id) ?? [], cultures: crops.get(p.id) ?? [] }))
+        .filter((p) => matches(a.recherche as string | undefined, p.nom, p.ilot_pac, ...p.activites, ...p.cultures))
         .sort((x, y) => x.nom.localeCompare(y.nom, "fr", { numeric: true }));
       const pg = page(rows, a.curseur as string | undefined);
       const total = rows.reduce((s, p) => s + (p.surface_ha ?? 0), 0);
@@ -148,7 +152,7 @@ export const TOOLS: ToolDef[] = [
         name: string;
         areaM2: number;
         pacIslet: string | null;
-        productions: { year: number; declared: boolean; activity: { name: string } }[];
+        productions: { name?: string; year: number; declared: boolean; activity: { name: string } | null }[];
         water?: { name: string | null; kind: string; distanceM: number }[];
         cap?: unknown[];
       };
@@ -158,10 +162,10 @@ export const TOOLS: ToolDef[] = [
         nom: s.name,
         surface_ha: ha(s.areaM2),
         ilot_pac: s.pacIslet,
-        productions: s.productions.map((p) => ({ campagne: p.year, activite: p.activity.name, historique_importe: p.declared })),
+        productions: s.productions.map((p) => ({ campagne: p.year, nom: p.name ?? null, activite: p.activity?.name ?? null, historique_importe: p.declared })),
         points_d_eau: (s.water ?? []).slice(0, 5).map((w) => ({ nom: w.name, distance_m: w.distanceM })),
       };
-      const current = data.productions.filter((p) => p.campagne === thisYear()).map((p) => p.activite);
+      const current = data.productions.filter((p) => p.campagne === thisYear()).map((p) => p.activite ?? p.nom);
       return {
         summary: `${s.name} : ${haText(s.areaM2)}${s.pacIslet ? `, îlot ${s.pacIslet}` : ""}${current.length ? `, ${current.join(", ")} en ${thisYear()}` : ""}.`,
         data,

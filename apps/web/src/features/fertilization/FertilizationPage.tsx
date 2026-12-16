@@ -273,7 +273,14 @@ function Plans({ farmId, owner, year }: { farmId: string; owner: boolean; year: 
                       {p.parcel.name}
                     </Anchor>
                   </Table.Td>
-                  <Table.Td>{p.cropLabel}</Table.Td>
+                  <Table.Td>
+                    {p.cropName ?? p.cropLabel}
+                    {p.cropName && (
+                      <Text size="xs" c="dimmed">
+                        {p.cropLabel}
+                      </Text>
+                    )}
+                  </Table.Td>
                   <Table.Td>
                     <Badge variant="light" color={PLAN_STATUS[p.status].color}>
                       {PLAN_STATUS[p.status].label}

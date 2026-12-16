@@ -348,6 +348,8 @@ export interface PlanContext {
   department: string | null;
   crop: string;
   cropLabel: string;
+  /** Nom de la culture (issue #221) ; absent des versions établies avant. */
+  cropName?: string | null;
   variety: string | null;
   soilType: string | null;
   irrigated: boolean;
@@ -431,6 +433,8 @@ export interface FertilizationPlanSummary {
   campaign: number;
   parcel: { id: string; name: string; areaM2: number };
   cropLabel: string;
+  /** Nom de la culture (issue #221). */
+  cropName?: string | null;
   zone: string | null;
   status: FertilizationPlan["status"];
   currentVersion: number | null;
