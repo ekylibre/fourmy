@@ -59,6 +59,11 @@ export const activity = z.object({
    * (`cropProposed`). Null : à choisir (anomalie au registre).
    */
   crop: z.object({ code: z.string(), label: z.string(), oepp: z.string().nullable(), proposed: z.boolean() }).nullable(),
+  /**
+   * Code culture PAC (telepac) : `capCode` choisi, sinon proposé d'après la
+   * production de référence (Lexicon). Sert à la préparation de la déclaration (PA4).
+   */
+  cap: z.object({ code: z.string(), proposed: z.boolean() }).nullable(),
   /** Image Lexicon (variété, sinon famille) ; null si aucune. */
   pictureUrl: z.string().nullable(),
   /** Campagne demandée : parcelles et surface. */
@@ -76,6 +81,8 @@ export const activityWrite = z.object({
   suspended: z.boolean().optional(),
   /** Code culture du référentiel du ministère ; null : proposition automatique. */
   cropCode: z.string().trim().max(20).nullable().optional(),
+  /** Code culture PAC (3 caractères, notice telepac de la campagne) ; null : proposition d'après la référence. */
+  capCode: z.string().trim().regex(/^[A-Z0-9]{3}$/, "code culture PAC à 3 caractères").nullable().optional(),
 });
 export type ActivityWrite = z.infer<typeof activityWrite>;
 

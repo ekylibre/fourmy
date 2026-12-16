@@ -15,6 +15,7 @@ export * from "./geofolia.js";
 export * from "./interventions.js";
 export * from "./covers.js";
 export * from "./telepac.js";
+export * from "./telepac-write.js";
 export * from "./daplos.js";
 export * from "./cvi.js";
 

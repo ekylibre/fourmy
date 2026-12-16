@@ -66,6 +66,7 @@ import { AppellationCheckSection, CertificationCheckSection, useAppellationCheck
 import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
 import { ReceptionFields, receptionBody, receptionDraft, receptionShares } from "./ReceptionFields";
 import { CellarFields, cellarBody, cellarDraft, cellarTargets, type CellarDraft } from "./CellarFields";
+import { HarvestProducts } from "./HarvestProducts";
 import type { Activity, InterventionWeather, MixtureDose } from "@fourmy/contracts";
 import type { FeatureCollection, Geometry } from "geojson";
 import { SprayingConditions, WeatherFields, type WeatherRequestDraft } from "../weather/Weather";
@@ -1117,6 +1118,27 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
               <>
                 <Divider label={shape === "harvest" ? "Récolte" : "Sorties"} labelPosition="left" />
                 {quantityRows("output", outputs, setOutputs, articleOptions(outputKinds, []))}
+                {articleOptions(outputKinds, []).length === 0 && (
+                  <Text size="xs" c="dimmed">
+                    Aucun produit {shape === "harvest" ? "récolté" : "de sortie"} dans la ferme pour l'instant : créez-le ci-dessous.
+                  </Text>
+                )}
+                {/* Issue #225 : produit proposé d'après l'activité, ou créé sur place. */}
+                <HarvestProducts
+                  farmId={farmId}
+                  outputKinds={outputKinds}
+                  activities={[...parcelActivities].sort((a, b) => b.count - a.count).map((p) => p.activity)}
+                  articles={articles}
+                  chosen={outputs.map((r) => r.articleId)}
+                  onPick={(articleId) => {
+                    const free = outputs.findIndex((r) => !r.articleId);
+                    setOutputs(
+                      free >= 0
+                        ? outputs.map((r, j) => (j === free ? { ...r, articleId, unit: undefined } : r))
+                        : [...outputs, { ...emptyRow("total"), articleId }],
+                    );
+                  }}
+                />
                 <Button variant="subtle" size="xs" leftSection={<Plus size={14} />} onClick={() => setOutputs([...outputs, emptyRow("total")])}>
                   Ajouter une sortie
                 </Button>

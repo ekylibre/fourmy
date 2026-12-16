@@ -45,6 +45,7 @@ import { moduleOpen, useFarm, type MyFarm } from "../app/farm";
 import { useAt } from "../app/at";
 import { useDemo } from "../app/demo";
 import { useIsStaging } from "../app/environment";
+import { StagingHelpButton } from "./StagingHelp";
 import { useControlAvailability } from "../features/certification/controls";
 import { useProposals } from "../features/proposals/queries";
 import { Timeline } from "./Timeline";
@@ -194,6 +195,7 @@ export const NAVIGATION: NavEntry[] = [
         icon: Leaf,
         module: "fertilization",
       },
+      { path: "/pac", label: "PAC", icon: FileText, module: "parcels" },
       {
         path: "/control/hve",
         label: "Contrôle HVE",
@@ -321,6 +323,7 @@ export function Layout() {
                 </Badge>
               </Tooltip>
             )}
+            {staging && <StagingHelpButton farmId={farm.id} />}
             {demo && (
               <Tooltip
                 label={`Démonstration (jeu ${demo.version}, licence CC BY-SA 4.0) : données remises à zéro chaque nuit`}

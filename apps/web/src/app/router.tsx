@@ -79,6 +79,9 @@ const PrintPage = lazy(() =>
     default: m.PrintPage,
   })),
 );
+const CapPage = lazy(() => import("../features/cap/CapPage").then((m) => ({ default: m.CapPage })));
+const CapIndexRedirect = lazy(() => import("../features/cap/CapPage").then((m) => ({ default: m.CapIndexRedirect })));
+const CapPrintPage = lazy(() => import("../features/cap/CapPrintPage").then((m) => ({ default: m.CapPrintPage })));
 const RegisterPrintPage = lazy(() =>
   import("../features/register/RegisterPrintPage").then((m) => ({
     default: m.RegisterPrintPage,
@@ -303,6 +306,19 @@ const pages = [
       </RequireAuth>
     ),
   },
+  // Édition imprimable (sans menu) : déclaration PAC (lot PA6b).
+  {
+    path: "/f/:farmId/print/pac/:year",
+    element: (
+      <RequireAuth>
+        <FarmProvider fallback={<FarmFallback />}>
+          <Suspense fallback={<Loading />}>
+            <CapPrintPage />
+          </Suspense>
+        </FarmProvider>
+      </RequireAuth>
+    ),
+  },
   // Édition imprimable (sans menu) : registre de réception de vendange (lot VI9b).
   {
     path: "/f/:farmId/print/vine/harvest-receptions",
@@ -416,6 +432,22 @@ const pages = [
       },
       { path: "activities", element: <ActivitiesPage /> },
       { path: "crop-plan/:year", element: <CropPlanPage /> },
+      {
+        path: "pac",
+        element: (
+          <Suspense fallback={<Loading />}>
+            <CapIndexRedirect />
+          </Suspense>
+        ),
+      },
+      {
+        path: "pac/:year",
+        element: (
+          <Suspense fallback={<Loading />}>
+            <CapPage />
+          </Suspense>
+        ),
+      },
       { path: "itineraries", element: <ItinerariesPage /> },
       { path: "itineraries/:itineraryId", element: <ItineraryEditorPage /> },
       { path: "economics", element: <EconomicsPage /> },

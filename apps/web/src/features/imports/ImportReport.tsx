@@ -8,9 +8,9 @@ import { COUNT_LABELS, type FileImportReport, type RevertReport } from "./fileIm
 /** Une ligne de comptes : créés, reliés, laissés de côté (seulement ce qui n'est pas nul) ; un nombre seul (reprise Ekylibre). */
 function countText(v: Record<string, number> | number): string {
   if (typeof v === "number") return v ? v.toLocaleString("fr-FR") : "";
-  const names: Record<string, string> = { updated: "modifiés", grubbed: "arrachés", unchanged: "inchangés", attached: "rattachés", detached: "sans parcelle", created: "créés", linked: "reliés", skipped: "laissés de côté", failed: "en échec", alreadyImported: "déjà importés", islets: "îlots", parcels: "parcelles" };
+  const names: Record<string, string> = { updated: "modifiés", grubbed: "arrachés", unchanged: "inchangés", attached: "rattachés", detached: "sans parcelle", created: "créés", linked: "reliés", skipped: "laissés de côté", failed: "en échec", alreadyImported: "déjà importés", islets: "îlots", parcels: "parcelles", landscape: "éléments du paysage", replaced: "déposée remplacée", pacIslets: "numéros d'îlot mis à jour" };
   return Object.entries(v)
-    .filter(([, n]) => n > 0)
+    .filter(([, n]) => typeof n === "number" && n > 0)
     .map(([k, n]) => `${n.toLocaleString("fr-FR")} ${names[k] ?? k}`)
     .join(", ");
 }
@@ -43,6 +43,8 @@ export function ImportReport({
   });
   const rows = Object.entries(r.counts ?? {}).filter(([, v]) => countText(v));
   const vine = r.vine;
+  const cap = r.counts?.capDeclaration;
+  const archivedDraft = typeof cap === "object" && cap !== null && "archived" in cap && !!(cap as Record<string, unknown>).archived;
 
   return (
     <Stack aria-label="Rapport de l'import">
@@ -59,6 +61,11 @@ export function ImportReport({
             ))}
           </Table.Tbody>
         </Table>
+      )}
+      {archivedDraft && (
+        <Alert color="ardoise" title="Brouillon PAC archivé">
+          Le brouillon de la campagne est gardé en lecture seule, avec son écart à la déclaration déposée (Réglementaire → PAC).
+        </Alert>
       )}
       {vine && (
         <Table fz="sm" aria-label="Vigne (CVI)">

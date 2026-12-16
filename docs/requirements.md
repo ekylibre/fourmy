@@ -74,7 +74,7 @@ Identifiants : `FR-<domaine>-<n>`. Priorité : **M** (v1 obligatoire),
   géométrie, par campagne.
 - **FR-PARC-2 (M)** Rattacher une production (culture, atelier d'élevage,
   vigne) à une parcelle et une campagne.
-- **FR-PARC-3 (M)** Importer et exporter le parcellaire PAC (Telepac).
+- **FR-PARC-3 (M)** Importer et exporter le parcellaire PAC (Telepac). Import fait (IM3) ; export : `docs/pac/etude_module_telepac.md` (TP1 à TP3).
 - **FR-PARC-4 (M)** Spécificités viticulture : cépage, porte-greffe, rangs,
   densité, année de plantation (repris de `ekylibre-viti`).
 
@@ -235,7 +235,7 @@ conception : [`teledetection-design.md`](teledetection-design.md).
 - **FR-REG-1 (M)** **Registre phytosanitaire** produit à partir des
   interventions.
   *Réalisé ; format réglementaire (OEPP, BBCH, SIRET) le 2026-11-10 ; export PDF à venir.*
-- **FR-REG-2 (M)** **PAC** : parcellaire et assolement déclaratifs.
+- **FR-REG-2 (M)** **PAC** : parcellaire et assolement déclaratifs. Étude complète (déclaration, écorégime, aides, BCAE) : `docs/pac/etude_module_telepac.md`.
   *Assolement prévisionnel réalisé le 2026-11-20 (temps 1) : préparation,
   découpe et fusion datées, contrôle BCAE 7 de la campagne préparée,
   validation des productions (`docs/assolement.md`).*

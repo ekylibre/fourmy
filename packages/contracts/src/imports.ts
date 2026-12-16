@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { uuid } from "./primitives.js";
+import { capFilingDiff } from "./cap.js";
 
 /**
  * Imports de fichiers (claudedocs/conception_import_onboarding.md §7) :
@@ -68,6 +69,8 @@ export const importReconciliation = z.object({
     parcels: z.number().int(),
     areaGaps: z.array(z.object({ name: z.string(), gapPct: z.number() })),
   }),
+  /** Dossier telepac déposé alors qu'un brouillon de la campagne existe : écart, le brouillon sera archivé (lot PA7). */
+  capDiff: z.object({ year: z.number().int(), diff: capFilingDiff }).nullable().optional(),
   /** Éléments du paysage déclarés (SNA, ZDH). */
   landscape: z.object({
     create: z.number().int(),

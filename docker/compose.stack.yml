@@ -27,6 +27,11 @@ x-api-env: &api-env
   DATABASE_URL: postgres://fourmy:${POSTGRES_PASSWORD:?requis}@db:5432/fourmy
   NODE_ENV: production
   APP_ENVIRONMENT: ${APP_ENVIRONMENT:?requis}
+  # Lien d'aide de la recette (Zammad : formulaire ou mailto:), Infisical /shared-staging.
+  ZAMMAD_HELP_URL: ${ZAMMAD_HELP_URL:-}
+  # Formulaire « Aide de la recette » : tickets Zammad créés par billing (recette seulement).
+  BILLING_SUPPORT_URL: ${BILLING_SUPPORT_URL:-}
+  BILLING_SUPPORT_API_KEY: ${BILLING_SUPPORT_API_KEY:-}
   BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?requis}
   BETTER_AUTH_URL: ${PUBLIC_URL:?requise}
   FOURMY_TRUSTED_ORIGINS: ${PUBLIC_URL:?requise}
@@ -117,6 +122,8 @@ services:
     extra_hosts:
       - "id.ekylibre.farm:${LAN_TRAEFIK_IP:-10.22.10.11}"
       - "fourmy.ekylibre-dev.com:${LAN_TRAEFIK_IP:-10.22.10.11}"
+      # Formulaire « Aide de la recette » : billing (mode test) joint par le Traefik du LAN.
+      - "billing.ekylibre-dev.com:${LAN_TRAEFIK_IP:-10.22.10.11}"
     deploy:
       replicas: 1
       <<: *on-node

@@ -91,3 +91,15 @@ export const stockLevel = z.object({
   unit: z.string(),
 });
 export type StockLevel = z.infer<typeof stockLevel>;
+
+/**
+ * Création d'un produit récolté depuis la saisie d'une récolte (issue #225) :
+ * seules les natures de sortie de récolte, jamais un intrant (les phytos et
+ * les semences ont leurs propres routes).
+ */
+export const harvestArticleCreate = z.object({
+  name: z.string().trim().min(1).max(120),
+  kind: z.enum(["harvest", "byproduct"]),
+  unit: z.string().trim().min(1).max(60),
+});
+export type HarvestArticleCreate = z.infer<typeof harvestArticleCreate>;

@@ -139,7 +139,7 @@ export const TOOLS: ToolDef[] = [
     name: "fiche_parcelle",
     title: "Fiche d'une parcelle",
     module: "parcels",
-    description: "Fiche d'une parcelle : surface, îlot PAC, productions par campagne, points d'eau proches.",
+    description: "Fiche d'une parcelle : surface, îlot PAC, productions par campagne (historique_importe : culture passée reprise d'un fichier, sans intervention), points d'eau proches.",
     input: { parcelle: z.string().describe("Nom ou identifiant de la parcelle.") },
     async run(api, a) {
       // Le nom se résout d'abord par les libellés ; l'appel principal (journalisé) est la fiche.
@@ -158,7 +158,7 @@ export const TOOLS: ToolDef[] = [
         nom: s.name,
         surface_ha: ha(s.areaM2),
         ilot_pac: s.pacIslet,
-        productions: s.productions.map((p) => ({ campagne: p.year, activite: p.activity.name, declaree_pac: p.declared })),
+        productions: s.productions.map((p) => ({ campagne: p.year, activite: p.activity.name, historique_importe: p.declared })),
         points_d_eau: (s.water ?? []).slice(0, 5).map((w) => ({ nom: w.name, distance_m: w.distanceM })),
       };
       const current = data.productions.filter((p) => p.campagne === thisYear()).map((p) => p.activite);

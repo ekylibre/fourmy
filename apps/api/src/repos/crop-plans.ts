@@ -22,7 +22,7 @@ import {
 import { coverHasLegume, legumeOf } from "./taxonomy.js";
 import { checkCropPlan, cropPlanCheckInput, diffCropPlan, emptyDraft, operationBlockers, parcelKeyOf, resolveParcels, type ExistingCover, type ExistingProduction } from "@fourmy/domain";
 import { Conflict, NotFound } from "../routes/helpers.js";
-import { natureOf, pictureUrl } from "./activities.js";
+import { activityCapCode, natureOf, pictureUrl } from "./activities.js";
 import { getCertificationSettings } from "./certification-controls.js";
 import { speciesLineage } from "./certification-ab.js";
 import { ensureVineProductions } from "./vine-season.js";
@@ -40,12 +40,6 @@ const HISTORY_YEARS = 5;
 
 /** Rôle d'une production : celui fixé par l'assolement, sinon « dérobée » des imports. */
 const ROLE = sql`coalesce(p.attrs->'cropPlan'->>'role', CASE WHEN p.attrs->>'secondary' = 'true' THEN 'secondary' ELSE 'main' END)`;
-
-/** Code culture PAC d'une activité : saisi, sinon celui de sa production de référence (Lexicon). */
-const activityCapCode = (year: SQL | number) => sql`coalesce(a.cap_code, (
-  SELECT c.cap_code FROM lexicon_cap_codes c WHERE c.production = a.reference AND c.year <= ${year}
-  ORDER BY c.year DESC, c.is_seed, c.cap_code LIMIT 1))`;
-
 
 // --- Réglages -------------------------------------------------------------
 

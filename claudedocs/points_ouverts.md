@@ -13,6 +13,10 @@ Chaque point se lit ainsi : **titre** : description. *nature · priorité · sou
 
 **Numérotation :** les points 1 à 94 gardent leur numéro du 12/11. Les points nouveaux commencent à 95 et sont rangés dans leur thème.
 
+## Mise à jour du 2026-12-08
+
+- **Démonstration sur les données de la ferme pilote viticole** (instance locale, données hors dépôt) : quatre points d'amélioration relevés avec l'exploitant, nouveaux points 164 à 167 (thèmes 3, 4 et 6), issues #220 à #223 du projet GitHub.
+
 ## Mise à jour du 2026-12-06
 
 - **Vigne et chai (VI1 à VI14, PR #193 à #213 et la PR de VI14)** : import du CVI rapproché du cadastre et de la PAC, plantations, étape « Vigne » de l'assistant, interventions viticoles, cahier des charges Cognac, vendange, vinification, distillation, entonnage, stock en alcool pur, API, MCP et synchro mobile (`docs/vigne.md`, `docs/chai.md`). Point 88 fait ; nouveaux points 151 à 163 (thème 19).
@@ -178,6 +182,8 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 102. **Coût de main-d'œuvre**, à rouvrir avec le coût des chantiers. *évolution · P3 · besoins_equipe_personnes §6*
 103. **Export de paie des temps de travaux**. *évolution · P3 · besoins_equipe_personnes décision 8*
 104. ~~**Décision §7.1 de `docs/interventions.md`**~~ : **fait**. Elle renvoie à `docs/equipe-personnes-design.md` depuis la revue du 12/11. *doc · P2 · besoins_equipe_personnes §7*
+164. **Interventions préférées par type** : quand on choisit un type d'intervention, proposer les interventions préférées de la ferme pour ce type (intrants et doses, matériels, équipe, reprises des saisies précédentes), la plus utilisée en tête de liste ; possibilité d'en marquer une en favori. *évolution · P2 · recette avec l'exploitant viticole du 08/12*
+165. **Renommer une parcelle et ses cultures en cascade** : au nommage ou au renommage d'une parcelle portant des cultures, proposer de renommer les cultures liées d'après la parcelle (une culture : « Grande pièce » ; deux cultures : « Grande pièce 1 », « Grande pièce 2 »). Les cultures (`productions`) n'ont pas de nom propre aujourd'hui : il faut l'ajouter, avec ce nom par défaut, sans écraser un nom saisi à la main. *évolution · P2 · recette avec l'exploitant viticole du 08/12*
 
 ## 4. Phyto et registre
 
@@ -185,6 +191,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 15. **Figer le format réglementaire** : dose en kg/hL ou L/hL, séparateur GPS, libellé BBCH. Le contrôle de Luhn du SIRET est fait (« Ma ferme » F1). *décision · P2 · specs §23.8*
 16. **Cas B à D de l'arrêté**, prestation de service, délai de rentrée anticipée, volume de bouillie. *évolution · P3 · phyto.md*
 17. ~~**Reprise du SIRET depuis Ekylibre**~~ : **fait le 2026-11-13**. L'import reprend l'identité de la ferme (SIRET, TVA, NAF, forme juridique, adresse), sans écraser ce qui est déjà saisi (« Ma ferme » F3). *évolution · P3 · specs §8.3*
+166. **ZNT bâtiments dans la pulvérisation** : en plus de la ZNT près de l'eau (points de prélèvement, bassins, cours d'eau), contrôler la distance aux bâtiments (habitations, lieux accueillant des personnes vulnérables, bâtiments d'élevage…), avec un réglage de la ferme par nature de bâtiment (par exemple 20 m ou 50 m) et la possibilité de l'ajuster par produit. Proposer de réduire la zone travaillée en recalculant automatiquement la surface : parcelle moins la bande de ZNT (bâtiments et eau), reprise dans la dose totale et le registre. Aujourd'hui, la bande ne vient que de la ZNT eau des produits et sert à l'affichage et au contrôle. *évolution · P2 · recette avec l'exploitant viticole du 08/12, ADR-10 (bâtiments)*
 
 ## 5. Fertilisation
 
@@ -208,6 +215,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 32. **Rattacher les fluides préconisés à des articles**. *évolution · P3 · materiels.md*
 33. **Relevés** : le motif de correction manque dans la colonne Note, et un cadre vide s'affiche. *bug · P3 · plan_de_test §8*
 34. **Fréquence des alertes d'entretien** : horaire ou quotidienne. *décision · P3 · specs §23.6*
+167. **Caractéristiques de pulvérisation d'un matériel** : capacité de la cuve (l), débit de chantier (ha/h), volume par hectare habituel (l/ha), nombre de rampes ou largeur réelle, pour préparer la bouillie à l'intervention : nombre de cuves, quantité de produit par cuve, durée du chantier. Aujourd'hui, un pulvérisateur n'a que sa largeur de travail. Rejoint le volume de bouillie du point 16. *évolution · P2 · recette avec l'exploitant viticole du 08/12*
 
 ## 7. GPS et attelages
 
@@ -245,7 +253,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 55. **agrirouter en conditions réelles** : compte développeur, essai sur console. **Avancé le 16/11** : compte développeur validé, application et version 1 enregistrées en production, client OAuth de dev.fourmy.org, connexion conforme à la revue (AR1, #61). Reste l'essai sur console. *externe · P2 · modulation.md*
 56. **CGU de CDSE pour un SaaS**. *juridique · P2 · specs §23.12*
 57. ~~**Réception agrirouter** (TimeLogs, doses appliquées) et consoles ISOBUS~~ : **fait le 16/11**, PR #62 à #65 à fusionner. Fichiers reçus rangés et confirmés, TaskData proposés en intervention, journaux EFDI versés aux parcours GPS. *évolution · P3 · FR-GPS-3*
-58. **Telepac et déclaration PAC**. *évolution · P3 · FR-PARC-3, FR-REG-2*
+58. **Telepac et déclaration PAC** : **étudié et conçu le 08/12** : étude `docs/pac/etude_module_telepac.md`, conception `conception_pac.md`, plan `workflow_pac.md` (PA0 à PA7, avant l'ouverture de telepac en avril 2027). *évolution · P2 · FR-PARC-3, FR-REG-2*
 59. **Synchronisation Lyvre** : stocks, consommations, pièces. *évolution · P3 · FR-STK-3, US-8*
 60. **Serveur MCP pour Aiffel**. *évolution · P3 · FR-API-2, US-7*
 61. **Capteurs génériques** : OGC SensorThings, API DSA de Weenat. *évolution · P3 · FR-CAP-2, FR-TWIN-9*
@@ -342,7 +350,7 @@ Besoins, conception et plans : `claudedocs/besoins_import_onboarding.md`, `claud
 125. ~~**Temps 3 : module économique** (prix des intrants par la clé d'adhérent Lexicon, prix de vente par l'API agrifood de la Commission, rendements et marges)~~ : **fait le 21/11**, lots E1-E6 (PR #144-#149) ; suites 142-147. *évolution · P3 · besoins_assolement §6* — issue #115
 126. **Découpe : annulation d'une découpe validée** (le report des interventions prévues sur les morceaux est fait, lot IT3) ; répartition d'une intervention en attelages ou à plusieurs parcelles. *évolution · P3 · workflow_assolement AS3, workflow_assolement_itk IT3* — issue #116
 127. **Mobile : parcellaire à la date d'effet d'une découpe** (synchronisation qui ne voit le changement qu'à la synchronisation complète suivante). *dette · P3 · workflow_assolement AS3* — issue #117
-128. **BCAE 7 : barème à points de la plaine du Rhin** (liste des communes de l'arrêté BCAE) et liste des légumineuses de l'exemption à vérifier sur la notice Télépac 2026. *donnée · P3 · docs/pac/rapport_pac.md* — issue #118
+128. **BCAE 7 : barème à points de la plaine du Rhin** (liste des communes de l'arrêté BCAE). La liste des légumineuses de l'exemption est réglée (PAC PA1, 08/12 : liste 1.3 de la notice 2026, MLC et MPC retirés). *donnée · P3 · docs/pac/rapport_pac.md* — issue #118
 
 135. **Relecture des itinéraires techniques des deux fermes de test** : 3 ITK pour l'exploitant testeur (maïs, avoine, triticale) et 13 pour la GAEC (étapes à compléter : travail du sol, matériels), créés depuis l'historique sur la base de développement. Le 22/11, les 3 ITK de l'exploitant testeur sont recréés sur dev.fourmy.org (mêmes campagnes, mêmes étapes : maïs 17, avoine 3, triticale 1) ; la GAEC n'existe pas encore sur dev (import à faire, point 121). Reste la relecture avec eux. *donnée · P2 · workflow_assolement_itk IT2* — issue #112 (élargie)
 136. **Chantiers multi-parcelles** : regrouper en une intervention prévue les parcelles d'une même étape à la même date (option du lot IT7). *évolution · P3 · conception_assolement_itk §13.1* — brouillon du projet

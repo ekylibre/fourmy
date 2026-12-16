@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import { Alert, Button, Center, Code, Divider, Group, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Anchor, Button, Center, Code, Divider, Group, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import { Wordmark } from "@fourmy/ui-lyvre";
 import { useDemo, type DemoLogin } from "../../app/demo";
-import { useIsStaging } from "../../app/environment";
+import { mailtoAddress, useIsStaging, useStagingHelp } from "../../app/environment";
 import { ALTCHA_REFUSED, DEV_EMAIL, sessionQuery, signIn, signInWithSso, ssoRefusal, useSso } from "../../app/session";
 import { DemoAltcha, type DemoAltchaHandle } from "./DemoAltcha";
 
@@ -40,6 +40,7 @@ export function LoginPage() {
   // Instance de démonstration : comptes de visiteur affichés, comme sur demo.lyvre.org.
   const demo = useDemo().data;
   const staging = useIsStaging();
+  const help = useStagingHelp();
   const sso = useSso().data;
   const [ssoPending, setSsoPending] = useState(false);
   const refused = ssoRefusal(params);
@@ -139,6 +140,25 @@ export function LoginPage() {
               {staging && (
                 <Alert color="brique" title="Recette" role="note">
                   Environnement de test d'Ekylibre : vos données y restent séparées de la production.
+                  {help && (
+                    <>
+                      {" "}
+                      Une question ?{" "}
+                      {/* mailto : même onglet (un nouvel onglet resterait vide), adresse en clair. */}
+                      {mailtoAddress(help) ? (
+                        <>
+                          <Anchor href={help} inherit>
+                            Écrire au support de la recette
+                          </Anchor>{" "}
+                          (<Code>{mailtoAddress(help)}</Code>)
+                        </>
+                      ) : (
+                        <Anchor href={help} target="_blank" rel="noopener noreferrer" inherit>
+                          Écrire au support de la recette
+                        </Anchor>
+                      )}
+                    </>
+                  )}
                 </Alert>
               )}
               <TextInput

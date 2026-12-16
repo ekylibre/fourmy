@@ -32,3 +32,6 @@ docs/ab/*
 # Fiches de conditionnalité PAC (Télépac), même règle.
 docs/pac/*
 !docs/pac/rapport_pac.md
+!docs/pac/etude_module_telepac.md
+!docs/pac/notices-2026-declaration.md
+!docs/pac/notices-2026-aides-bcae.md

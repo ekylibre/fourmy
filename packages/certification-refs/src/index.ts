@@ -20,6 +20,8 @@ export * from "./hve/lookup.js";
 export * from "./hve/nitrogen-exports-2026.js";
 export * from "./hve/iae.js";
 export * from "./pac/bcae7-2026.js";
+export * from "./pac/cultures-2026.js";
+export * from "./pac/rpg-2026.js";
 export * from "./agronomy/return-intervals.js";
 export * from "./agronomy/thousand-grain-weight.js";
 export * from "./work/machinery-rates.js";

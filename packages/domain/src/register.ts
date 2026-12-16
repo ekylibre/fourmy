@@ -41,6 +41,8 @@ export interface RawRegisterLine {
   siret: string | null;
   pacage: string | null;
   campaign: number;
+  /** Îlot et parcelle de la déclaration PAC déposée de l'année qui recouvrent la parcelle (TP8). */
+  cap?: { islet: number; parcel: number; commune: string | null } | null;
 }
 
 const BASE_UNIT: Record<string, string> = { kilogram: "kg/ha", liter: "L/ha", gram: "kg/ha", milliliter: "L/ha" };
@@ -96,9 +98,9 @@ export function officialRegisterLine(raw: RawRegisterLine, timeZone = "Europe/Pa
     modeApplication: raw.procedureLabel,
     surfaceTraitee: raw.treatedAreaM2 > 0 ? (raw.treatedAreaM2 / 10_000).toFixed(2) : "",
     surfaceUnite: raw.treatedAreaM2 > 0 ? "ha" : "",
-    numIlot: "",
-    numParcelle: "",
-    codeCommuneInsee: "",
+    numIlot: raw.cap ? String(raw.cap.islet) : "",
+    numParcelle: raw.cap ? String(raw.cap.parcel) : "",
+    codeCommuneInsee: raw.cap?.commune ?? "",
     // Sans référence RPG de l'exploitant : point de la parcelle (WGS84), latitude ; longitude.
     coordonneesGps: raw.lat !== null && raw.lon !== null ? `${raw.lat.toFixed(5)} ; ${raw.lon.toFixed(5)}` : "",
     cultureOepp: raw.cropOepp ?? "",

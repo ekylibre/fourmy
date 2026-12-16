@@ -126,6 +126,30 @@ describe.skipIf(!url)("registre phyto réglementaire (intégration)", () => {
     expect(vines.coordonneesGps).toMatch(/^44\.800\d\d ; 0\.500\d\d$/);
     // Pré : toute la parcelle, pas de culture proposée (« Prairie temporaire »).
     expect(meadow).toMatchObject({ surfaceTraitee: "1.00", cultureOepp: "", modeDeConduite: "Non", partSurfaceTraitee: "100", anomalies: ["cultureOepp"] });
+    expect(vines).toMatchObject({ numIlot: "", numParcelle: "", codeCommuneInsee: "" });
+  });
+
+  it("référence RPG (TP8) : îlot, parcelle et commune lus dans la déclaration PAC déposée de l'année", async () => {
+    const decl = crypto.randomUUID();
+    const islet = crypto.randomUUID();
+    const square = (x: number) => `MULTIPOLYGON(((${x} 44.8,${x + 0.0013} 44.8,${x + 0.0013} 44.8009,${x} 44.8009,${x} 44.8)))`;
+    await sql`INSERT INTO cap_declarations (id, farm_id, year, status) VALUES (${decl}, ${farmId}, 2026, 'filed')`;
+    await sql`INSERT INTO cap_islets (id, farm_id, declaration_id, number, commune_insee, geom)
+      VALUES (${islet}, ${farmId}, ${decl}, 7, '33063', ST_GeomFromText(${`MULTIPOLYGON(((0.5 44.8,0.5113 44.8,0.5113 44.8009,0.5 44.8009,0.5 44.8)))`}, 4326))`;
+    // Vignes : parcelle PAC reliée (n° 3) ; une autre (n° 9) la recouvre sans lien. Pré : recouvert seulement (n° 4).
+    await sql`INSERT INTO cap_parcels (id, farm_id, islet_id, number, crop_code, geom, land_parcel_id, origin) VALUES
+      (${crypto.randomUUID()}, ${farmId}, ${islet}, 3, 'VRC', ST_GeomFromText(${square(0.5005)}, 4326), ${ids.vines}, 'import'),
+      (${crypto.randomUUID()}, ${farmId}, ${islet}, 9, 'PPH', ST_GeomFromText(${square(0.5)}, 4326), NULL, 'import'),
+      (${crypto.randomUUID()}, ${farmId}, ${islet}, 4, 'PTR', ST_GeomFromText(${square(0.51)}, 4326), NULL, 'import')`;
+    const lines = (await (await send("GET", "/registers/phyto/official?campaign=2026")).json()).lines as Record<string, string>[];
+    const byArea = (area: string) => lines.find((l) => l.surfaceTraitee === area)!;
+    expect(byArea("0.75")).toMatchObject({ numIlot: "7", numParcelle: "3", codeCommuneInsee: "33063" });
+    expect(byArea("1.00")).toMatchObject({ numIlot: "7", numParcelle: "4", codeCommuneInsee: "33063" });
+    // Déclaration d'une autre campagne : pas de référence.
+    await sql`UPDATE cap_declarations SET year = 2025 WHERE id = ${decl}`;
+    const again = (await (await send("GET", "/registers/phyto/official?campaign=2026")).json()).lines as Record<string, string>[];
+    expect(again.every((l) => l.numIlot === "")).toBe(true);
+    await sql`DELETE FROM cap_declarations WHERE id = ${decl}`;
   });
 
   it("culture choisie sur l'activité : proposée sinon, refus d'un code inconnu", async () => {

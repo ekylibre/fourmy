@@ -82,3 +82,61 @@ describe("lecteur TelePAC", () => {
     expect(() => readTelepac(new Uint8Array(Buffer.from("<producteurs/>")), "x.xml")).toThrow(/producteur/);
   });
 });
+
+describe("lecteur TelePAC : déclaration complète (lot PA2)", () => {
+  const decl = bundle.capDeclaration!;
+  const parcels = decl.islets.flatMap((i) => i.parcels);
+
+  it("campagne, PACAGE, schéma ; 4 îlots, 16 parcelles, 129 SNA, 6 ZDH", () => {
+    expect(decl).toMatchObject({ year: 2026, pacage: "040000003", xsd: "Echanges-producteur-export-2026-V1" });
+    expect(decl.islets).toHaveLength(4);
+    expect(parcels).toHaveLength(16);
+    expect(decl.landscape.filter((l) => l.kind === "sna")).toHaveLength(129);
+    expect(decl.landscape.filter((l) => l.kind === "zdh")).toHaveLength(6);
+    for (const i of decl.islets) expect(i.reference).toMatch(/^\d{12}$/);
+  });
+
+  it("attributs des parcelles jusqu'ici ignorés : culture secondaire, semences, IAE", () => {
+    const first = decl.islets.find((i) => i.number === 9)!.parcels[0]!;
+    expect(first).toMatchObject({ number: 1, key: "9/1", cropCode: "PTR", secondaryCode: "A00", seedProduction: false, iae: false, declaredAreaM2: 81000 });
+    expect(parcels.find((p) => p.cropCode === "MIS")!.precision).toBe("002");
+  });
+
+  it("coordonnées Lambert 93 d'origine gardées à côté du WGS 84", () => {
+    const p = parcels[0]!;
+    const [x, y] = p.shapeL93!.coordinates[0]![0]![0]!;
+    expect(x).toBeGreaterThan(100_000);
+    expect(y).toBeGreaterThan(6_000_000);
+    const [lon, lat] = p.shape!.coordinates[0]![0]![0]!;
+    expect(Math.abs(lon!)).toBeLessThan(10);
+    expect(lat).toBeGreaterThan(41);
+    expect(decl.landscape.every((l) => l.geometryL93.type === l.geometry.type)).toBe(true);
+  });
+
+  it("fragments XML non lus : demandeur, effectifs et demandes d'aides ; MAEC des parcelles ; SNA", () => {
+    const producer = decl.raw.producer.unread.map((u) => u.xml);
+    expect(producer.some((x) => x.startsWith("<demandeur") && x.includes("<siret>40000000000003</siret>"))).toBe(true);
+    expect(producer.some((x) => x.startsWith("<effectifs-animaux"))).toBe(true);
+    expect(producer.some((x) => x.startsWith("<demandes-aides-pilier1-et-AR"))).toBe(true);
+    expect(decl.raw.producer.attrs["numero-pacage"]).toBe("040000003");
+    // Les 6 parcelles engagées en MAEC gardent leur élément, et rien n'est perdu ailleurs.
+    const maec = parcels.filter((p) => p.raw.descriptif.unread.some((u) => u.xml.startsWith("<engagements-maec")));
+    expect(maec).toHaveLength(6);
+    expect(parcels.every((p) => p.raw.culture.unread.every((u) => !u.xml.startsWith("<code-culture")))).toBe(true);
+    expect(parcels[0]!.raw.culture.unread.map((u) => u.xml)).toContain("<retournement-pp>false</retournement-pp>");
+    const sna = decl.landscape.find((l) => l.kind === "sna")!;
+    expect(sna.raw.unread.some((u) => u.xml.startsWith("<surfaceGraphique>"))).toBe(true);
+    expect(sna.raw.unread.some((u) => u.xml.startsWith("<typeSna>"))).toBe(false);
+  });
+
+  it("bordure : la précision est le numéro de la parcelle de rattachement", () => {
+    const xml = new TextDecoder("latin1").decode(fixture).replace(
+      /<code-culture>MIS<\/code-culture>\s*<precision>\d+<\/precision>/,
+      "<code-culture>BOR</code-culture><precision>3</precision>",
+    );
+    const b = readTelepac(Uint8Array.from(xml, (c) => c.charCodeAt(0)), "Dossier-PAC-2026.xml");
+    const border = b.capDeclaration!.islets.flatMap((i) => i.parcels).find((p) => p.cropCode === "BOR")!;
+    expect(border).toMatchObject({ attachedNumber: 3, precision: null });
+    expect(border.raw.culture.unread.some((u) => u.xml.startsWith("<precision>"))).toBe(false);
+  });
+});
