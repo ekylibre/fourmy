@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { withFarm } from "@fourmy/db";
-import { interventionPlanWrite, phytoArticleCreate, phytoArticleLink, zntOverrideWrite, zntReceptorWrite } from "@fourmy/contracts";
+import { interventionPlanWrite, phytoArticleCreate, phytoArticleLink, zntOverrideWrite, zntReceptorWrite, zntReduceRequest } from "@fourmy/contracts";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import { bufferAround, checkComplianceFor, farmWater, interventionWater, parcelDelays, phytoArticles, phytoStatus, searchProducts, syncFarmWater } from "../repos/phyto.js";
@@ -11,15 +11,19 @@ import { computeInterventionIft, iftBalance } from "../repos/ift.js";
 import { interventionWeather, sprayingForecast } from "../repos/weather.js";
 import { listStations } from "../repos/weather-stations.js";
 import { workPeriod, interventionTarget } from "@fourmy/contracts";
-import { addReceptor, deleteOverride, deleteReceptor, farmReceptors, putOverride, syncFarmReceptors } from "../repos/znt.js";
+import { addReceptor, deleteOverride, deleteReceptor, draftBuildingsBand, farmReceptors, putOverride, reduceZones, syncFarmReceptors } from "../repos/znt.js";
 import { BadRequest, domainCtx, NotFound, problem, uuidParam } from "./helpers.js";
 
 const checkWrite = interventionPlanWrite.extend({ interventionId: z.string().uuid().optional() });
-const bufferWrite = z.object({
-  targets: z.array(interventionTarget).max(500),
-  at: z.string().datetime({ offset: true }),
-  zntM: z.number().positive().max(500),
-});
+const bufferWrite = z
+  .object({
+    targets: z.array(interventionTarget).max(500),
+    at: z.string().datetime({ offset: true }),
+    zntM: z.number().positive().max(500).nullish(),
+    /** ZNT bâtiments retenues par le contrôle (#222). */
+    receptorZnt: z.array(z.object({ category: z.enum(["dwelling", "farm_dwelling", "vulnerable", "livestock", "other"]), distanceM: z.number().min(0).max(200) })).max(10).optional(),
+  })
+  .refine((b) => b.zntM || b.receptorZnt?.length, { message: "Une largeur de ZNT (eau ou bâtiments) est attendue." });
 const weatherWrite = z.object({
   periods: z.array(workPeriod).default([]),
   plannedAt: z.string().datetime({ offset: true }).optional(),
@@ -131,12 +135,21 @@ export const phytoRoutes = new Hono<Env>()
   .post("/phyto/water/buffer", async (c) => {
     const parsed = bufferWrite.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
-    return c.json({ buffer: await bufferAround(db(), c.get("farmId"), parsed.data.targets, parsed.data.at, parsed.data.zntM) });
+    const { targets, at, zntM, receptorZnt } = parsed.data;
+    const buffer = zntM ? await bufferAround(db(), c.get("farmId"), targets, at, zntM) : null;
+    const buildings = receptorZnt?.length ? await draftBuildingsBand(db(), c.get("farmId"), targets, at, receptorZnt) : null;
+    return c.json({ buffer, ...(buildings ? { buildings } : {}) });
   })
   .post("/phyto/water/sync", requireOwner, async (c) => {
     const r = await syncFarmWater(db(), c.get("farmId"));
     if (r.error) return problem(c, 502, "Données d'eau indisponibles", r.error);
     return c.json(r);
+  })
+  // Zone travaillée réduite (#222) : parcelles moins les bandes d'eau et de bâtiments (calcul seul).
+  .post("/phyto/znt/reduce", async (c) => {
+    const parsed = zntReduceRequest.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.message);
+    return c.json(await reduceZones(db(), c.get("farmId"), parsed.data));
   })
   // ZNT bâtiments (#222) : bâtiments et lieux sensibles autour des parcelles.
   .get("/phyto/znt/receptors", async (c) => c.json(await farmReceptors(db(), c.get("farmId"), { includeOther: c.req.query("all") === "1" })))

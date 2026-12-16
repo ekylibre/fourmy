@@ -18,6 +18,12 @@
  *   réduction ; leur distance vient de l'arrêté préfectoral, réglée par la ferme.
  */
 
+/**
+ * Tolérance de mesure (m) : une zone réduite coupe la bande par un polygone
+ * à segments, à quelques centimètres près ; en deçà, la distance est respectée.
+ */
+export const ZNT_TOLERANCE_M = 0.5;
+
 export const ZNT_RULES_VERSION = "arrêté du 4 mai 2017 modifié (27/12/2019, 25/01/2022, 14/02/2023)";
 
 /** Catégories : celles de la carte, plus l'habitation de l'exploitant (lieu de la ferme). */

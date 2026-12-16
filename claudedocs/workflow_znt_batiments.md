@@ -183,3 +183,12 @@ flowchart LR
     - intégration `znt-receptors` (4) et `znt-check` (6) ;
     - suites existantes phyto, interventions, prévues, propositions, synchro, vigne, fertilisation, lieux et matériels : 99, sans modification.
   - **N1** : contrôle de 20 parcelles en 224 ms.
+- **ZB3** (16/12) :
+  - **Routes** : `POST /phyto/znt/reduce` (calcul seul). `POST /phyto/water/buffer` prend `receptorZnt` et renvoie `buildings` (bande et bâtiments en cause) ; `zntM` y devient facultatif. `GET /interventions/:id/water` renvoie aussi `buildings`.
+  - **Marque `zntReduction`** sur la cible : gardée seulement avec une zone de travail.
+  - **Tolérance de mesure de 0,5 m** (`ZNT_TOLERANCE_M`) dans le contrôle et pour lister les bâtiments en cause. La réduction coupe 0,2 m au-delà de la ZNT. Sans cela, `ST_Buffer` (polygone à segments) laissait la zone réduite à quelques centimètres de la limite, et le contrôle redevenait orange.
+  - **Ce qui est retiré** : bande d'eau hors fossés, bandes des bâtiments, miettes de moins de 1 m². `zone` est null quand rien n'est retiré.
+  - **Registre (0107)** : surface travaillée enregistrée, sinon la parcelle, comme le registre officiel (`registers.ts`). La surface de la zone de travail n'est pas prise, contrairement au premier jet : sur la base locale, des traces anciennes débordent de la parcelle (10 334 m² pour une parcelle de 2 806 m²).
+  - **Avant/après sur la base locale** : 2 819 lignes ; 19 changent, toutes à la baisse (traitements partiels), sur 3 fermes.
+  - **API ouverte** : `znt_buildings`, `receptorZnt`, `zntReduction` et `buildings` ajoutés aux schémas de réponse (`responses/interventions.ts`). Le test de conformité des réponses l'a exigé.
+  - **Tests** : `znt-check` passe à 7 tests (réduction bâtiment, puis eau et bâtiment, enregistrement, contrôle vert, registre, cartes). Toute l'API : 128 fichiers, 750 tests.

@@ -91,6 +91,8 @@ export interface InterventionWaterMap {
   zntM: number | null;
   buffer: unknown;
   water: { type: "FeatureCollection"; features: unknown[] };
+  /** ZNT bâtiments (#222) : bande et bâtiments en cause ; absente sans ZNT bâtiments au contrôle. */
+  buildings?: { band: unknown; receptors: { type: "FeatureCollection"; features: unknown[] } };
 }
 
 /** IFT d'une intervention (API IFT du ministère). */

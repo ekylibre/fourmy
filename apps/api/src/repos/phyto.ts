@@ -5,6 +5,8 @@ import {
   applicatorsOf,
   checkMixture,
   checkTreatment,
+  strictestZnt,
+  type ZntDistance,
   hazardPictograms,
   worstLevel,
   type ComplianceIndicator,
@@ -28,7 +30,7 @@ import {
   type WorkPeriod,
 } from "@fourmy/contracts";
 import { expand, fetchWater, type Bounds } from "@fourmy/geo-ign";
-import { zntCheckContext } from "./znt.js";
+import { buildingsBand, zntCheckContext } from "./znt.js";
 
 /**
  * Réglementation phytosanitaire côté serveur (lot 2) : rassemble ce que le
@@ -494,7 +496,7 @@ export async function interventionWater(
   db: Database,
   farmId: string,
   interventionId: string,
-  checks: Pick<TreatmentCheckDto, "zntM" | "indicators">[],
+  checks: Pick<TreatmentCheckDto, "zntM" | "indicators" | "receptorZnt">[],
 ): Promise<InterventionWaterMap | null> {
   return withFarm(db, farmId, async (tx) => {
     const [i] = await rows<{ at: string }>(
@@ -524,9 +526,22 @@ export async function interventionWater(
                 FROM water_items w, u
                 WHERE u.g IS NOT NULL AND ST_DWithin(w.geom::geography, u.g::geography, coalesce(${zntM}::float8, 0) + 200)) AS water`,
     );
+    // ZNT bâtiments (#222) : la plus exigeante des produits, par catégorie.
+    const receptorWidths = strictestZnt(checks.map((c) => (c.receptorZnt ?? []) as ZntDistance[]));
+    const buildings = receptorWidths.length
+      ? await buildingsBand(
+          tx,
+          sql`(SELECT ST_Union(coalesce(p.working_zone,
+                (SELECT v.shape FROM land_parcel_versions v WHERE v.land_parcel_id = p.ref_id AND v.valid @> ${i.at}::timestamptz LIMIT 1)))
+               FROM intervention_parameters p WHERE p.intervention_id = ${interventionId} AND p.role = 'target')`,
+          i.at,
+          receptorWidths,
+        )
+      : null;
     return {
       zntM,
       buffer: r?.buffer ?? null,
+      ...(buildings ? { buildings } : {}),
       water: {
         type: "FeatureCollection" as const,
         features: (r?.water ?? []).map(({ geometry, ...properties }) => ({ type: "Feature" as const, geometry, properties })),

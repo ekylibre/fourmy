@@ -132,6 +132,48 @@ describe.skipIf(!url)("ZNT bâtiments dans le contrôle phyto (intégration)", (
     expect(items.find((p) => p.id === houseId)?.version.usage).toBe("dwelling");
   });
 
+  it("Z7 et Z8 : zone réduite (bâtiment, puis eau et bâtiment), enregistrée ; surface, registre et carte suivent", async () => {
+    const widths = [{ category: "farm_dwelling", distanceM: 10 }];
+    const at = "2025-06-10T08:00:00Z";
+    const reduce = async (body: object) => (await (await send("POST", "/phyto/znt/reduce", body)).json()) as { targets: { parcelId: string; zone: { type: string } | null; areaM2: number; removedM2: number; fromM2: number }[] };
+    const one = (await reduce({ at, targets: [{ kind: "land_parcel", id: parcelId }], zntWaterM: null, receptorZnt: widths })).targets[0]!;
+    expect(one.zone?.type).toBe("MultiPolygon");
+    expect(one.fromM2).toBeGreaterThan(10_200);
+    expect(one.removedM2).toBeGreaterThan(5);
+    expect(one.areaM2).toBe(one.fromM2 - one.removedM2);
+    // Rien à retirer : ZNT de 3 m, la maison est à ~8 m.
+    expect((await reduce({ at, targets: [{ kind: "land_parcel", id: parcelId }], zntWaterM: null, receptorZnt: [{ category: "farm_dwelling", distanceM: 3 }] })).targets[0]).toMatchObject({ zone: null, removedM2: 0 });
+    // Z8 : un ruisseau le long du bord ouest, ZNT eau de 5 m : les deux bandes partent.
+    await sql`INSERT INTO water_items (id, farm_id, kind, name, ditch, geom)
+              VALUES ('TEST-ZNT-RU', ${farmId}, 'line', 'Ru d''essai', false, ST_GeomFromText('LINESTRING(0.49995 44.7995, 0.49995 44.8015)', 4326))`;
+    const both = (await reduce({ at, targets: [{ kind: "land_parcel", id: parcelId }], zntWaterM: 5, receptorZnt: widths })).targets[0]!;
+    expect(both.removedM2).toBeGreaterThan(one.removedM2 + 100);
+
+    // Enregistrée avec la marque : surface travaillée, registre et carte.
+    const id = crypto.randomUUID();
+    await send("POST", "/interventions", { id, procedure: "spraying" });
+    const mark = { at, waterM: 5, receptorZnt: widths, fromM2: both.fromM2 };
+    const done = await send("POST", `/interventions/${id}/complete`, spraying({ targets: [{ kind: "land_parcel", id: parcelId, workingZone: both.zone, workedAreaM2: both.areaM2, zntReduction: mark }] }));
+    expect(done.status).toBe(200);
+    const saved = (await done.json()).intervention;
+    expect(saved.targets[0]).toMatchObject({ workedAreaM2: both.areaM2, zntReduction: mark });
+    // Zone réduite : la ZNT bâtiments est respectée.
+    const zb = saved.compliance.checks[0].indicators.find((i: { code: string }) => i.code === "znt_buildings");
+    expect(zb.level).toBe("ok");
+    const [reg] = await sql<{ area_m2: string }[]>`SELECT area_m2 FROM phyto_register WHERE intervention_id = ${id}`;
+    expect(Number(reg!.area_m2)).toBe(both.areaM2);
+    // Zone réduite : l'habitation de la ferme est hors de la zone traitée.
+    const map = await (await send("GET", `/interventions/${id}/water`)).json();
+    expect(map.buildings.band).toBeNull();
+    expect(map.buildings.receptors.features).toEqual([]);
+    // Saisie en cours sur la parcelle entière : bande bâtiments et maison en cause.
+    const draft = await (await send("POST", "/phyto/water/buffer", { targets: [{ kind: "land_parcel", id: parcelId }], at, receptorZnt: widths })).json();
+    expect(draft.buffer).toBeNull();
+    expect(draft.buildings.band.type).toMatch(/Polygon/);
+    expect(draft.buildings.receptors.features).toHaveLength(1);
+    expect((await send("POST", "/phyto/water/buffer", { targets: [], at })).status).toBe(400);
+  });
+
   it("Z11 : bâtiments non chargés : information, distance non vérifiée", async () => {
     await sql`DELETE FROM znt_syncs WHERE farm_id = ${farmId}`;
     await sql`DELETE FROM place_versions WHERE place_id = ${houseId}`;

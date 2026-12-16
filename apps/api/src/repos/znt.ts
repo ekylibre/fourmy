@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
-import { isHighCrop, isSprayer, ZNT_RULES_VERSION, zntSettingsOf, type DomainCtx, type FarmZntSettings, type ZntCategory } from "@fourmy/domain";
+import { isHighCrop, isSprayer, ZNT_RULES_VERSION, ZNT_TOLERANCE_M, zntSettingsOf, type DomainCtx, type FarmZntSettings, type ZntCategory } from "@fourmy/domain";
 import { expand, fetchReceptors, type Bounds, type IgnReceptor } from "@fourmy/geo-ign";
 import type { FarmZntSettingsDto, FarmZntSettingsResponse, ReceptorCategory, ZntOverrideWrite, ZntReceptors, ZntReceptorWrite } from "@fourmy/contracts";
 import { NotFound } from "../routes/helpers.js";
@@ -315,4 +315,116 @@ export async function zntCheckContext(tx: Tx, body: ZntCheckBody, at: string) {
     driftFor,
     highCrop: (lineage: string[] | null, activityId: string | null) => isHighCrop(lineage, activityId ? settings.highCropActivities[activityId] : undefined),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Bandes de ZNT et zone travaillée réduite (lot ZB3, conception §6.2)
+// ---------------------------------------------------------------------------
+
+type ZntWidth = { category: ZntCategory; distanceM: number };
+
+/** La réduction coupe un peu au-delà de la ZNT : la zone gardée repasse le contrôle (tolérance ZNT_TOLERANCE_M). */
+const CUT_MARGIN_M = 0.2;
+
+/** Distances par catégorie en table SQL (VALUES), pour joindre aux récepteurs. */
+function widthsSql(widths: ZntWidth[]): SQL {
+  return sql`(VALUES ${sql.join(widths.map((w) => sql`(${w.category}::text, ${w.distanceM}::float8)`), sql`, `)}) AS d(category, distance_m)`;
+}
+
+/**
+ * Bande bâtiments d'une zone (géométrie SQL) : la partie de la zone à moins
+ * de sa ZNT d'un bâtiment, et les bâtiments en cause (GeoJSON).
+ */
+export async function buildingsBand(tx: Tx, zone: SQL, at: string, widths: ZntWidth[]): Promise<{ band: unknown; receptors: { type: "FeatureCollection"; features: unknown[] } }> {
+  const useful = widths.filter((w) => w.distanceM > 0);
+  if (!useful.length) return { band: null, receptors: { type: "FeatureCollection", features: [] } };
+  const [r] = await rows<{ band: unknown; receptors: { category: string; label: string | null; distance_m: number; geometry: unknown }[] | null }>(
+    tx,
+    sql`WITH u AS (SELECT ${zone} AS g),
+             c AS (SELECT r.category, r.label, r.geom, d.distance_m
+                   FROM ${receptorsAtSql(at)} r JOIN ${widthsSql(useful)} USING (category), u
+                   WHERE u.g IS NOT NULL AND r.geom && ST_Expand(u.g, 0.0013)
+                     AND ST_DWithin(r.geom::geography, u.g::geography, d.distance_m - ${ZNT_TOLERANCE_M}::float8)),
+             b AS (SELECT ST_Union(ST_Buffer(c.geom::geography, c.distance_m)::geometry) AS g FROM c)
+        SELECT (SELECT ST_AsGeoJSON(x.g, 7)::json
+                FROM u, b, LATERAL (SELECT ST_CollectionExtract(ST_Intersection(u.g, b.g), 3) AS g) x
+                WHERE b.g IS NOT NULL AND NOT ST_IsEmpty(x.g)) AS band,
+               (SELECT json_agg(json_build_object('category', c.category, 'label', c.label, 'distance_m', c.distance_m, 'geometry', ST_AsGeoJSON(c.geom, 7)::json)) FROM c) AS receptors`,
+  );
+  return {
+    band: r?.band ?? null,
+    receptors: {
+      type: "FeatureCollection",
+      features: (r?.receptors ?? []).map(({ geometry, distance_m, ...p }) => ({ type: "Feature", geometry, properties: { ...p, zntM: distance_m } })),
+    },
+  };
+}
+
+export interface ZntReduceTarget {
+  id: string;
+  kind: string;
+  workingZone?: unknown;
+}
+
+/**
+ * Zone travaillée réduite de chaque parcelle : zone (de travail, sinon la
+ * parcelle à la date) moins la bande d'eau (hors fossés) et les bandes des
+ * bâtiments. Les miettes de moins de 1 m² sont retirées ; `zone` est null
+ * quand rien n'est retiré.
+ */
+export async function reduceZonesTx(tx: Tx, targets: readonly ZntReduceTarget[], at: string, waterM: number | null, widths: ZntWidth[]) {
+  const useful = widths.filter((w) => w.distanceM > 0);
+  const out: { parcelId: string; zone: unknown; areaM2: number; removedM2: number; fromM2: number }[] = [];
+  for (const t of targets.filter((t) => t.kind === "land_parcel")) {
+    const [r] = await rows<{ zone: unknown; area: number | null; from_area: number | null }>(
+      tx,
+      sql`WITH z AS (SELECT ST_MakeValid(${treatedZoneSql(t, at)}) AS g),
+               bands AS (
+                 SELECT ST_Buffer(w.geom::geography, ${waterM ?? 0}::float8 + ${CUT_MARGIN_M}::float8)::geometry AS g
+                 FROM water_items w, z
+                 WHERE ${waterM ?? 0}::float8 > 0 AND NOT w.ditch AND w.geom && ST_Expand(z.g, 0.002)
+                   AND ST_DWithin(w.geom::geography, z.g::geography, ${waterM ?? 0}::float8)
+                 ${
+                   useful.length
+                     ? sql`UNION ALL
+                 SELECT ST_Buffer(r.geom::geography, d.distance_m + ${CUT_MARGIN_M}::float8)::geometry
+                 FROM ${receptorsAtSql(at)} r JOIN ${widthsSql(useful)} USING (category), z
+                 WHERE r.geom && ST_Expand(z.g, 0.0013) AND ST_DWithin(r.geom::geography, z.g::geography, d.distance_m)`
+                     : sql``
+                 }),
+               cut AS (SELECT CASE WHEN (SELECT count(*) FROM bands) = 0 THEN NULL
+                                   ELSE ST_CollectionExtract(ST_Difference(z.g, (SELECT ST_Union(g) FROM bands)), 3) END AS g FROM z),
+               kept AS (SELECT ST_Multi(ST_Union(d.geom)) AS g
+                        FROM cut, LATERAL ST_Dump(cut.g) d
+                        WHERE ST_Area(d.geom::geography) >= 1)
+          SELECT CASE WHEN cut.g IS NULL THEN NULL ELSE ST_AsGeoJSON(coalesce(kept.g, 'MULTIPOLYGON EMPTY'::geometry), 7)::json END AS zone,
+                 CASE WHEN cut.g IS NULL THEN NULL ELSE coalesce(ST_Area(kept.g::geography), 0) END AS area,
+                 (SELECT ST_Area(g::geography) FROM z) AS from_area
+          FROM cut, kept`,
+    );
+    const fromM2 = Math.round(r?.from_area ?? 0);
+    const areaM2 = r?.zone ? Math.round(r.area ?? 0) : fromM2;
+    // Rien de retiré (moins de 1 m²) : la zone d'origine reste.
+    const removed = fromM2 - areaM2;
+    out.push({ parcelId: t.id, zone: removed >= 1 ? r!.zone : null, areaM2: removed >= 1 ? areaM2 : fromM2, removedM2: Math.max(0, removed >= 1 ? removed : 0), fromM2 });
+  }
+  return out;
+}
+
+export async function reduceZones(db: Database, farmId: string, body: { at: string; targets: ZntReduceTarget[]; zntWaterM: number | null; receptorZnt: ZntWidth[] }) {
+  return withFarm(db, farmId, async (tx) => ({ targets: await reduceZonesTx(tx, body.targets, body.at, body.zntWaterM, body.receptorZnt) }));
+}
+
+/** Union des zones traitées d'une saisie (zones de travail, sinon parcelles à la date). */
+export function targetsUnionSql(targets: readonly ZntReduceTarget[], at: string): SQL | null {
+  const parcels = targets.filter((t) => t.kind === "land_parcel");
+  if (!parcels.length) return null;
+  return sql`(SELECT ST_Union(g) FROM unnest(ARRAY[${sql.join(parcels.map((t) => treatedZoneSql(t, at)), sql`, `)}]::geometry[]) AS g)`;
+}
+
+/** Bande bâtiments d'une saisie en cours (carte du formulaire). */
+export async function draftBuildingsBand(db: Database, farmId: string, targets: readonly ZntReduceTarget[], at: string, widths: ZntWidth[]) {
+  const zone = targetsUnionSql(targets, at);
+  if (!zone) return null;
+  return withFarm(db, farmId, (tx) => buildingsBand(tx, zone, at, widths));
 }

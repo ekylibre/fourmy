@@ -87,3 +87,31 @@ export interface FarmZntSettingsResponse {
   /** Texte appliqué par les règles. */
   rulesVersion: string;
 }
+
+const zntWidth = z.object({ category: z.enum(["dwelling", "farm_dwelling", "vulnerable", "livestock", "other"]), distanceM: z.number().min(0).max(200) });
+
+/** Zone travaillée réduite (POST /phyto/znt/reduce) : parcelles d'une saisie, largeurs retenues par le contrôle. */
+export const zntReduceRequest = z.object({
+  at: isoDateTime,
+  targets: z.array(z.object({ kind: z.string(), id: z.string().uuid(), workingZone: z.unknown().optional() })).min(1).max(500),
+  zntWaterM: z.number().positive().max(500).nullable(),
+  receptorZnt: z.array(zntWidth).max(10).default([]),
+});
+export type ZntReduceRequest = z.infer<typeof zntReduceRequest>;
+
+export interface ZntReduceResult {
+  targets: {
+    parcelId: string;
+    /** Zone réduite (MultiPolygon) ; null quand rien n'est à retirer. */
+    zone: unknown;
+    areaM2: number;
+    removedM2: number;
+    fromM2: number;
+  }[];
+}
+
+/** Bande bâtiments d'une intervention : partie des zones traitées dans une ZNT bâtiments, et les bâtiments en cause. */
+export interface ZntBuildingsMap {
+  band: unknown;
+  receptors: { type: "FeatureCollection"; features: unknown[] };
+}

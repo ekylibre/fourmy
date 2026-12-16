@@ -13,7 +13,7 @@
  * (`ephy_wheat`…) qui la contient.
  */
 
-import { isHighCrop, receptorZnt, strictestZnt, ZNT_CATEGORY_LABELS, type FarmZntSettings, type ZntCategory, type ZntDistance } from "./znt-rules.js";
+import { isHighCrop, receptorZnt, strictestZnt, ZNT_CATEGORY_LABELS, type FarmZntSettings, type ZntCategory, type ZntDistance, ZNT_TOLERANCE_M } from "./znt-rules.js";
 
 export type ComplianceLevel = "ok" | "info" | "warning" | "danger";
 export type ComplianceCode = "authorization" | "organic" | "dose" | "applications" | "znt" | "dar" | "reentry" | "applicator" | "znt_buildings";
@@ -411,7 +411,7 @@ function buildingsIndicator(input: TreatmentCheckInput, product: PhytoProductRef
   for (const { p, d } of perParcel) {
     for (const z of d) {
       const near = p.receptors?.find((r) => r.category === z.category);
-      if (near && near.distanceM < z.distanceM) {
+      if (near && near.distanceM < z.distanceM - ZNT_TOLERANCE_M) {
         const what = near.label ? `${ZNT_CATEGORY_LABELS[z.category]} « ${near.label} »` : ZNT_CATEGORY_LABELS[z.category];
         breaches.push(`${what} ${fmtM(near.distanceM)} ${p.name}, ZNT de ${z.distanceM} m (${z.reason})`);
       }
