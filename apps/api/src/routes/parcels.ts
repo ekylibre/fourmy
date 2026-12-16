@@ -1,10 +1,11 @@
 import { Hono } from "hono";
-import { landParcelWrite, nameInput, parcelCreateFromMap, parcelRename, plantingRename, productionRename } from "@fourmy/contracts";
+import { landParcelWrite, nameInput, namingApply, namingPreviewQuery, namingSettings, parcelCreateFromMap, parcelRename, plantingRename, productionRename } from "@fourmy/contracts";
 import { createParcelFromMap, identifyPoint, parcelSheet, refreshReferences } from "../repos/parcel-sheet.js";
 import { requireOwner, type Env } from "../context.js";
 import { db } from "../db.js";
 import { listParcelsAt, listParcelNames, createParcel, versionParcel } from "../repos/parcels.js";
 import { parcelRenamePreview, productionRenamePreview, renameParcel, renamePlanting, renameProduction } from "../repos/naming.js";
+import { applyNaming, getNamingSettings, namingPreview, putNamingSettings } from "../repos/naming-settings.js";
 import { parcelItinerary } from "../repos/itinerary.js";
 import { landscapeFeatures } from "../repos/landscape-features.js";
 import { atOrNow, BadRequest, domainCtx, intQuery, problem, uuidParam } from "./helpers.js";
@@ -97,6 +98,23 @@ export const parcelRoutes = new Hono<Env>()
     const parsed = plantingRename.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.issues[0]?.message);
     return c.json(await renamePlanting(db(), c.get("farmId"), domainCtx(c), uuidParam(c, "id"), parsed.data.name));
+  })
+  // Convention de nommage (lot RN6) : lire, enregistrer, aperçu d'un modèle, application.
+  .get("/farm/settings/naming", async (c) => c.json(await getNamingSettings(db(), c.get("farmId"))))
+  .put("/farm/settings/naming", requireOwner, async (c) => {
+    const parsed = namingSettings.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 422, "Modèle invalide", parsed.error.issues[0]?.message);
+    return c.json(await putNamingSettings(db(), c.get("farmId"), domainCtx(c), parsed.data));
+  })
+  .get("/farm/settings/naming/preview", async (c) => {
+    const parsed = namingPreviewQuery.safeParse({ sector: c.req.query("sector"), production: c.req.query("production"), planting: c.req.query("planting") });
+    if (!parsed.success) return problem(c, 422, "Modèle invalide", parsed.error.issues[0]?.message);
+    return c.json(await namingPreview(db(), c.get("farmId"), parsed.data, parisToday()));
+  })
+  .post("/farm/settings/naming/apply", requireOwner, async (c) => {
+    const parsed = namingApply.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return problem(c, 400, "Corps invalide", parsed.error.issues[0]?.message);
+    return c.json(await applyNaming(db(), c.get("farmId"), domainCtx(c), parsed.data));
   });
 
 /** Date du jour à Paris (AAAA-MM-JJ). */

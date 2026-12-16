@@ -127,3 +127,40 @@ export type PlantingRename = z.infer<typeof plantingRename>;
 /** Résultat d'un renommage : noms changés. */
 export const renameResult = z.object({ renamed: z.number().int() });
 export type RenameResult = z.infer<typeof renameResult>;
+
+// --- Convention de nommage (lot RN6) ---------------------------------------------
+
+/** Modèles à essayer pour une filière (aperçu) ; absent : celui de la ferme. */
+export const namingPreviewQuery = z.object({
+  sector: z.enum(NAMING_SECTORS),
+  production: template("production").optional(),
+  planting: template("planting").optional(),
+});
+export type NamingPreviewQuery = z.infer<typeof namingPreviewQuery>;
+
+/**
+ * Aperçu d'un changement de convention (besoins F27, F32) : exemples, puis
+ * les noms par défaut qui changeraient, groupés par parcelle. Cochés : la
+ * campagne en cours et les suivantes ; les campagnes passées ne le sont pas.
+ */
+export const namingPreview = z.object({
+  sector: z.enum(NAMING_SECTORS),
+  examples: z.array(z.object({ from: z.string().nullable(), to: z.string() })),
+  parcels: z.array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      campaigns: renamePreview.shape.campaigns,
+      plantings: z.array(renamePreviewPlanting),
+    }),
+  ),
+  total: z.number().int(),
+});
+export type NamingPreview = z.infer<typeof namingPreview>;
+
+/** Appliquer la convention enregistrée aux cultures et plantations cochées. */
+export const namingApply = z.object({
+  productions: z.array(z.string().uuid()).max(20000).default([]),
+  plantings: z.array(z.string().uuid()).max(20000).default([]),
+});
+export type NamingApply = z.input<typeof namingApply>;

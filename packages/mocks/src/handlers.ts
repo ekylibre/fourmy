@@ -481,6 +481,16 @@ export const handlers = [
   http.patch(`*${base}/lots/:id/age-account`, async ({ params, request }) =>
     HttpResponse.json({ lotId: params.id, ...((await request.json()) as object) }),
   ),
+  // Convention de nommage (issue #221) : modèles par défaut, aucun nom à changer.
+  http.get(`*${base}/farm/settings/naming`, () =>
+    HttpResponse.json({
+      fieldCrops: { production: "{parcel} - {activity} - {campaign}" },
+      vine: { production: "{parcel} - {activity}", planting: "{production} - {variety} {plantingYear}" },
+    }),
+  ),
+  http.get(`*${base}/farm/settings/naming/preview`, ({ request }) =>
+    HttpResponse.json({ sector: new URL(request.url).searchParams.get("sector") ?? "fieldCrops", examples: [], parcels: [], total: 0 }),
+  ),
   http.get(`*${base}/farm/settings/vine`, () =>
     HttpResponse.json({
       rateKgPerHl: null,

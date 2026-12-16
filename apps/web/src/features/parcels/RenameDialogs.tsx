@@ -28,7 +28,7 @@ function useRenamed(onClose: () => void) {
 }
 
 /** Cases cochées : celles proposées par l'aperçu, modifiées par l'utilisateur (gardées d'un aperçu à l'autre). */
-function useChecks(preview: RenamePreview | undefined) {
+export function useChecks(preview: Pick<RenamePreview, "campaigns" | "plantings"> | undefined) {
   const [overrides, setOverrides] = useState<Map<string, boolean>>(new Map());
   const defaults = useMemo(() => {
     const m = new Map<string, boolean>();
