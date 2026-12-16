@@ -67,6 +67,7 @@ import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
 import { ReceptionFields, receptionBody, receptionDraft, receptionShares } from "./ReceptionFields";
 import { CellarFields, cellarBody, cellarDraft, cellarTargets, type CellarDraft } from "./CellarFields";
 import { HarvestProducts } from "./HarvestProducts";
+import { parcelOptionsFilter, useParcelIndex } from "../parcels/parcelSearch";
 import type { Activity, InterventionWeather, MixtureDose } from "@fourmy/contracts";
 import type { FeatureCollection, Geometry } from "geojson";
 import { SprayingConditions, WeatherFields, type WeatherRequestDraft } from "../weather/Weather";
@@ -256,6 +257,8 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
     snapshot.landParcels.map((p) => [p.id, { id: p.id, name: p.name, shape: p.version.shape as unknown as import("@fourmy/carto").Area, areaM2: p.version.areaM2 }]),
   );
   const treatedM2 = treatedAreaM2(parcels, parcelShapes, targetExtras);
+  // Recherche des cibles par nom de parcelle, de culture ou de plantation (issue #221).
+  const parcelIndex = useParcelIndex(farmId);
   // Activité des parcelles choisies (production de la campagne) : désigne la culture contrôlée.
   const activities = useActivities(farmId, Number(snapshot.at.slice(0, 4)));
   const phytoArticles = usePhytoArticles(farmId);
@@ -1044,6 +1047,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
                   <MultiSelect
                     aria-label="Parcelles"
                     searchable
+                    filter={parcelOptionsFilter(parcelIndex)}
                     selectFirstOptionOnChange
                     data={snapshot.landParcels.map((p) => ({ value: p.id, label: targetLabel(p.name, area(p.version.areaM2), snapshot.productions.filter((x) => x.landParcelId === p.id)) }))}
                     value={parcels}

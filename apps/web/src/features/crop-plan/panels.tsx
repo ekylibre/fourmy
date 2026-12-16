@@ -15,6 +15,7 @@ import { api, farmPath } from "../../app/api";
 import { ControlLight } from "../certification/controls";
 import { cropPlanKeys, useCropPlanVersion } from "./queries";
 import { RenameParcelDialog, RenameProductionDialog } from "../parcels/RenameDialogs";
+import { parcelMatcher, useParcelIndex } from "../parcels/parcelSearch";
 import { addSecondary, assignMain, clearParcels, markFallow, setCover, type CropPlanEditor } from "./useCropPlanEditor";
 
 /** Saisie numérique (« 112,5 », 112.5) → nombre ; null si vide ou invalide. */
@@ -91,7 +92,11 @@ export function ParcelsPanel({
   const existing = new Map(context.parcels.map((p) => [`p:${p.id}`, p]));
   const sel = new Set<string>(selected);
   const todo = new Set<string>(editor.summary.unassigned.keys);
-  const parcels = editor.plan.parcels.filter((p) => filter === "all" || todo.has(p.key));
+  // Recherche par nom de parcelle, de culture ou de plantation (issue #221).
+  const [search, setSearch] = useState("");
+  const parcelIndex = useParcelIndex(farm.id);
+  const match = parcelMatcher(parcelIndex, search);
+  const parcels = editor.plan.parcels.filter((p) => (filter === "all" || todo.has(p.key)) && (!match || match(p.key.startsWith("p:") ? p.key.slice(2) : "", p.name)));
   const toggle = (key: CropPlanParcelKey) => onSelect(sel.has(key) ? selected.filter((k) => k !== key) : [...selected, key]);
   // Reconduction (lot AS5) : parcelles de l'an passé proposées pour la campagne.
   const carried = new Map(context.parcels.filter((p) => p.carryOver).map((p) => [`p:${p.id}`, p.sourceName ?? p.name]));
@@ -119,6 +124,7 @@ export function ParcelsPanel({
           </Button>
         </Group>
       </Group>
+      <TextInput size="xs" aria-label="Chercher une parcelle" placeholder="Chercher une parcelle, une culture, un cépage…" value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
       {excluded.length > 0 && (
         <Paper withBorder p="xs" aria-label="Parcelles non reconduites">
           <Group justify="space-between" gap="xs">

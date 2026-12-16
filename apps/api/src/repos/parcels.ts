@@ -47,9 +47,21 @@ const selectVersion = (alias = "v") => sql`
  * Noms de toutes les parcelles de la ferme, quelle que soit la date : pour
  * afficher les cibles d'interventions d'autres dates que celle de la frise.
  */
-export async function listParcelNames(db: Database, farmId: string): Promise<{ id: string; name: string }[]> {
+export async function listParcelNames(db: Database, farmId: string): Promise<{ id: string; name: string; aliases: string[] }[]> {
+  // Alias (issue #221, recherche F24) : noms des cultures de la campagne en cours
+  // et des suivantes (la saison viticole commence en novembre : année civile
+  // ou suivante), et des plantations en place.
   return withFarm(db, farmId, async (tx) =>
-    (await tx.execute(sql`SELECT id, name FROM land_parcels ORDER BY name`)) as unknown as { id: string; name: string }[],
+    (await tx.execute(sql`
+      SELECT lp.id, lp.name,
+             coalesce((SELECT array_agg(DISTINCT n ORDER BY n) FROM (
+                 SELECT p.name AS n FROM productions p JOIN campaigns c ON c.id = p.campaign_id
+                 WHERE p.land_parcel_id = lp.id AND c.year >= extract(year FROM current_date)::int
+                 UNION
+                 SELECT vp.name FROM vine_plantings vp
+                 JOIN vine_planting_versions ver ON ver.planting_id = vp.id AND upper_inf(ver.valid) AND ver.status = 'planted'
+                 WHERE ver.land_parcel_id = lp.id AND vp.name IS NOT NULL) a), '{}') AS aliases
+      FROM land_parcels lp ORDER BY lp.name`)) as unknown as { id: string; name: string; aliases: string[] }[],
   );
 }
 

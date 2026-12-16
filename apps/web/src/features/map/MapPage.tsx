@@ -16,6 +16,7 @@ import { MapBoundary } from "../../components/MapBoundary";
 import { ParcelMap, type Basemap } from "./ParcelMap";
 import { ParcelDelays } from "./ParcelDelays";
 import { RenameParcelDialog } from "../parcels/RenameDialogs";
+import { parcelOptionsFilter, useParcelIndex } from "../parcels/parcelSearch";
 import { indexColor } from "@fourmy/contracts";
 import { byParcel, imageFor, useParcelIndicesAt, useRemoteSensingStatus, useSatelliteLayer, useVegetationIndex } from "../remote-sensing/remote-sensing";
 import { ParcelIndex, SatelliteControl } from "../remote-sensing/SatelliteControl";
@@ -37,6 +38,8 @@ export function MapPage() {
   const [equipment, setEquipment] = useState<string | null>(null);
   const [showTrack, setShowTrack] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  // Recherche d'une parcelle par son nom, ou celui d'une culture ou d'une plantation (issue #221).
+  const parcelIndex = useParcelIndex(farm.id);
   const [showLandscape, setShowLandscape] = useState(true);
   // Couches viticoles (lot VI6) : cépage, âge, produit, d'après les plantations du CVI.
   const vine = useVineLayers(farm.id, day);
@@ -231,6 +234,16 @@ export function MapPage() {
               </Paper>
             )}
             <SatelliteControl farmId={farm.id} enabled={rsEnabled} data={rs.data} layer={sat} onChange={setSat} index={idx} onIndexChange={setIdx} />
+            <Select
+              aria-label="Chercher une parcelle"
+              placeholder="Chercher une parcelle, une culture, un cépage…"
+              searchable
+              clearable
+              data={(layers?.parcels.features ?? []).map((f) => ({ value: String(f.properties!.id), label: String(f.properties!.name) }))}
+              filter={parcelOptionsFilter(parcelIndex)}
+              value={selected ? String(selected.id) : null}
+              onChange={(id) => setSelected((layers?.parcels.features.find((f) => String(f.properties!.id) === id)?.properties as Record<string, unknown> | undefined) ?? null)}
+            />
             {selected && (
               <Paper p="md">
                 <Title order={4}>{String(selected.name)}</Title>

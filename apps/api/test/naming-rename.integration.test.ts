@@ -163,4 +163,14 @@ describe.skipIf(!url)("renommage : parcelle, culture, plantation (intégration)"
     expect(await nameOf("productions", vineProduction)).toBe("Vigne Bernessard");
     await sql`UPDATE farm_settings SET naming = '{}' WHERE farm_id = ${owner.farmId}`;
   });
+
+  it("R10 : les noms de parcelles portent en alias les cultures en cours et les plantations en place", async () => {
+    const res = await api("/land-parcels/names");
+    const items = ((await res.json()) as { items: { id: string; name: string; aliases: string[] }[] }).items;
+    const mine = items.find((p) => p.id === parcel)!;
+    expect(mine.aliases).toEqual(expect.arrayContaining([await nameOf("productions", vineProduction), await nameOf("vine_plantings", merlot)]));
+    expect(mine.aliases.some((a) => /merlot/i.test(a))).toBe(true);
+    // Campagne passée : pas d'alias.
+    expect(mine.aliases).not.toContain(await nameOf("productions", pastProduction));
+  });
 });

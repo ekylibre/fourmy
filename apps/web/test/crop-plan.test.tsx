@@ -133,6 +133,22 @@ describe("assolement", () => {
     expect(within(table).getByRole("checkbox", { name: `Choisir ${G!.name}` })).toBeInTheDocument();
   });
 
+  it("R10 : chercher « merlot » garde la parcelle dont une plantation porte ce cépage (issue #221)", async () => {
+    const user = userEvent.setup();
+    cropPlanServer();
+    server.use(
+      http.get(`*/api/v1/farms/${FARM}/land-parcels/names`, () =>
+        HttpResponse.json({ items: demoLandParcelsAt.map((p) => ({ id: p.id, name: p.name, aliases: p.id === R!.id ? [`${p.name} - Vigne - Merlot 2024`] : [] })) }),
+      ),
+    );
+    renderApp(`/f/${FARM}/crop-plan/2027`);
+    await user.click(await screen.findByRole("button", { name: "Préparer l'assolement 2027" }));
+    const table = await screen.findByRole("table", { name: "Parcelles de l'assolement" });
+    await user.type(screen.getByRole("textbox", { name: "Chercher une parcelle" }), "MERLOT");
+    expect(await within(table).findByRole("checkbox", { name: `Choisir ${R!.name}` })).toBeInTheDocument();
+    expect(within(table).queryByRole("checkbox", { name: `Choisir ${G!.name}` })).not.toBeInTheDocument();
+  });
+
   it("prévisions : défauts affichés avec leur source, rendement saisi enregistré avec l'affectation", async () => {
     const user = userEvent.setup();
     const { saves } = cropPlanServer();

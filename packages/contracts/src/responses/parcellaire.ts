@@ -45,6 +45,8 @@ export const landParcelsNamesResponse = z.object({
     z.object({
       id: z.string(),
       name: z.string(),
+      /** Noms des cultures de la campagne en cours et des suivantes, des plantations en place (issue #221). */
+      aliases: z.array(z.string()).optional(),
     }),
   ),
 });
