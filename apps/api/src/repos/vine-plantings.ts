@@ -21,6 +21,8 @@ type Row = {
   cadastral_ref: string;
   order_no: string;
   source: VinePlanting["source"];
+  name: string | null;
+  name_mode: VinePlanting["nameMode"];
   land_parcel_id: string | null;
   area_m2: string;
   variety_code: string | null;
@@ -43,7 +45,7 @@ type Row = {
 };
 
 const SELECT = sql`
-  SELECT p.id, v.id AS version_id, p.cadastral_ref, p.order_no, p.source,
+  SELECT p.id, v.id AS version_id, p.cadastral_ref, p.order_no, p.source, p.name, p.name_mode,
          v.land_parcel_id, v.area_m2, v.variety_code, v.variety_label, v.color,
          v.rootstock_code, v.rootstock_label, v.product_code, v.product_label, v.cru,
          v.planted_on::text, v.planting_campaign, v.plant_spacing_cm, v.row_spacing_cm, v.motive,
@@ -88,6 +90,8 @@ function toPlanting(r: Row, rule?: FarmRule): VinePlanting {
     cadastralRef: r.cadastral_ref,
     orderNo: r.order_no,
     source: r.source,
+    name: r.name,
+    nameMode: r.name_mode,
     validFrom: iso(r.valid_from)!,
     validTo: iso(r.valid_to),
     densityPerHa: plantingDensity(a.rowSpacingCm, a.plantSpacingCm),

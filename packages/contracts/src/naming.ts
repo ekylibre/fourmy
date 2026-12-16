@@ -1,0 +1,70 @@
+import { z } from "zod";
+
+/**
+ * Noms des cultures et des plantations (issue #221,
+ * claudedocs/conception_renommage_parcelles.md). Le rendu des modèles est
+ * fait par la base (fonction `fourmy_naming_render`) ; ce module décrit les
+ * modèles, leurs variables et les échanges de l'API de renommage.
+ */
+
+/** Filières qui ont leur convention : grandes cultures (et toute famille autre que la vigne), vigne. */
+export const NAMING_SECTORS = ["fieldCrops", "vine"] as const;
+export type NamingSector = (typeof NAMING_SECTORS)[number];
+
+/** Ce que nomme un modèle. */
+export const NAMING_KINDS = ["production", "planting"] as const;
+export type NamingKind = (typeof NAMING_KINDS)[number];
+
+/** Variables d'un modèle, par ce qu'il nomme (clé technique → libellé à l'écran). */
+export const NAMING_VARIABLES: Record<NamingKind, Record<string, string>> = {
+  production: {
+    parcel: "parcelle",
+    activity: "activité",
+    campaign: "campagne",
+    sowingDate: "date de semis",
+  },
+  planting: {
+    production: "culture",
+    parcel: "parcelle",
+    activity: "activité",
+    variety: "cépage",
+    plantingYear: "année de plantation",
+    rootstock: "porte-greffe",
+    product: "produit",
+  },
+};
+
+export const NAMING_TEMPLATE_MAX = 200;
+
+/** Erreur d'un modèle, ou null s'il est valide (besoins F31). */
+export function namingTemplateError(template: string, kind: NamingKind): string | null {
+  const t = template.trim();
+  if (!t) return "Le modèle est vide.";
+  if (t.length > NAMING_TEMPLATE_MAX) return `Le modèle dépasse ${NAMING_TEMPLATE_MAX} caractères.`;
+  const keys = [...t.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]!);
+  if (!keys.length) return "Le modèle doit contenir au moins une variable, par exemple {parcel}.";
+  const allowed = NAMING_VARIABLES[kind];
+  const unknown = keys.filter((k) => !(k in allowed));
+  if (unknown.length) return `Variable inconnue : ${unknown.map((k) => `{${k}}`).join(", ")}.`;
+  if (/[{}]/.test(t.replace(/\{[A-Za-z]+\}/g, ""))) return "Accolade sans variable.";
+  return null;
+}
+
+const template = (kind: NamingKind) =>
+  z.string().superRefine((t, ctx) => {
+    const error = namingTemplateError(t, kind);
+    if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, message: error });
+  });
+
+/** Convention de nommage de la ferme ; une clé absente vaut le modèle par défaut. */
+export const namingSettings = z.object({
+  fieldCrops: z.object({ production: template("production") }),
+  vine: z.object({ production: template("production"), planting: template("planting") }),
+});
+export type NamingSettings = z.infer<typeof namingSettings>;
+
+export const nameMode = z.enum(["default", "manual"]);
+export type NameMode = z.infer<typeof nameMode>;
+
+/** Nom saisi à la main (culture, plantation, parcelle). */
+export const nameInput = z.string().trim().min(1, "Le nom est vide.").max(200);

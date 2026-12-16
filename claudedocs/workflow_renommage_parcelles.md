@@ -237,4 +237,4 @@ touchées par un changement du modèle des grandes cultures.
 
 ## 6. Réalisé
 
-*(à remplir lot par lot)*
+- **RN1** (16/12) : migration `0101_naming.sql` (colonnes, convention, fonctions, déclencheurs, recopie vigne, remplissage) ; contrats (`production.name`, `vinePlanting.name`, `naming.ts`) ; schéma Drizzle de `productions` remis à niveau ; tests `naming.integration.test.ts` (6) et `vine-season` (5, non-régression) verts. Base de dev locale : 1 634 cultures et 492 plantations nommées, aucun doublon.

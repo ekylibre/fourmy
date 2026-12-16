@@ -89,6 +89,22 @@ export const productions = pgTable("productions", {
   cultivation: text("cultivation"),
   /** Activité de la ferme (migration 0011). */
   activityId: uuid("activity_id"),
+  /** Déclarée à la PAC (historique importé, migration 0062). */
+  declared: boolean("declared").notNull().default(false),
+  attrs: jsonb("attrs"),
+  /** Dates de la culture (migration 0063). */
+  startedOn: date("started_on"),
+  stoppedOn: date("stopped_on"),
+  /** Migration 0067. */
+  cycle: text("cycle"),
+  plantedOn: date("planted_on"),
+  cultivationMode: text("cultivation_mode").notNull().default("open_field"),
+  /** Migration 0069. */
+  droughtTolerant: boolean("drought_tolerant"),
+  waterSaving: text("water_saving"),
+  /** Nom : NOT NULL en base, posé par un déclencheur à la création s'il est absent (migration 0101, issue #221). */
+  name: text("name"),
+  nameMode: text("name_mode").notNull().default("default"),
   ...audit,
 });
 
