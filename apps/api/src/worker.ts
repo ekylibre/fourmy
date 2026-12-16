@@ -73,6 +73,7 @@ async function agrifoodTick(): Promise<void> {
     const r = await refreshMarketPrices(client, { base: AGRIFOOD_BASE });
     if (r.status === "loaded") console.log(`[worker] agrifood : ${r.rows} prix de marché`);
     if (r.status === "failed") console.warn(`[worker] agrifood : ${r.error}`);
+    if (r.unknownCodes?.length) console.warn(`[worker] agrifood : codes inconnus de l'API, non demandés : ${r.unknownCodes.join(", ")}`);
   } finally {
     await client.end();
   }
