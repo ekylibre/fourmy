@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { Alert, Badge, Button, Grid, Group, Paper, Stack, Table, Tabs, Text, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { ArrowLeft, Pencil, RefreshCw } from "lucide-react";
 import type { FeatureCollection, Geometry } from "geojson";
 import type { ParcelSheet } from "@fourmy/contracts";
 import { api, ApiError, farmPath } from "../../app/api";
@@ -19,6 +19,7 @@ import { CertificationBadges, ParcelCertificationsModal } from "../certification
 import { ParcelMap } from "../map/ParcelMap";
 import { SprayingConditions } from "../weather/Weather";
 import { ParcelRows } from "./ParcelRows";
+import { RenameParcelDialog } from "./RenameDialogs";
 import { useAt } from "../../app/at";
 import { PlantingsTab } from "../vine/PlantingsTab";
 import { useVineParcelSheet } from "../vine/queries";
@@ -63,6 +64,7 @@ function Sheet({ sheet: s }: { sheet: ParcelSheet }) {
   const queryClient = useQueryClient();
   const certifications = useCertifications(farm.id);
   const [certifying, setCertifying] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const owner = farm.role === "owner";
   const today = new Date().toISOString().slice(0, 10);
   const certs = (certifications.data?.items ?? []).filter((c) => c.landParcelId === s.id);
@@ -113,11 +115,17 @@ function Sheet({ sheet: s }: { sheet: ParcelSheet }) {
           </Group>
         </Stack>
         {owner && (
-          <Button variant="light" leftSection={<RefreshCw size={14} />} loading={refresh.isPending} onClick={() => refresh.mutate()}>
-            Actualiser PAC et cadastre
-          </Button>
+          <Group gap="xs">
+            <Button variant="default" leftSection={<Pencil size={14} />} onClick={() => setRenaming(true)}>
+              Renommer
+            </Button>
+            <Button variant="light" leftSection={<RefreshCw size={14} />} loading={refresh.isPending} onClick={() => refresh.mutate()}>
+              Actualiser PAC et cadastre
+            </Button>
+          </Group>
         )}
       </Group>
+      {owner && <RenameParcelDialog parcelId={s.id} name={s.name} opened={renaming} onClose={() => setRenaming(false)} />}
 
       <Tabs defaultValue={TABS.includes(new URLSearchParams(location.search).get("tab") ?? "") ? new URLSearchParams(location.search).get("tab")! : "general"} keepMounted={false}>
         <Tabs.List>

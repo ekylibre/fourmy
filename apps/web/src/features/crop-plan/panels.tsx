@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Accordion, Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper, ScrollArea, SegmentedControl, Select, Stack, Table, Text, TextInput, Textarea } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
-import { Ban, Crosshair, Eraser, Plus, Sprout } from "lucide-react";
+import { Ban, Crosshair, Eraser, Pencil, Plus, Sprout } from "lucide-react";
 import { ACTIVITY_FAMILY_LABELS, COVER_FAMILY_LABELS, COVER_KIND_LABELS, getProcedure, type ActivityFamily, type ControlFinding, type ControlSection, type CropPlanChange, type CropPlanContext, type CropPlanParcelKey, type CropPlanValidation } from "@fourmy/contracts";
 import { RETURN_INTERVALS } from "@fourmy/certification-refs";
 import { forecastsKey } from "@fourmy/domain";
@@ -14,6 +14,7 @@ import { useEcoContext } from "../economics/queries";
 import { api, farmPath } from "../../app/api";
 import { ControlLight } from "../certification/controls";
 import { cropPlanKeys, useCropPlanVersion } from "./queries";
+import { RenameParcelDialog } from "../parcels/RenameDialogs";
 import { addSecondary, assignMain, clearParcels, markFallow, setCover, type CropPlanEditor } from "./useCropPlanEditor";
 
 /** Saisie numérique (« 112,5 », 112.5) → nombre ; null si vide ou invalide. */
@@ -77,6 +78,10 @@ export function ParcelsPanel({
   editable: boolean;
 }) {
   const area = useArea();
+  const farm = useFarm();
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  // Parcelles existantes (clé « p:<id> ») : renommables par le propriétaire (issue #221).
+  const existing = new Map(context.parcels.map((p) => [`p:${p.id}`, p]));
   const sel = new Set<string>(selected);
   const todo = new Set<string>(editor.summary.unassigned.keys);
   const parcels = editor.plan.parcels.filter((p) => filter === "all" || todo.has(p.key));
@@ -140,6 +145,18 @@ export function ParcelsPanel({
                 </Table.Td>
                 <Table.Td>
                   {p.name}
+                  {farm.role === "owner" && existing.has(p.key) && (
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      color="gray"
+                      ml={4}
+                      aria-label={`Renommer ${p.name}`}
+                      onClick={() => setRenaming({ id: existing.get(p.key)!.id, name: existing.get(p.key)!.name })}
+                    >
+                      <Pencil size={12} />
+                    </Button>
+                  )}
                   {carried.get(p.key) && (
                     <Badge ml={6} size="xs" variant="light" color="ardoise" title={`Parcelle ${context.year - 1} : ${carried.get(p.key)}`}>
                       reprise de {context.year - 1}
@@ -156,6 +173,7 @@ export function ParcelsPanel({
           </Table.Tbody>
         </Table>
       </ScrollArea.Autosize>
+      {renaming && <RenameParcelDialog parcelId={renaming.id} name={renaming.name} opened onClose={() => setRenaming(null)} />}
     </Stack>
   );
 }
