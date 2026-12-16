@@ -249,6 +249,20 @@ export type PeriodPrecision = z.infer<typeof periodPrecision>;
 export const vineBlock = z.object({ budsPerPlant: z.number().int().min(1).max(100).nullable().optional() });
 export type VineBlock = z.infer<typeof vineBlock>;
 
+/** Pulvérisation (#223) : répartition de la bouillie en cuves. */
+export const sprayTankSplit = z.enum(["full", "equal"]);
+export type SprayTankSplitValue = z.infer<typeof sprayTankSplit>;
+export const SPRAY_TANK_SPLIT_LABELS: Record<SprayTankSplitValue, string> = { full: "Cuves pleines", equal: "Cuves égales" };
+
+/** Pulvérisation (#223) : volume de bouillie retenu, répartition, pulvérisateur de référence. */
+export const sprayingBlock = z.object({
+  volumeLPerHa: z.number().min(10).max(2_000),
+  split: sprayTankSplit.default("full"),
+  /** Pulvérisateur qui sert au calcul ; null : le premier de la saisie. */
+  sprayerId: uuid.nullable().optional(),
+});
+export type SprayingBlock = z.infer<typeof sprayingBlock>;
+
 /** Corps commun de saisie (planification ou réalisation). */
 const interventionBody = z.object({
   procedure: z.string().min(1),
@@ -286,6 +300,8 @@ const interventionBody = z.object({
   irrigation: irrigationBlock.optional(),
   /** Semis : technique (facultative). */
   sowing: sowingBlock.optional(),
+  /** Pulvérisation (#223) : absent, inchangé ; null, effacé. */
+  spraying: sprayingBlock.nullable().optional(),
   /**
    * Parcours GPS à rattacher à l'enregistrement (FR-GPS-23), en plus de ceux
    * déjà rattachés : absent ou vide, les rattachements existants restent.
@@ -418,6 +434,8 @@ export const intervention = z
       .optional(),
     /** Semis : technique. */
     sowing: sowingBlock.nullable().optional(),
+    /** Pulvérisation : volume de bouillie, répartition, pulvérisateur (#223). */
+    spraying: sprayingBlock.nullable().optional(),
     /** `day` : seule la date est connue (intervention importée). */
     periodPrecision: periodPrecision.optional(),
     /** false : intervention importée, sans mouvement de stock. */
