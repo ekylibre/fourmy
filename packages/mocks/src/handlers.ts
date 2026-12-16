@@ -861,6 +861,8 @@ export const handlers = [
         lastReading: null,
         tracked: false,
         due: null,
+        spraying: null,
+        workingWidthM: null,
       })),
     }),
   ),

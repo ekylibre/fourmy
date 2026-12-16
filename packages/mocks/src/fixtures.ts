@@ -339,6 +339,7 @@ export const demoInterventions: Intervention[] = [
     crews: [],
     purposes: ["fungicide"],
     notes: null,
+    spraying: { volumeLPerHa: 150, split: "full" },
     origin: "mobile",
     clientId: "00000000-0000-7000-8000-000000000401",
     createdAt: now,

@@ -20,6 +20,7 @@ export const EDITABLE_FIELDS = [
   "purposes",
   "notes",
   "irrigation",
+  "spraying",
 ] as const;
 export type EditableField = (typeof EDITABLE_FIELDS)[number];
 /** Attelage lu (id, rang) ou saisi : seuls libellé, matériels, intervenants et périodes se comparent. */
@@ -52,6 +53,10 @@ function canonical(field: EditableField, value: unknown): unknown {
   if (field === "irrigation") {
     const v = value as EditableIntervention["irrigation"];
     return v ? { depthMm: v.depthMm, method: v.method ?? null } : null;
+  }
+  if (field === "spraying") {
+    const v = value as Intervention["spraying"];
+    return v ? { volumeLPerHa: v.volumeLPerHa, split: v.split ?? "full", sprayerId: v.sprayerId ?? null } : null;
   }
   if (field === "periods") return isoPeriods(value);
   if (field === "crews") {
@@ -97,6 +102,8 @@ export function diffIntervention(before: EditableIntervention, after: EditableIn
   const derived = new Set<EditableField>(before.staffing === "crews" && after.staffing === "crews" ? ["tools", "doers", "periods"] : []);
   for (const field of EDITABLE_FIELDS) {
     if (derived.has(field)) continue;
+    // Volume de bouillie (#223) absent de la saisie : inchangé (client qui l'ignore).
+    if (field === "spraying" && after.spraying === undefined) continue;
     const b = canonical(field, before[field]);
     const a = canonical(field, after[field]);
     if (JSON.stringify(b) !== JSON.stringify(a)) changes[field] = { before: b, after: a };

@@ -26,7 +26,7 @@ export interface RuleContext {
 }
 
 type Body = Pick<InterventionCompleteWrite, "periods" | "targets" | "inputs" | "outputs" | "purposes"> &
-  Partial<Pick<InterventionPlanWrite, "procedure" | "maintenance" | "tools" | "irrigation" | "sowing" | "reception" | "cellar">>;
+  Partial<Pick<InterventionPlanWrite, "procedure" | "maintenance" | "tools" | "irrigation" | "sowing" | "spraying" | "reception" | "cellar">>;
 
 const MIN_INPUT_KIND: Partial<Record<ProcedureDefinition["shape"], ArticleKind>> = {
   treatment: "phyto",
@@ -122,6 +122,8 @@ export function validateIntervention(
 
   // Technique de semis : réservée aux semis.
   if (body.sowing && procedure.shape !== "sowing") errors.push("La technique de semis ne concerne que les semis.");
+  // Volume de bouillie (#223) : réservé aux pulvérisations.
+  if (body.spraying && procedure.shape !== "treatment") errors.push("Le volume de bouillie ne concerne que les pulvérisations.");
 
   // Motifs : réservés aux traitements.
   if (body.purposes.length > 0 && procedure.shape !== "treatment") {

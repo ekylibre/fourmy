@@ -177,3 +177,9 @@ CP3 et CP4 ne dépendent l'un de l'autre que par le résumé matériel (CP2). On
   - `@fourmy/domain` `spray-mix` (`fieldRate`, `treatedWidthM`, `weightedRowSpacingM`, `tankVolumes`, `sprayMix`), 13 tests ;
   - contrats `equipmentSpraying` étendu, `equipmentSummary.spraying` et `workingWidthM`, `sprayingBlock` dans le corps et la lecture d'intervention, 3 tests ;
   - migration 0108 appliquée en local.
+- **CP2** (16/12) :
+  - `setEquipmentSpraying` écrit l'objet étendu (bloc vide effacé) ; le résumé matériel porte `spraying` et `workingWidthM` (`resolveAvatar`) ;
+  - `writeSpraying` dans les trois chemins (absent : inchangé, null : effacé, pulvérisateur absent de la saisie oublié) ; règle du domaine « Le volume de bouillie ne concerne que les pulvérisations. » (422, pas 400 : c'est une règle métier) ;
+  - `diffIntervention` compare `spraying` (sinon une correction du seul volume était refusée « ne change rien ») ;
+  - `apps/api/test/spray-mix.integration.test.ts` (6 tests), suite API complète : 758 passés, 7 ignorés.
+
