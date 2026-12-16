@@ -118,16 +118,41 @@ export async function fetchCerealPrices(base: string, code: string, since: strin
   return readAgrifoodItems(code, json as AgrifoodItem[]);
 }
 
+/**
+ * Codes produits que l'API connaît (`/api/cereal/products`, tous États membres
+ * confondus) : un code peut y figurer sans avoir de relevé français.
+ */
+export async function fetchCerealProductCodes(base: string, fetchImpl: typeof fetch = fetch): Promise<Set<string>> {
+  const res = await fetchImpl(`${base.replace(/\/+$/, "")}/api/cereal/products`, {
+    signal: AbortSignal.timeout(20_000),
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) {
+    const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+    throw new Error(`agrifood produits : HTTP ${res.status}${body ? ` — ${body}` : ""}`);
+  }
+  const json = (await res.json()) as unknown;
+  const codes = Array.isArray(json)
+    ? json.map((p) => (p as { productCode?: unknown })?.productCode).filter((c): c is string => typeof c === "string" && c.trim() !== "")
+    : [];
+  if (!codes.length) throw new Error("agrifood produits : liste vide ou inattendue");
+  return new Set(codes.map((c) => c.trim()));
+}
+
 export interface RefreshReport {
   status: "skipped" | "loaded" | "failed";
   rows: number;
   error?: string;
+  /** Codes de `EU_MARKET_CODES` absents de la liste des produits de l'API : non demandés. */
+  unknownCodes?: string[];
 }
 
 /**
  * Rafraîchit le cache : au plus une fois par semaine après une réussite, le
- * lendemain après un échec. Les codes sont demandés un par un, avec une pause
- * entre deux appels. Un code sans relevé ne compte pas comme une erreur ; le
+ * lendemain après un échec. La liste des produits de l'API est lue d'abord :
+ * un code qu'elle ne connaît plus (retiré, renommé) n'est pas demandé et
+ * figure dans `unknownCodes`. Les codes sont ensuite demandés un par un, avec
+ * une pause entre deux appels. Un code sans relevé ne compte pas comme une erreur ; le
  * premier code en erreur (panne, délai, quota dépassé) arrête le tour ; ce
  * qui est déjà en cache reste.
  */
@@ -152,9 +177,12 @@ export async function refreshMarketPrices(
   const yearAgo = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const since = newest?.d ? new Date(Date.parse(newest.d) - 14 * 86_400_000).toISOString().slice(0, 10) : yearAgo;
   let rows = 0;
+  let unknownCodes: string[] = [];
   try {
-    for (const [i, { code }] of EU_MARKET_CODES.entries()) {
-      if (i > 0) await sleep(PAUSE_BETWEEN_CODES_MS);
+    const known = await fetchCerealProductCodes(base, fetchImpl);
+    unknownCodes = EU_MARKET_CODES.map((c) => c.code).filter((c) => !known.has(c));
+    for (const { code } of EU_MARKET_CODES.filter((c) => known.has(c.code))) {
+      await sleep(PAUSE_BETWEEN_CODES_MS);
       const list = await fetchCerealPrices(base, code, since < yearAgo ? yearAgo : since, fetchImpl);
       for (const r of list) {
         await sql`
@@ -174,5 +202,5 @@ export async function refreshMarketPrices(
   await sql`
     INSERT INTO market_price_fetches (source, attempted_at, succeeded_at, rows, error) VALUES ('agrifood', ${now}, ${now}, ${rows}, NULL)
     ON CONFLICT (source) DO UPDATE SET attempted_at = excluded.attempted_at, succeeded_at = excluded.succeeded_at, rows = excluded.rows, error = NULL`;
-  return { status: "loaded", rows };
+  return unknownCodes.length ? { status: "loaded", rows, unknownCodes } : { status: "loaded", rows };
 }
