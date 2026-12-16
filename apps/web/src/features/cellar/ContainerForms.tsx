@@ -12,6 +12,7 @@ import {
 } from "@fourmy/contracts";
 import { errorMessage } from "../../components/RouteError";
 import { useContainerBatch, useCreateContainer, useRetireContainer, useUpdateContainer } from "./queries";
+import { PlaceSelect } from "../places/PlaceSelect";
 
 /**
  * Chai (lot VI8, R-CHAI-1) : création, modification et réforme d'un
@@ -76,7 +77,7 @@ export function ContainerModal({ farmId, places, container, onClose }: { farmId:
           <TextInput label="Nom" value={f.name} onChange={(e) => setF({ ...f, name: e.currentTarget.value })} required />
           <TextInput label="Numéro peint (facultatif)" value={f.code} onChange={(e) => setF({ ...f, code: e.currentTarget.value })} />
         </SimpleGrid>
-        <Select label="Bâtiment" data={places.map((p) => ({ value: p.id, label: p.name }))} value={f.placeId} onChange={(v) => v && setF({ ...f, placeId: v })} allowDeselect={false} />
+        <PlaceSelect places={places} value={f.placeId} onChange={(placeId) => setF({ ...f, placeId })} canCreate />
         {container ? (
           <Text size="sm" c="dimmed">
             {CONTAINER_KIND_LABELS[container.version.kind]} de {container.version.capacityL.toLocaleString("fr-FR")} l : une erreur de capacité ou de nature se corrige à part, avec son motif.
@@ -134,7 +135,7 @@ export function BatchModal({ farmId, places, onClose }: { farmId: string; places
           {count > 500 && " Au plus 500 par série."}
         </Text>
         <SimpleGrid cols={2}>
-          <Select label="Bâtiment" data={places.map((p) => ({ value: p.id, label: p.name }))} value={f.placeId} onChange={(v) => v && setF({ ...f, placeId: v })} allowDeselect={false} />
+          <PlaceSelect places={places} value={f.placeId} onChange={(placeId) => setF({ ...f, placeId })} canCreate />
           <Select label="Nature" data={KINDS} value={f.kind} onChange={(v) => v && setF({ ...f, kind: v as Kind })} allowDeselect={false} />
           <NumberInput label="Capacité (l)" value={f.capacityL} onChange={(v) => setF({ ...f, capacityL: v === "" ? "" : Number(v) })} min={1} thousandSeparator=" " />
           <Select label="Matériau" data={MATERIALS} value={f.material} onChange={(v) => setF({ ...f, material: v as ContainerMaterial | null })} clearable />

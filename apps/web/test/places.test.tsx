@@ -1,0 +1,148 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it, vi } from "vitest";
+import { demoPlacesAt, demoSnapshot } from "@fourmy/mocks";
+import type { PlaceIdentify } from "@fourmy/contracts";
+import { server } from "./setup";
+import { FARM, renderApp } from "./render";
+
+/**
+ * Bâtiments (issue #230, lot BA3) : chai sans bâtiment, création au clic sur
+ * un bâtiment IGN ou par contour dessiné, onglet Ma ferme › Bâtiments.
+ * La carte est simulée : un bouton tient lieu de clic, un autre de dessin.
+ * Données inventées.
+ */
+const SQUARE = { type: "Polygon" as const, coordinates: [[[0.5, 44.8], [0.5003, 44.8], [0.5003, 44.8002], [0.5, 44.8002], [0.5, 44.8]]] };
+
+vi.mock("../src/features/places/PlaceMap", () => ({
+  PlaceMap: (props: { onMapClick?: (ll: { lng: number; lat: number }) => void; onDrawn?: (p: unknown) => void; drawing?: boolean }) => (
+    <div aria-label="Carte des bâtiments">
+      {props.onMapClick && (
+        <button type="button" onClick={() => props.onMapClick!({ lng: 0.50015, lat: 44.8001 })}>
+          Clic sur la carte
+        </button>
+      )}
+      {props.drawing && (
+        <button type="button" onClick={() => props.onDrawn?.(SQUARE)}>
+          Tracer le contour
+        </button>
+      )}
+    </div>
+  ),
+}));
+
+const identified: PlaceIdentify = {
+  ign: [{ ignId: "BATIMENT_CHAI", footprint: SQUARE, heightM: 7.5, areaM2: 520, knownPlaceId: null, partial: false }],
+  places: [],
+  ignUnavailable: false,
+};
+
+function emptyFarm() {
+  server.use(http.get("*/snapshot", () => HttpResponse.json({ ...demoSnapshot, places: [], containers: [] })));
+}
+
+describe("bâtiments", () => {
+  it("B1 : chai vide, Nouveau bâtiment, clic sur le bâtiment IGN, création", async () => {
+    emptyFarm();
+    const sent: Record<string, unknown>[] = [];
+    server.use(
+      http.get("*/places/identify", () => HttpResponse.json(identified)),
+      http.post("*/places", async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ ...demoPlacesAt[0], name: "Chai" }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/cellar`);
+    expect(await screen.findByText("Pas encore de bâtiment")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Nouveau bâtiment" }));
+    const form = await screen.findByRole("form", { name: "Nouveau lieu" });
+    expect(within(form).getByRole("button", { name: "Créer" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Clic sur la carte" }));
+    expect(await within(form).findByRole("radio", { name: /520 m² · 7,5 m de haut/ })).toBeChecked();
+    expect(within(form).getByRole("textbox", { name: "Hauteur (m)" })).toHaveValue("7.5");
+    await user.type(within(form).getByRole("textbox", { name: "Nom" }), "Chai");
+    await user.click(within(form).getByRole("button", { name: "Créer" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ name: "Chai", kind: "building", parentId: null, heightM: 7.5, ignId: "BATIMENT_CHAI", footprint: SQUARE });
+  });
+
+  it("B2 : aucun bâtiment IGN au clic, contour dessiné", async () => {
+    emptyFarm();
+    const sent: Record<string, unknown>[] = [];
+    server.use(
+      http.get("*/places/identify", () => HttpResponse.json({ ign: [], places: [], ignUnavailable: false })),
+      http.post("*/places", async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(demoPlacesAt[0], { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/cellar`);
+    await user.click(await screen.findByRole("button", { name: "Nouveau bâtiment" }));
+    const form = await screen.findByRole("form", { name: "Nouveau lieu" });
+    await user.click(screen.getByRole("button", { name: "Clic sur la carte" }));
+    expect(await within(form).findByText(/Aucun bâtiment IGN à cet endroit/)).toBeInTheDocument();
+    await user.click(within(form).getByRole("button", { name: "Dessiner le contour" }));
+    await user.click(screen.getByRole("button", { name: "Tracer le contour" }));
+    expect(within(form).getByText(/Contour dessiné/)).toBeInTheDocument();
+    await user.type(within(form).getByRole("textbox", { name: "Nom" }), "Hangar neuf");
+    await user.click(within(form).getByRole("button", { name: "Créer" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ name: "Hangar neuf", kind: "building", ignId: null, heightM: null, footprint: SQUARE });
+  });
+
+  it("B3 : un local se crée dans un bâtiment, sans contour", async () => {
+    const sent: Record<string, unknown>[] = [];
+    server.use(
+      http.post("*/places", async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(demoPlacesAt[0], { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/farm?tab=places`);
+    await user.click(await screen.findByRole("button", { name: "Nouveau lieu" }));
+    const form = await screen.findByRole("form", { name: "Nouveau lieu" });
+    await user.click(within(form).getByRole("radio", { name: "Local" }));
+    await user.type(within(form).getByRole("textbox", { name: "Nom" }), "Chai à barriques");
+    expect(within(form).getByRole("button", { name: "Créer" })).toBeDisabled();
+    await user.click(within(form).getByRole("combobox", { name: /^Dans le bâtiment/ }));
+    await user.click(await screen.findByRole("option", { name: demoPlacesAt[0]!.name }));
+    await user.click(within(form).getByRole("button", { name: "Créer" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ name: "Chai à barriques", kind: "room", parentId: demoPlacesAt[0]!.id, footprint: null, heightM: null });
+  });
+
+  it("Ma ferme › Bâtiments : liste à la date, actions du propriétaire, renommer", async () => {
+    const renamed: unknown[] = [];
+    server.use(
+      http.patch("*/places/:id", async ({ request }) => {
+        renamed.push(await request.json());
+        return HttpResponse.json({ ...demoPlacesAt[0], name: "Cuverie inox" });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/farm?tab=places`);
+    const table = await screen.findByRole("table", { name: "Bâtiments et lieux de stockage" });
+    const row = within(table).getByRole("row", { name: new RegExp(demoPlacesAt[0]!.name) });
+    expect(within(row).getByText("Bâtiment")).toBeInTheDocument();
+    await user.click(within(row).getByRole("button", { name: `Actions sur ${demoPlacesAt[0]!.name}` }));
+    await user.click(await screen.findByRole("menuitem", { name: "Renommer" }));
+    const form = await screen.findByRole("form", { name: "Renommer le lieu" });
+    const input = within(form).getByRole("textbox", { name: "Nouveau nom" });
+    await user.clear(input);
+    await user.type(input, "Cuverie inox");
+    await user.click(within(form).getByRole("button", { name: "Renommer" }));
+    await vi.waitFor(() => expect(renamed).toEqual([{ name: "Cuverie inox" }]));
+  });
+
+  it("B10 : un salarié voit les bâtiments sans pouvoir les modifier", async () => {
+    server.use(http.get("*/api/v1/me/farms", () => HttpResponse.json({ userId: "mock", items: [{ id: FARM, name: "Ferme de démonstration", role: "worker" }] })));
+    renderApp(`/f/${FARM}/farm?tab=places`);
+    expect(await screen.findByRole("table", { name: "Bâtiments et lieux de stockage" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nouveau lieu" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Actions sur/ })).not.toBeInTheDocument();
+  });
+});

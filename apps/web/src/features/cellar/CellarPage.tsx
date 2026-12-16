@@ -9,6 +9,8 @@ import { useContainerContents, useSnapshot } from "../../app/queries";
 import { ErrorAlert, Loading } from "../../components/states";
 import { BatchModal, ContainerModal, RetireModal } from "./ContainerForms";
 import { ContainerSheet } from "./ContainerSheet";
+import { PlaceCreateModal } from "../places/PlaceCreateModal";
+import { Warehouse } from "lucide-react";
 
 /** Au-delà, un bâtiment s'affiche en tableau compact plutôt qu'en jauges. */
 const GRID_MAX = 50;
@@ -40,7 +42,7 @@ function describe(c: ContainerAt): string {
     .join(" · ");
 }
 
-type Modal = { kind: "create" } | { kind: "batch" } | { kind: "edit"; c: ContainerAt } | { kind: "retire"; c: ContainerAt } | null;
+type Modal = { kind: "place" } | { kind: "create" } | { kind: "batch" } | { kind: "edit"; c: ContainerAt } | { kind: "retire"; c: ContainerAt } | null;
 
 /**
  * Chai à la date de la frise (US-9, lot VI8) : contenants par bâtiment
@@ -73,16 +75,25 @@ export function CellarPage() {
         <Title order={1}>Chai</Title>
         {owner && (
           <Group gap="xs">
-            <Button variant="default" onClick={() => setModal({ kind: "batch" })} disabled={!places.length}>
+            <Button variant="default" onClick={() => setModal({ kind: "batch" })}>
               Fûts en série
             </Button>
-            <Button onClick={() => setModal({ kind: "create" })} disabled={!places.length}>
+            <Button onClick={() => setModal({ kind: "create" })}>
               Nouveau contenant
             </Button>
           </Group>
         )}
       </Group>
-      {owner && !places.length && <Text c="dimmed">Ajoutez d'abord un bâtiment pour y ranger des contenants.</Text>}
+      {owner && !places.length && (
+        <Alert color="paille" variant="light" title="Pas encore de bâtiment">
+          <Stack gap="xs" align="flex-start">
+            <Text size="sm">Créez le bâtiment du chai pour y ranger vos contenants : un clic sur la carte suffit.</Text>
+            <Button size="xs" leftSection={<Warehouse size={14} />} onClick={() => setModal({ kind: "place" })}>
+              Nouveau bâtiment
+            </Button>
+          </Stack>
+        </Alert>
+      )}
       {s.containers.length === 0 && <Text c="dimmed">Aucun contenant à cette date.</Text>}
       {[...byPlace].map(([placeId, tanks]) => (
         <Stack key={placeId} gap="sm">
@@ -164,6 +175,7 @@ export function CellarPage() {
           </Stack>
         )}
       </Drawer>
+      {modal?.kind === "place" && <PlaceCreateModal onClose={() => setModal(null)} />}
       {modal?.kind === "create" && <ContainerModal farmId={farm.id} places={places} onClose={() => setModal(null)} />}
       {modal?.kind === "edit" && <ContainerModal farmId={farm.id} places={places} container={modal.c} onClose={() => setModal(null)} />}
       {modal?.kind === "batch" && <BatchModal farmId={farm.id} places={places} onClose={() => setModal(null)} />}

@@ -256,3 +256,10 @@ Côté web : le parcours de retrait.
   - **Écart** : les refus de règle (contour, parent, date) renvoient 400 « Requête invalide » (`BadRequest`), comme le reste de l'API, et non 422.
   - Contrôle : identification sur deux vrais bâtiments de la base locale en 5 à 35 ms avec la tuile en cache ; les bâtiments déjà repris sont signalés.
   - Tests : `places.integration.test.ts` passe à 11 tests (B1 à B6, B9, B10, faux IGN) ; `external-routes`, `plan3d` et `openapi` verts.
+- **BA3** (16/12) :
+  - `features/places/` : `PlaceMap` (orthophoto, lieux en bleu, propositions IGN, éditeur carto commun pour dessiner ou modifier un contour), `PlaceCreateModal` (nature, nom, clic IGN ou contour dessiné, hauteur, mise en service ; un local demande son bâtiment), `PlaceEditModal` (version datée ou correction), `PlacesTab` (arbre des lieux à la date, renommer, modifier, supprimer), `PlaceSelect` (« Nouveau bâtiment… » dans les formulaires de contenant), `queries.ts` ;
+  - Ma ferme : onglet « Bâtiments » entre « Sites et cartes » et « Données IGN » ;
+  - Chai : le message bloquant devient un encart « Pas encore de bâtiment » avec le bouton « Nouveau bâtiment » ; « Nouveau contenant » et « Fûts en série » ne sont plus grisés sans bâtiment, le bâtiment se crée depuis le formulaire.
+  - **Écart** : « Supprimer » est proposé dans le menu sans appeler le résumé ; un lieu cité renvoie 409 et le message liste ce qui le cite. Le retrait daté arrive en BA5.
+  - **Reste** : le contrôle manuel sur le poste (chai vide → bâtiment IGN → cuve) se fait avec l'e2e avant la PR.
+  - Tests : `places.test.tsx` (5 tests : B1 clic IGN depuis le chai, B2 contour dessiné, B3 local, renommage, salarié en lecture) ; ordre des onglets mis à jour dans `account-menu.test.tsx` ; suite web 360/360, typecheck et lint propres (1 avertissement préexistant).
