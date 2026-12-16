@@ -126,6 +126,8 @@ export const places = pgTable("places", {
   id: uuid("id").primaryKey(),
   farmId: uuid("farm_id").notNull(),
   name: text("name").notNull(),
+  role: text("role"),
+  retiredOn: date("retired_on"),
   ...audit,
 });
 
@@ -137,6 +139,8 @@ export const placeVersions = pgTable("place_versions", {
   heightM: numeric("height_m"),
   source: text("source").notNull(),
   valid: tstzrange("valid").notNull(),
+  parentId: uuid("parent_id"),
+  ignId: text("ign_id"),
 });
 
 export const containers = pgTable("containers", {
@@ -150,6 +154,7 @@ export const containers = pgTable("containers", {
 export const containerVersions = pgTable("container_versions", {
   id: uuid("id").primaryKey(),
   containerId: uuid("container_id").notNull(),
+  placeId: uuid("place_id").notNull(),
   kind: text("kind").notNull(),
   capacityL: numeric("capacity_l").notNull(),
   shape3d: jsonb("shape3d"),

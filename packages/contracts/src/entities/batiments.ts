@@ -23,14 +23,29 @@ export const placeVersion = z.object({
   heightM: z.number().positive().optional(),
   source: z.enum(["ign", "ekylibre", "manual"]),
   valid: validRange,
+  /** Bâtiment qui contient un local ou un lieu de stockage (#230). */
+  parentId: uuid.nullish(),
+  /** Bâtiment BD TOPO d'origine, quand le contour vient de l'IGN. */
+  ignId: z.string().nullish(),
 });
 export type PlaceVersion = z.infer<typeof placeVersion>;
+
+export const placeKind = z.enum(["building", "room", "storage"]);
+export type PlaceKind = z.infer<typeof placeKind>;
+export const PLACE_KIND_LABELS: Record<PlaceKind, string> = {
+  building: "Bâtiment",
+  room: "Local",
+  storage: "Lieu de stockage",
+};
 
 /** Lieu avec sa version valide à la date demandée (GET /places?at=). */
 export const placeAt = z.object({
   id: uuid,
   name: z.string(),
   version: placeVersion,
+  /** « fallback » : lieu de repli créé par Fourmy (« Stock non localisé »). */
+  role: z.enum(["fallback"]).nullish(),
+  retiredOn: z.string().nullish(),
 });
 export type PlaceAt = z.infer<typeof placeAt>;
 

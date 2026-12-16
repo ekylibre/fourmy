@@ -38,9 +38,12 @@ export async function spiritStockAt(db: Database, farmId: string, at: string, gr
   return withFarm(db, farmId, async (tx) => {
     const containers = await rows<{ id: string; name: string; place_id: string | null; place: string | null }>(
       tx,
-      sql`SELECT DISTINCT c.id::text AS id, c.name, c.place_id::text AS place_id, p.name AS place
+      // Lieu de la cuve à la date du stock (#230) : celui de sa version d'alors,
+      // à défaut (cuve réformée) celui de sa mise en service.
+      sql`SELECT DISTINCT c.id::text AS id, c.name, coalesce(v.place_id, c.place_id)::text AS place_id, p.name AS place
           FROM stock_movements m JOIN lots l ON l.id = m.lot_id JOIN containers c ON c.id = m.container_id
-          LEFT JOIN places p ON p.id = c.place_id
+          LEFT JOIN container_versions v ON v.container_id = c.id AND v.valid @> ${at}::timestamptz
+          LEFT JOIN places p ON p.id = coalesce(v.place_id, c.place_id)
           WHERE l.attrs->>'stage' = 'spirit' AND m.occurred_at <= ${at}::timestamptz`,
     );
     const contents = await contentsAt(

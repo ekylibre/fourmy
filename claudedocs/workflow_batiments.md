@@ -240,4 +240,11 @@ Côté web : le parcours de retrait.
 
 ## 6. Réalisé
 
-*(à remplir lot par lot)*
+- **BA1** (16/12) :
+  - migration 0104 appliquée sur la base 5434 ; les 18 contenants gardent leur lieu (comparaison avant/après) ; 2 replis marqués, un par ferme ;
+  - lectures du lieu d'une cuve à la date : `containers.ts`, `sync.ts`, `spirits.ts` ;
+  - `fallbackPlace` retrouve le repli par son rôle ;
+  - contrat `placeAt` étendu (`parentId`, `ignId`, `role`, `retiredOn`, `PLACE_KIND_LABELS`).
+  - **Écart** : les clés étrangères `container_versions.place_id` et `place_versions.parent_id` sont `DEFERRABLE INITIALLY DEFERRED`. Sinon, la suppression d'une ferme (cascade) bute sur l'ordre d'effacement.
+  - **Écart** : le rejeu de la reprise Ekylibre est vérifié par lecture du code, pas par un test. La suite `migrate.integration` est ignorée sans base source ; son `ON CONFLICT` sur les versions ne touche pas `place_id`.
+  - Tests : les 11 fichiers existants liés aux cuves passent sans modification (68 tests) ; nouveau `places.integration.test.ts` (4 tests).
