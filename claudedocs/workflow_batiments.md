@@ -1,0 +1,243 @@
+# Créer et gérer les bâtiments : plan de réalisation
+
+*Plan du 16/12/2026, d'après [`besoins_batiments.md`](besoins_batiments.md) (D1 à D8, F1 à F21, B1 à B10) et [`conception_batiments.md`](conception_batiments.md). Issue [#230](https://github.com/ekylibre/fourmy/issues/230). Exécution lot par lot avec `/sc:implement`.*
+
+Les questions ouvertes Q1 à Q7 sont prises avec leur défaut proposé, faute d'objection :
+- pas de lien avec les sites (Q1) ;
+- pas d'import en masse de l'IGN (Q2) ;
+- « Stock non localisé » visible et renommable (Q3) ;
+- les locaux sont déplacés au retrait de leur bâtiment (Q4) ;
+- une cuve déplacée garde son nom (Q5) ;
+- les interventions passées restent valides (Q6) ;
+- la nature d'un lieu se modifie à une date d'effet (Q7).
+
+## 1. Règles communes
+
+- **Une seule branche** `feat/places-230`, partie de `main`, un commit par lot, comme pour #221. On pousse et on ouvre la PR à la fin, après accord. Les commits se terminent par `Refs #230` et la ligne `Co-Authored-By`.
+- **Avant le push** :
+
+  ```
+  NODE_OPTIONS=--no-experimental-webstorage DATABASE_URL=postgres://fourmy:fourmy@localhost:5434/fourmy FOURMY_LEXICON_PACKAGES_URL=off FOURMY_AGRIFOOD_URL=off corepack pnpm turbo run typecheck lint test --continue
+  ```
+
+  Recompiler les paquets (`pnpm -r --filter './packages/*' build`) avant le typecheck d'une application. L'e2e Playwright se lance **sur une base neuve migrée** : la base locale 5434 est trop chargée pour quatre specs (constat de #221). Pas de prettier.
+- **Migrations** :
+
+  | Migration | Contenu | Lot |
+  |---|---|---|
+  | 0104 | `places_editing` : `place_versions.parent_id`, `ign_id`, contrainte parent/nature ; `places.role` (repli), `retired_on` ; `container_versions.place_id` rempli puis NOT NULL, index, déclencheur de remplissage | BA1 |
+
+  Si un lot a besoin d'une migration de plus, il prend le numéro libre suivant et met ce tableau à jour.
+- **Données de test** : fermes synthétiques des tests d'intégration ; tuile IGN `buildings` simulée (fixture JSON) ; aucune donnée d'exploitant réelle dans le dépôt.
+- **Chaque lot met à jour la section « Réalisé » de ce plan.**
+
+## 2. Enchaînement
+
+```mermaid
+flowchart LR
+  BA1[BA1 Base : lieu daté des contenants, parent, repli] --> BA2[BA2 API des lieux + IGN]
+  BA1 --> BA4[BA4 Déplacer un contenant]
+  BA2 --> BA3[BA3 Création web, Ma ferme, chai]
+  BA2 --> BA5[BA5 Retrait d'un lieu]
+  BA4 --> BA5
+  BA3 --> BA6[BA6 Carte, stocks, recherche]
+  BA3 --> BA7[BA7 Doc, e2e, recette]
+  BA5 --> BA7
+  BA6 --> BA7
+```
+
+- **Après BA1**, deux chemins avancent : l'API des lieux (BA2) et le déplacement d'un contenant (BA4). Ils touchent des fichiers différents (`repos/places.ts` et `repos/containers.ts`).
+- **BA3 et BA4** touchent tous deux `CellarPage.tsx` : faire BA3 d'abord.
+- **Chemin critique** : BA1 → BA2 → BA3 → BA5 → BA7.
+- **Jalon** : dès BA3, une ferme sans reprise crée son chai et ses cuves (récit B1). C'est le cœur de l'issue.
+
+## 3. Lots
+
+### BA1 — Base : lieu daté des contenants, parent, repli (taille M)
+
+**Migration 0104** (conception § 3.1) :
+- ajouter les colonnes ;
+- marquer le repli par `DISTINCT ON (farm_id)` ;
+- remplir `container_versions.place_id` depuis `containers.place_id`, puis le passer NOT NULL ;
+- ajouter le déclencheur `BEFORE INSERT` qui remplit `place_id` à partir de `containers.place_id` quand il est nul.
+
+**Lectures à la date** : remplacer `c.place_id` par `v.place_id` dans les lectures du lieu d'un contenant.
+
+| Fichier | Lecture |
+|---|---|
+| `repos/containers.ts` | `columns`, `toContainer` : `placeId` = version à la date. Le contrat `ContainerAt.placeId` ne change pas, donc le web suit sans modification. |
+| `repos/sync.ts` | Bucket `containers` : `v.place_id` de la version courante. |
+| `repos/spirits.ts` | Regroupement des contenants par lieu (registre des spiritueux) : lieu de la version à la date du registre. |
+| `repos/plan3d.ts` | Les cuves suivent `ContainerAt.placeId` : vérifier, sans rien changer. |
+| `repos/stock.ts`, `cellar-operations.ts`, `interventions.ts` | `stock_movements.place_id` : hors sujet, inchangé. |
+
+**Repli** : `fallbackPlace` cherche par `role = 'fallback'`, plus par nom. À la création, il pose ce rôle.
+
+**Lecture des lieux** :
+- `listPlacesAt` rend `parentId`, `ignId`, `role`, `retiredOn` ;
+- contrat `entities/batiments.ts` ;
+- `placeKindLabels`.
+
+**Tests** :
+- tous les tests existants (`containers`, `plan3d`, `sync`, `cellar-operations`, `distillation`, `interventions`, `vine-*`) passent sans modification, ce qui prouve que le déclencheur suffit ;
+- un nouveau test vérifie que le repli renommé est retrouvé et non recréé ;
+- un test de rejeu de la reprise Ekylibre (fixture) vérifie qu'il ne touche pas `container_versions.place_id`.
+
+**Contrôle** :
+- `grep -rn "c\.place_id\|containers\.place_id" apps/api/src` ne doit plus rendre que des écritures, ou des lectures du « lieu de mise en service » documentées ;
+- comptage avant et après sur la base 5434 : 18 contenants, chacun avec le même lieu.
+
+### BA2 — API des lieux et identification IGN (taille L)
+
+**Repo `repos/places.ts`**, conception § 4.1 à 4.3 et 4.6 :
+- `createPlace`, `renamePlace`, `writePlaceVersion` (correction si `on` est le début de la version, nouvelle version sinon) et `deletePlace` (409 avec la liste de ce qui cite le lieu) ;
+- `placeSummary` ;
+- les règles du § 3.2 : contour d'un bâtiment, parent, polygone, doublon de nom signalé ;
+- l'audit (`audit_log`) et l'événement (`outbox_events`) de chaque écriture.
+
+**Identification `identifyBuildings(lat, lon)`** :
+- lit la tuile `buildings` de zoom 14 avec `getTile` et garde les bâtiments qui contiennent le point, à défaut le plus proche à moins de 15 m ;
+- réduit un MultiPolygon à son plus grand polygone ;
+- remplit `knownPlaceId` (recouvrement d'au moins 50 % ou même `ign_id`) ;
+- renvoie `ignUnavailable` si l'IGN ne répond pas.
+
+**Routes**, dans le nouveau fichier `routes/places.ts`, monté dans `app.ts` :
+- `GET /places/identify`, `GET /places/:id/summary` ;
+- `POST /places`, `PATCH /places/:id`, `POST /places/:id/versions`, `DELETE /places/:id` (`requireOwner`).
+
+Le `GET /places` existant reste dans `inventory.ts`. Les deux GET ajoutés vont dans `CLOSED_ROUTES` (`external/routes.ts`).
+
+**Plan 3D** : exporter `forgetFarmExtent(farmId)` et l'appeler après chaque écriture.
+
+**Contrats et mocks** :
+- `contracts/src/places.ts` : `placeCreate`, `placeRename`, `placeVersionWrite`, `placeIdentify`, `placeSummary` ;
+- gestionnaires MSW correspondants.
+
+**Sécurité** (§ 6) : bornes des coordonnées ; au plus 2 000 sommets ; `ST_IsValid` ; surface au plus 5 ha ; `parentId` vérifié dans la ferme.
+
+**Tests** (`places.integration.test.ts`) :
+- B1, côté API : bâtiment créé depuis la tuile simulée, puis cuve créée dedans ;
+- B2 : `ignUnavailable` et contour dessiné ;
+- B3 et B4 : parents et refus 422 ;
+- B5 : renommage, visible dans le snapshot et la synchronisation ;
+- B6 : version datée, lue à deux dates ;
+- B9 : suppression, et 409 si le lieu est cité ;
+- B10 : 403 pour un salarié.
+
+### BA3 — Création côté web, Ma ferme, chai (taille L)
+
+**Composants**, dans `features/places/` :
+- `PlaceCreateModal`, en trois étapes : nature et nom ; position ; hauteur et date. Pour la position :
+  - un clic sur la carte appelle `identify` ;
+  - les propositions IGN s'affichent, contour surligné, avec le badge « déjà dans Fourmy » ;
+  - « Dessiner le contour » passe sur `CartoEditor`, outil `draw` ;
+  - un local passe par le choix de son bâtiment.
+- `usePlaces` et les invalidations des requêtes `snapshot`, `places`, `containers` et `plan3d`.
+
+**Ma ferme** :
+- onglet « Bâtiments » (`PlacesTab`) dans `FarmProfilePage`, entre « Sites et cartes » et « Données IGN » ;
+- arbre bâtiment → locaux et stockages à la date de la frise, avec une carte des contours ;
+- actions : Renommer, Modifier (`PlaceEditModal`), Supprimer si le lieu n'est cité nulle part. « Retirer » arrive en BA5.
+- Un salarié voit l'onglet en lecture seule.
+
+**Chai** :
+- le message bloquant de `CellarPage` est remplacé par le bouton « Nouveau bâtiment » ;
+- les sélecteurs de bâtiment de `ContainerModal` et `BatchModal` gagnent l'option « Nouveau bâtiment… », qui reprend le formulaire avec le lieu créé.
+
+**Tests web** (`places.test.tsx`) : création avec les propositions IGN mockées, création par dessin (éditeur simulé comme dans les tests existants de `CartoEditor`), onglet en lecture seule pour un salarié, bouton du chai sur une ferme vide.
+
+**Contrôle** : à la main sur `localhost:5180`, une ferme créée de zéro va du chai au bâtiment (clic IGN), puis à la cuve.
+
+### BA4 — Déplacer un contenant (taille M)
+
+**API** :
+- dans `containers.ts`, factoriser en fonctions qui prennent `tx` : `moveContainerTx` (règles du § 4.4) et `retireContainerTx` (réforme existante) ;
+- route `POST /containers/:id/move` (`requireOwner`) ;
+- audit `moved` et événement `container.moved`, et mise à jour de `containers.updated_at` ;
+- `PATCH /containers/:id { placeId }` devient une correction de la version courante (audit `corrected`).
+
+**Web** :
+- `MoveContainerModal`, ouvert depuis le menu d'un contenant au chai ;
+- le formulaire de modification montre le bâtiment en lecture seule, avec un lien « Déplacer » ;
+- au plan 3D, la cuve déplacée passe en placement automatique, avec le rappel « à replacer ».
+
+**Contrat** : `containerMove`, et son mock.
+
+**Tests** (`containers-move.integration.test.ts`) : B8, lieu de la cuve à deux dates dans le chai, le plan 3D, le snapshot et le registre des spiritueux ; contenu inchangé ; synchronisation à jour ; refus quand une version suit, quand la destination est retirée ou quand c'est le repli. Côté web, la fenêtre de déplacement.
+
+### BA5 — Retirer un lieu (taille L)
+
+**API** (§ 4.5) :
+- `retirePreview` :
+  - les contenants en service, avec leur volume ;
+  - le stock par lot et unité au lieu ;
+  - les enfants ;
+  - les bloqueurs : mouvements, interventions `ref_type = 'place'` ou versions après la date, et le repli tant qu'il porte du stock ;
+  - un lieu suggéré pour chaque élément.
+- `retirePlace`, en une transaction :
+  - recalcul de l'aperçu, et 409 avec le nouvel aperçu s'il a changé ;
+  - `FOR UPDATE` sur les versions concernées ;
+  - déplacement ou réforme de chaque contenant ;
+  - transfert du stock : deux mouvements `transfer` par lot et unité ;
+  - enfants re-rattachés ou retirés ;
+  - fermeture de la version et `retired_on`.
+- Routes `GET /places/:id/retire-preview` (dans `CLOSED_ROUTES`) et `POST /places/:id/retire`.
+
+**Web** : `PlaceRetireModal` (date, aperçu, une destination par ligne, bloqueurs, gestion du 409), et l'action « Retirer » dans Ma ferme et le panneau de la carte.
+
+**Tests** (`places-retire.integration.test.ts`) :
+- B7 : deux cuves pleines et 200 l de produit, puis aperçu, retrait, volumes et lieux au 30/12 et au 01/01, stock transféré ;
+- chaque bloqueur ;
+- 409 quand l'aperçu est périmé ;
+- local re-rattaché ;
+- réforme d'une cuve pleine refusée.
+
+Côté web : le parcours de retrait.
+
+### BA6 — Carte, stocks, recherche (taille S)
+
+- **Carte** (`MapPage`) :
+  - un bouton « Nouveau bâtiment » ouvre `PlaceCreateModal` sur la vue courante ;
+  - un clic sur un lieu de la couche `places` ouvre un panneau avec le nom, la nature et le résumé (`/places/:id/summary`), et les actions ;
+  - la recherche « Chercher une parcelle » propose aussi les lieux.
+- **Stocks** (`StockPage`) : « Nouveau lieu de stockage » (`defaultKind = "storage"`). Écart à F11 : il n'y a pas d'écran d'entrée en stock à brancher.
+- **Tests web** : panneau d'un lieu, création depuis les stocks, lieu trouvé par la recherche.
+
+### BA7 — Documentation, e2e, recette (taille S)
+
+- **Fiches support** :
+  - FY-32 : étape 1 de « Créer les contenants », tableau des problèmes, nouvelle section « Déplacer un contenant » ;
+  - FY-06 : mention de la création possible ;
+  - FY-12 : hauteurs, cuves à replacer ;
+  - nouvelle fiche FY-73 « Bâtiments et lieux de stockage » (parcellaire) et son README ;
+  - vérification avec `scripts/check-doc-support.mjs`.
+- **`docs/`** : section « Lieux » du modèle (versions, parent, lieu daté des contenants, repli).
+- **E2E** : `e2e/places.spec.ts`, de la ferme neuve au chai, au nouveau bâtiment dessiné et à la cuve créée.
+- **Recette** : `claudedocs/recette_batiments.md`, pour la ferme viticole de test sur dev, de B1 à B10.
+- `claudedocs/points_ouverts.md` : ajouter le point de l'issue s'il y en a un.
+
+## 4. Points de contrôle
+
+| Après | Vérifier |
+|---|---|
+| BA1 | Suite API complète verte sans modifier les tests existants. Lieux des 18 contenants locaux inchangés. Repli trouvé par son rôle. |
+| BA2 | Identification sur une vraie tuile en cache local (ferme pilote) : le chai et le hangar sont proposés. Temps de réponse inférieur à 2 s avec la tuile en cache. |
+| BA3 | Jalon B1 fait à la main. Tests web verts. Lint propre, sauf l'avertissement déjà présent sur main. |
+| BA4 | Plan 3D à deux dates : la cuve change de bâtiment. |
+| BA5 | B7 complet. Aucune écriture partielle quand le retrait échoue au milieu (test qui force une erreur). |
+| BA7 | Turbo complet, e2e sur base neuve, vérification des fiches. Puis push et PR (après accord). |
+
+## 5. Risques
+
+| Risque | Lot | Parade |
+|---|---|---|
+| Une lecture de `c.place_id` oubliée affiche le lieu d'aujourd'hui dans le passé. | BA1 | Contrôle `grep`, tests à deux dates (BA4). |
+| Le déclencheur `BEFORE INSERT` masque une version écrite sans lieu par erreur. | BA1 | Fourmy écrit toujours `place_id` dans ses propres insertions ; le déclencheur ne sert qu'aux insertions héritées. |
+| Tuile IGN absente du cache et IGN lent : le clic attend. | BA2 | Délai court sur `getTile` dans `identify`, puis `ignUnavailable` et proposition de dessiner. |
+| `CartoEditor` difficile à piloter dans les tests jsdom. | BA3 | Reprendre la méthode des tests existants de l'éditeur ; le dessin réel est couvert par l'e2e. |
+| Retrait avec beaucoup de lots (stock d'intrants). | BA5 | Mouvements de transfert insérés en une seule requête (`unnest`). |
+| `CellarPage` modifié par BA3 et BA4. | BA3, BA4 | Ordre imposé : BA3 puis BA4. |
+
+## 6. Réalisé
+
+*(à remplir lot par lot)*
