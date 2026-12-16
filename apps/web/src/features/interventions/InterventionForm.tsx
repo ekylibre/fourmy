@@ -24,6 +24,8 @@ import {
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
+import { chosenSprayer, rowSpacingFor, sprayersOf, sprayingDraftOf, SprayMixPanel, type SprayingDraft } from "./SprayMixPanel";
+import { useVinePlantings } from "../vine/queries";
 import type {
   Article,
   Intervention,
@@ -262,6 +264,9 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
     snapshot.landParcels.map((p) => [p.id, { id: p.id, name: p.name, shape: p.version.shape as unknown as import("@fourmy/carto").Area, areaM2: p.version.areaM2 }]),
   );
   const treatedM2 = treatedAreaM2(parcels, parcelShapes, targetExtras);
+  // Vigne traitée par rangs (#223) : écartement moyen des plantations travaillées.
+  const sprayPlantings = useVinePlantings(farmId, (periods[0]?.startedAt ?? start).slice(0, 10), undefined, shape === "treatment" && procedure?.category === "vine");
+  const sprayRowSpacing = rowSpacingFor(sprayPlantings.data, parcels.map((id) => ({ id, plantingIds: vine.plantings[id]?.ids })));
   // Recherche des cibles par nom de parcelle, de culture ou de plantation (issue #221).
   const parcelIndex = useParcelIndex(farmId);
   // Activité des parcelles choisies (production de la campagne) : désigne la culture contrôlée.
@@ -313,6 +318,9 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
         : [],
   );
   const [freeLosses, setFreeLosses] = useState<string[] | null>(null);
+  // Pulvérisation (#223) : volume de bouillie, répartition, pulvérisateur ; prérempli tant qu'il n'est pas touché.
+  const [spraying, setSpraying] = useState<SprayingDraft>(() => sprayingDraftOf(prefill?.spraying));
+  const [sprayTouched, setSprayTouched] = useState(!!prefill?.spraying);
   const inCrews = staffing === "crews" && shape !== "maintenance";
   /** Périodes de l'intervention : celles du mode libre, ou la réunion de celles des attelages (heure locale). */
   const allPeriods = inCrews
@@ -412,6 +420,14 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
     );
   };
 
+  const sprayers = sprayersOf(staffing === "crews" ? crews.flatMap((c) => c.tools) : tools, equipmentList.data?.items ?? []);
+  const sprayer = chosenSprayer(sprayers, spraying.sprayerId);
+  const sprayDraft: SprayingDraft = sprayTouched ? spraying : { ...spraying, volumeLPerHa: sprayer?.spraying?.volumeLPerHa ?? "" };
+  const sprayingBody = () =>
+    sprayDraft.volumeLPerHa === ""
+      ? null
+      : { volumeLPerHa: Number(sprayDraft.volumeLPerHa), split: sprayDraft.split, sprayerId: sprayer && sprayer.id === sprayDraft.sprayerId ? sprayer.id : null };
+
   const body = () => {
     const shares = code && isHarvestReception(code) ? receptionShares(reception, parcels) : null;
     const cellarPart = atCellar ? cellarBody(code, cellar) : {};
@@ -477,7 +493,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
       ...cellarPart,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       ...(justification.trim() ? { justification: justification.trim() } : {}),
-      ...(shape === "treatment" ? { bbch } : {}),
+      ...(shape === "treatment" ? { bbch, spraying: sprayingBody() } : {}),
       compliance: { usages: usageChoices, ...(overrideReason.trim() ? { reason: overrideReason.trim() } : {}) },
       ...(weather ? { weather } : {}),
       ...(fromTracks ? { trackSessionIds: fromTracks.body.trackSessionIds } : {}),
@@ -1174,6 +1190,26 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
                   Ajouter un intrant
                 </Button>
               </>
+            )}
+
+            {shape === "treatment" && (
+              <SprayMixPanel
+                areaM2={treatedM2}
+                sprayers={sprayers}
+                rowSpacingM={sprayRowSpacing}
+                products={inputs
+                  .filter((r) => r.articleId && r.quantity !== "" && Number(r.quantity) > 0)
+                  .map((r) => {
+                    const a = article(r.articleId)!;
+                    const unit = r.unit ?? a?.unit ?? "";
+                    return { key: r.articleId!, label: a?.name ?? "?", quantity: Number(r.quantity), per: r.per, unit, unitLabel: unitLabel(unit) };
+                  })}
+                value={sprayDraft}
+                onChange={(v) => {
+                  if (v.volumeLPerHa !== sprayDraft.volumeLPerHa) setSprayTouched(true);
+                  setSpraying(v);
+                }}
+              />
             )}
 
             {outputKinds.length > 0 && (

@@ -135,6 +135,10 @@ export const equipmentSummary = z.object({
   tracked: z.boolean(),
   /** Échéances du plan d'entretien (null : pas de plan). */
   due: z.object({ overdue: z.number(), soon: z.number(), unknown: z.number() }).nullable().optional(),
+  /** Pulvérisateur : réduction de dérive et caractéristiques (#222, #223). */
+  spraying: z.lazy(() => equipmentSpraying).nullable().optional(),
+  /** Largeur de travail résolue (avatar : saisie, fiche technique, défaut), en mètres. */
+  workingWidthM: z.number().nullable().optional(),
 });
 export type EquipmentSummary = z.infer<typeof equipmentSummary>;
 
@@ -196,7 +200,19 @@ export type EquipmentHistoryEntry = z.infer<typeof equipmentHistoryEntry>;
  * Pulvérisateur (ZNT bâtiments, #222) : réduction de dérive reconnue (liste
  * ministérielle des matériels), qui abaisse la distance riverains avec une charte.
  */
-export const equipmentSpraying = z.object({ driftReductionPct: z.union([z.literal(66), z.literal(75), z.literal(90)]).nullable() });
+export const equipmentSpraying = z.object({
+  driftReductionPct: z.union([z.literal(66), z.literal(75), z.literal(90)]).nullable(),
+  /** Caractéristiques de pulvérisation (#223), toutes facultatives : cuve (l). */
+  tankL: z.number().int().min(10).max(10_000).nullable().optional(),
+  /** Volume de bouillie habituel (l/ha), pré-rempli à la saisie. */
+  volumeLPerHa: z.number().min(10).max(2_000).nullable().optional(),
+  /** Débit de chantier saisi (ha/h) ; sinon calculé (largeur × vitesse × rendement). */
+  fieldRateHaH: z.number().min(0.1).max(50).nullable().optional(),
+  speedKmH: z.number().min(1).max(30).nullable().optional(),
+  efficiencyPct: z.number().int().min(30).max(100).nullable().optional(),
+  /** Vigne : rangs traités par passage (largeur = rangs × écartement de la plantation). */
+  rowsPerPass: z.number().int().min(1).max(20).nullable().optional(),
+});
 export type EquipmentSpraying = z.infer<typeof equipmentSpraying>;
 
 /**

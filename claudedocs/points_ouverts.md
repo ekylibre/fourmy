@@ -189,7 +189,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 
 14. ~~**Export PDF du registre phyto**~~ : **fait le 22/11** : édition imprimable au format réglementaire (A4 paysage, en-tête de la ferme), `?format=pdf` y renvoie. *évolution · P2 · routes/registers.ts*
 15. **Figer le format réglementaire** : dose en kg/hL ou L/hL, séparateur GPS, libellé BBCH. Le contrôle de Luhn du SIRET est fait (« Ma ferme » F1). *décision · P2 · specs §23.8*
-16. **Cas B à D de l'arrêté**, prestation de service, délai de rentrée anticipée, volume de bouillie. *évolution · P3 · phyto.md*
+16. **Cas B à D de l'arrêté**, prestation de service, délai de rentrée anticipée, volume de bouillie (volume de bouillie traité le 16/12, issue #223). *évolution · P3 · phyto.md*
 17. ~~**Reprise du SIRET depuis Ekylibre**~~ : **fait le 2026-11-13**. L'import reprend l'identité de la ferme (SIRET, TVA, NAF, forme juridique, adresse), sans écraser ce qui est déjà saisi (« Ma ferme » F3). *évolution · P3 · specs §8.3*
 166. ~~**ZNT bâtiments dans la pulvérisation**~~ : **traité le 16/12** (issue #222, branche `feat/znt-222`, lots ZB1 à ZB6 ; écran mobile renvoyé à un ticket `zero-mobile`). Demande : en plus de la ZNT près de l'eau (points de prélèvement, bassins, cours d'eau), contrôler la distance aux bâtiments (habitations, lieux accueillant des personnes vulnérables, bâtiments d'élevage…), avec un réglage de la ferme par nature de bâtiment (par exemple 20 m ou 50 m) et la possibilité de l'ajuster par produit. Proposer de réduire la zone travaillée en recalculant automatiquement la surface : parcelle moins la bande de ZNT (bâtiments et eau), reprise dans la dose totale et le registre. Aujourd'hui, la bande ne vient que de la ZNT eau des produits et sert à l'affichage et au contrôle. *évolution · P2 · recette avec l'exploitant viticole du 08/12, ADR-10 (bâtiments)*
 
@@ -215,7 +215,7 @@ Plus trois points faits (17, 104 et 57, ce dernier en PR à fusionner), hors du 
 32. **Rattacher les fluides préconisés à des articles**. *évolution · P3 · materiels.md*
 33. **Relevés** : le motif de correction manque dans la colonne Note, et un cadre vide s'affiche. *bug · P3 · plan_de_test §8*
 34. **Fréquence des alertes d'entretien** : horaire ou quotidienne. *décision · P3 · specs §23.6*
-167. **Caractéristiques de pulvérisation d'un matériel** : capacité de la cuve (l), débit de chantier (ha/h), volume par hectare habituel (l/ha), nombre de rampes ou largeur réelle, pour préparer la bouillie à l'intervention : nombre de cuves, quantité de produit par cuve, durée du chantier. Aujourd'hui, un pulvérisateur n'a que sa largeur de travail. Rejoint le volume de bouillie du point 16. *évolution · P2 · recette avec l'exploitant viticole du 08/12*
+167. ~~**Caractéristiques de pulvérisation d'un matériel**~~ : **traité le 16/12** (issue #223, branche `feat/cuves-223`, lots CP1 à CP5 ; écran mobile renvoyé à `zero-mobile`). : capacité de la cuve (l), débit de chantier (ha/h), volume par hectare habituel (l/ha), nombre de rampes ou largeur réelle, pour préparer la bouillie à l'intervention : nombre de cuves, quantité de produit par cuve, durée du chantier. Aujourd'hui, un pulvérisateur n'a que sa largeur de travail. Rejoint le volume de bouillie du point 16. *évolution · P2 · recette avec l'exploitant viticole du 08/12*
 
 ## 7. GPS et attelages
 

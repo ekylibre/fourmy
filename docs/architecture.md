@@ -180,7 +180,7 @@ erDiagram
 | `lots` | `article_id`, `code`, `attrs jsonb` (millésime, cépages, appellation) | |
 | `lot_lineage` | `child_lot_id`, `parent_lot_id`, `share` | Assemblages viticoles, traçabilité |
 | `stock_movements` | `lot_id`, `place_id` ∨ `container_id`, `quantity numeric` (signée), `unit`, `occurred_at`, `cause ∈ {migration, intervention, purchase, sale, adjustment, transfer}`, `intervention_id` | Journal immuable ; stock = somme |
-| `interventions` | `procedure` (référence au catalogue de procédures), `status ∈ {planned, done}`, `started_at`, `stopped_at`, `origin ∈ {web, mobile, migration, plugin}`, `client_id` | |
+| `interventions` | `procedure` (référence au catalogue de procédures), `status ∈ {planned, done}`, `started_at`, `stopped_at`, `origin ∈ {web, mobile, migration, plugin}`, `client_id` ; `spraying` (jsonb : volume de bouillie l/ha, répartition `full`/`equal`, pulvérisateur ; migration 0108, issue #223) | La préparation (cuves, produits par cuve, durée) se recalcule avec `equipments.spraying` (`@fourmy/domain` spray-mix) |
 | `intervention_parameters` | `role ∈ {target, input, output, tool, doer}`, `ref_type`, `ref_id`, `quantity`, `unit`, `working_zone geometry` | Reprise simplifiée des procédures d'Ekylibre |
 | `audit_log` | `actor`, `origin`, `entity`, `entity_id`, `action`, `diff jsonb`, `at` | FR-TIME-3 |
 | `outbox_events` | `type`, `payload jsonb`, `occurred_at`, `published_at` | ADR-6 |

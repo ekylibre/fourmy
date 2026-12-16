@@ -14,6 +14,7 @@ export function proposalAsIntervention(p: ProposalPayload): Intervention {
     targets: p.targets ?? [],
     options: p.options ?? [],
     vine: p.vine ?? null,
+    spraying: p.spraying ?? null,
     reception: r
       ? {
           ...r,

@@ -29,6 +29,16 @@ describe("diffIntervention", () => {
     expect(() => diffIntervention({ ...w, irrigation: null }, { ...w, irrigation: undefined })).toThrow(/ne change rien/);
   });
 
+  it("volume de bouillie (#223) : se compare ; absent de la saisie, inchangé ; null l'efface", () => {
+    const s = { ...base, spraying: { volumeLPerHa: 150, split: "full" as const } };
+    expect(diffIntervention(s, { ...s, spraying: { volumeLPerHa: 200, split: "full" } }).spraying).toEqual({
+      before: { volumeLPerHa: 150, split: "full", sprayerId: null },
+      after: { volumeLPerHa: 200, split: "full", sprayerId: null },
+    });
+    expect(() => diffIntervention(s, { ...s, spraying: undefined })).toThrow(/ne change rien/);
+    expect(diffIntervention(s, { ...s, spraying: null }).spraying).toEqual({ before: { volumeLPerHa: 150, split: "full", sprayerId: null }, after: null });
+  });
+
   it("ne retient que les champs modifiés, avec l'avant et l'après", () => {
     const changes = diffIntervention(base, { ...base, inputs: [{ articleId: PHYTO, quantity: 1.5, per: "hectare" }] });
     expect(Object.keys(changes)).toEqual(["inputs"]);

@@ -26,6 +26,7 @@ export function useVinePlantings(
   farmId: string,
   day: string,
   landParcelId?: string,
+  enabled = true,
 ) {
   const q = new URLSearchParams({
     at: dayEnd(day),
@@ -38,6 +39,7 @@ export function useVinePlantings(
         farmPath(farmId, `/vine/plantings?${q}`),
       ),
     select: (r) => r.items,
+    enabled,
   });
 }
 

@@ -202,6 +202,7 @@ function toIntervention(r: Record<string, unknown>): Intervention {
         })()
       : null,
     sowing: (r.sowing as Intervention["sowing"]) ?? null,
+    spraying: (r.spraying as Intervention["spraying"]) ?? null,
     periodPrecision: (r.period_precision as Intervention["periodPrecision"]) ?? "time",
     affectsStock: r.affects_stock === undefined ? true : Boolean(r.affects_stock),
     maintenance:
@@ -250,7 +251,7 @@ async function readInterventions(tx: Tx, where: SQL, limit = 1000): Promise<Inte
       SELECT i.id, i.farm_id, i.procedure, i.status, i.started_at, i.stopped_at, i.origin, i.client_id, i.staffing,
              fourmy_intervention_scope_share(i.id) AS scope_share,
              i.purposes, i.notes, i.bbch, (SELECT st.label FROM ref_bbch_stages st WHERE st.code = i.bbch) AS bbch_label, i.compliance, i.nitrate_check, i.certification_check, i.appellation_check, i.options, i.vine, i.reception, i.cellar, i.justification, i.ift, i.weather, i.maintenance, i.irrigation,
-             i.sowing, i.period_precision, i.affects_stock, i.created_at, i.updated_at,
+             i.sowing, i.spraying, i.period_precision, i.affects_stock, i.created_at, i.updated_at,
              (SELECT coalesce(json_agg(json_build_object('equipment_id', m.equipment_id, 'value', m.value, 'correction', m.correction,
                                                          'correction_reason', m.correction_reason)), '[]')
                 FROM meter_readings m WHERE m.intervention_id = i.id) AS meters,
@@ -654,6 +655,22 @@ async function writeSowing(tx: Tx, interventionId: string, body: Pick<Body, "sow
   await tx.execute(sql`UPDATE interventions SET sowing = ${v ? JSON.stringify({ technique: v.technique }) : null}::jsonb WHERE id = ${interventionId}`);
 }
 
+/**
+ * Pulvérisation (#223) : volume de bouillie, répartition, pulvérisateur de
+ * référence. Absent : inchangé (un client qui l'ignore ne l'efface pas) ;
+ * null : effacé. Un pulvérisateur absent de la saisie est oublié.
+ */
+async function writeSpraying(tx: Tx, interventionId: string, body: Pick<Body, "spraying" | "tools" | "staffing" | "crews">) {
+  const v = body.spraying;
+  if (v === undefined) return;
+  let value: object | null = null;
+  if (v) {
+    const toolIds = new Set([...(body.tools ?? []), ...(body.staffing === "crews" ? (body.crews ?? []).flatMap((c) => c.tools ?? []) : [])].map((t) => t.equipmentId));
+    value = { volumeLPerHa: v.volumeLPerHa, split: v.split ?? "full", sprayerId: v.sprayerId && toolIds.has(v.sprayerId) ? v.sprayerId : null };
+  }
+  await tx.execute(sql`UPDATE interventions SET spraying = ${value ? JSON.stringify(value) : null}::jsonb WHERE id = ${interventionId}`);
+}
+
 async function writeIrrigation(tx: Tx, interventionId: string, body: Pick<Body, "irrigation">) {
   const v = body.irrigation;
   await tx.execute(sql`
@@ -896,6 +913,7 @@ export async function planInTx(
   await writeMaintenance(tx, farmId, ctx, id, body, false, null);
   await writeIrrigation(tx, id, body);
   await writeSowing(tx, id, body);
+  await writeSpraying(tx, id, body);
   await writeVine(tx, id, input.procedure, body);
   const receptionWarnings = await writeReception(tx, id, input.procedure, input as unknown as ReceptionBody);
   await writeCellar(tx, id, input.procedure, input as unknown as CellarBody);
@@ -1054,6 +1072,7 @@ async function applyCompletion(
   await writeMaintenance(tx, farmId, ctx, interventionId, input, true, stoppedAt);
   await writeIrrigation(tx, interventionId, input);
   await writeSowing(tx, interventionId, input);
+  await writeSpraying(tx, interventionId, input);
   await writeVine(tx, interventionId, procedure, input);
   const receptionWarnings = await writeReception(tx, interventionId, procedure, raw as unknown as ReceptionBody);
   await writeCellar(tx, interventionId, procedure, raw as unknown as CellarBody);
@@ -1243,6 +1262,7 @@ export async function updateIntervention(
       await writeMaintenance(tx, farmId, ctx, interventionId, input, false, null);
       await writeIrrigation(tx, interventionId, input);
       await writeSowing(tx, interventionId, input);
+  await writeSpraying(tx, interventionId, input);
       await writeVine(tx, interventionId, input.procedure, input);
       warnings.push(...(await writeReception(tx, interventionId, input.procedure, raw as unknown as ReceptionBody)));
       await writeCellar(tx, interventionId, input.procedure, raw as unknown as CellarBody);

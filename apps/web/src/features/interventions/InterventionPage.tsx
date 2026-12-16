@@ -18,7 +18,9 @@ import { displayStatus, storedUnit, type Light } from "@fourmy/domain";
 import { api, farmPath } from "../../app/api";
 import { useFarm } from "../../app/farm";
 import { formatDateTime, formatDays, formatNumber, formatPeriod, procedureLabel, unitLabel } from "../../app/labels";
-import { useActivities, useCertifications, useArticles, useIntervention, useParcelNames, usePeople, usePhytoArticles, useSnapshot } from "../../app/queries";
+import { useActivities, useCertifications, useArticles, useEquipments, useIntervention, useParcelNames, usePeople, usePhytoArticles, useSnapshot } from "../../app/queries";
+import { rowSpacingFor, sprayersOf, sprayingDraftOf, SprayMixPanel } from "./SprayMixPanel";
+import { useVinePlantings } from "../vine/queries";
 import { RegulatoryPictos } from "../phyto/Hazards";
 import { activeDuring, CertificationBadges } from "../certifications/Certifications";
 import { ActivityBadge, activityOfParcel } from "../activities/ActivityBadge";
@@ -111,6 +113,25 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
   const parcelTargets = i.targets.filter((t) => t.kind === "land_parcel");
   const areaOf = (t: (typeof i.targets)[number]) => t.workedAreaM2 ?? parcelAt.get(t.id)?.version.areaM2 ?? null;
   const treatedM2 = parcelTargets.reduce((sum, t) => sum + (areaOf(t) ?? 0), 0);
+  // Préparation de la bouillie (#223) : recalculée avec les caractéristiques actuelles du pulvérisateur.
+  const equipments = useEquipments(farm.id);
+  const sprayPlantings = useVinePlantings(farm.id, day.slice(0, 10), undefined, !!i.spraying);
+  const sprayPanel = i.spraying && (
+    <SprayMixPanel
+      areaM2={treatedM2}
+      sprayers={sprayersOf(i.tools.map((t) => t.equipmentId), equipments.data?.items ?? [])}
+      rowSpacingM={rowSpacingFor(sprayPlantings.data, parcelTargets.map((t) => ({ id: t.id, plantingIds: t.plantingIds })))}
+      products={i.inputs.map((q) => ({
+        key: q.articleId,
+        label: names.article.get(q.articleId)?.name ?? "?",
+        quantity: q.quantity,
+        per: q.per,
+        unit: q.unit ?? "",
+        unitLabel: unitLabel(q.unit),
+      }))}
+      value={sprayingDraftOf(i.spraying)}
+    />
+  );
   const treatedHa = treatedM2 / 10_000;
   // Azote apporté par les fertilisants (lot AE).
   const fertilizers = useFertilizers(farm.id, i.inputs.length > 0);
@@ -623,6 +644,7 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
             {meansPanel}
             {inputsPanel}
             <MaintenanceSummary farmId={farm.id} intervention={i} names={names.equipment} />
+            {sprayPanel}
             {irrigationPanel}
             {sowingPanel}
           </Stack>

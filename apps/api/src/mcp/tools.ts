@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { AccessModule } from "@fourmy/contracts";
 import { ToolError, type FarmApi } from "./client.js";
+import type { EquipmentSpraying } from "@fourmy/contracts";
+import { fieldRate, isSprayer, sprayMix, treatedWidthM } from "@fourmy/domain";
 import { day, dayTime, fold, ha, haText, isoDay, matches, num, page, pageNote, plural, quantity } from "./format.js";
 
 /**
@@ -43,7 +45,38 @@ type Intervention = {
   bbch?: string | number | null;
   shared?: boolean;
   workDurationS?: number | null;
+  spraying?: { volumeLPerHa: number; split: "full" | "equal"; sprayerId?: string | null } | null;
 };
+
+/**
+ * Volume de bouillie (#223) : volume par hectare et total ; nombre de cuves et
+ * durée si le pulvérisateur en a les caractéristiques (module Matériels ouvert).
+ */
+async function sprayingOf(api: FarmApi, i: Intervention) {
+  const s = i.spraying!;
+  // Surface traitée : surface travaillée enregistrée, sinon celle de la parcelle à la date de l'intervention.
+  const plots = i.targets.filter((t) => t.kind === "land_parcel");
+  const parcels = plots.some((t) => !t.workedAreaM2)
+    ? (await api.lookupList<{ id: string; version: { areaM2: number } | null }>("parcels", `/land-parcels?at=${encodeURIComponent(i.startedAt)}`)).items
+    : [];
+  const areaM2 = plots.reduce((sum, t) => sum + (t.workedAreaM2 ?? parcels.find((p) => p.id === t.id)?.version?.areaM2 ?? 0), 0);
+  const areaHa = areaM2 > 0 ? areaM2 / 10_000 : null;
+  type Eq = { id: string; name: string; kind: string; type?: string | null; spraying?: EquipmentSpraying | null; workingWidthM?: number | null };
+  const { items } = await api.lookupList<Eq>("equipments", "/equipments");
+  const tools = i.tools.map((t) => items.find((e) => e.id === t.equipmentId)).filter((e): e is Eq => !!e && (isSprayer({ kind: e.kind, avatarTemplate: e.type ?? null }) || !!e.spraying?.tankL));
+  const sprayer = tools.find((e) => e.id === s.sprayerId) ?? tools[0] ?? null;
+  const spec = { ...(sprayer?.spraying ?? {}), workingWidthM: sprayer?.workingWidthM ?? null };
+  const rate = fieldRate(spec, treatedWidthM(spec)?.widthM);
+  const mix = areaHa ? sprayMix({ areaHa, volumeLPerHa: s.volumeLPerHa, tankL: spec.tankL, split: s.split, products: [], rateHaH: rate?.haH }) : null;
+  const tanks = mix?.tanks?.length ?? null;
+  const texte = [
+    `Volume de bouillie : ${num(s.volumeLPerHa, 0)} l/ha${mix?.totalL ? `, ${num(mix.totalL, 0)} l au total` : ""}`,
+    tanks ? `${plural(tanks, "cuve", "cuves")} (${s.split === "equal" ? "égales" : "pleines"}) de ${sprayer!.name}` : null,
+  ]
+    .filter(Boolean)
+    .join(", ") + ".";
+  return { volume_l_ha: s.volumeLPerHa, total_l: mix?.totalL ?? null, cuves: tanks, repartition: s.split === "equal" ? "cuves égales" : "cuves pleines", duree_min: mix?.durationMin ?? null, texte };
+}
 
 const STATUS: Record<Intervention["status"], string> = { planned: "prévue", done: "réalisée", cancelled: "annulée" };
 
@@ -219,8 +252,10 @@ export const TOOLS: ToolDef[] = [
       const i = await api.get<Intervention>(`/interventions/${String(a.id)}`);
       const [row] = await describeInterventions(api, [i]);
       const articles = await api.articleNames();
+      const bouillie = i.spraying ? await sprayingOf(api, i) : null;
       const data = {
         ...row!,
+        ...(bouillie ? { bouillie } : {}),
         recoltes: (i.outputs ?? []).map((x) => ({ article: articles.get(x.articleId) ?? "article", quantite: quantity(x.quantity, x.unit, x.per) })),
         cibles: i.purposes ?? [],
         stade_bbch: i.bbch ?? null,
@@ -229,7 +264,7 @@ export const TOOLS: ToolDef[] = [
         notes: i.notes ?? null,
       };
       return {
-        summary: `${row!.type} ${row!.statut} le ${day(i.startedAt)}${row!.parcelles.length ? ` sur ${row!.parcelles.join(", ")}` : ""}${row!.surface_travaillee_ha ? ` (${num(row!.surface_travaillee_ha)} ha)` : ""}.${i.shared ? " Intervention partagée : quantités ramenées à votre part." : ""}`,
+        summary: `${row!.type} ${row!.statut} le ${day(i.startedAt)}${row!.parcelles.length ? ` sur ${row!.parcelles.join(", ")}` : ""}${row!.surface_travaillee_ha ? ` (${num(row!.surface_travaillee_ha)} ha)` : ""}.${bouillie ? ` ${bouillie.texte}` : ""}${i.shared ? " Intervention partagée : quantités ramenées à votre part." : ""}`,
         data,
       };
     },

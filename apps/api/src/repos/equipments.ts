@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 import { withFarm, type Database, type Tx } from "@fourmy/db";
 import { checkReading, estimateGap, readingCheckMessage, usageAt, usageSeries, type DomainCtx } from "@fourmy/domain";
+import { resolveAvatar } from "@fourmy/equipment-3d";
 import { usageDaysOf } from "./usage.js";
 import type {
   EquipmentCellar,
@@ -53,12 +54,31 @@ const SUMMARY = sql`
          CASE WHEN e.logo_asset_id IS NOT NULL THEN 'equipment' WHEN b.logo_asset_id IS NOT NULL THEN 'brand' END AS "logoSource",
          (SELECT json_build_object('readAt', r.read_at, 'value', r.value, 'origin', r.origin)
             FROM meter_readings r WHERE r.equipment_id = e.id ORDER BY r.read_at DESC LIMIT 1) AS "lastReading",
-         EXISTS (SELECT 1 FROM tracker_bindings t WHERE t.equipment_id = e.id AND t.valid @> now()) AS tracked
+         EXISTS (SELECT 1 FROM tracker_bindings t WHERE t.equipment_id = e.id AND t.valid @> now()) AS tracked,
+         e.spraying, e.technical AS "_technical", e.avatar AS "_avatar"
   FROM equipments e LEFT JOIN farm_brands b ON b.id = e.brand_id`;
 
-type SummaryRow = Omit<EquipmentSummary, "lastReading"> & { lastReading: { readAt: string; value: unknown; origin: string } | null };
-const toSummary = (r: SummaryRow): EquipmentSummary => ({
+type SummaryRow = Omit<EquipmentSummary, "lastReading"> & {
+  lastReading: { readAt: string; value: unknown; origin: string } | null;
+  _technical: unknown;
+  _avatar: Record<string, unknown> | null;
+};
+
+/** Largeur de travail résolue comme l'avatar (saisie > fiche technique > défaut), en mètres ; null si inconnue. */
+function workingWidthOf(r: Pick<SummaryRow, "kind" | "type" | "name" | "_technical" | "_avatar">): number | null {
+  const saved = Object.fromEntries(Object.entries(r._avatar ?? {}).filter(([, v]) => v !== null && v !== undefined));
+  try {
+    const w = resolveAvatar({ kind: r.kind, type: r.type ?? null, name: r.name, technical: r._technical, saved }).params.workingWidthM;
+    return w > 0 ? w : null;
+  } catch {
+    return null;
+  }
+}
+
+const toSummary = ({ _technical, _avatar, ...r }: SummaryRow): EquipmentSummary => ({
   ...r,
+  spraying: (r.spraying as EquipmentSummary["spraying"]) ?? null,
+  workingWidthM: workingWidthOf({ ...r, _technical, _avatar }),
   year: num(r.year),
   lastReading: r.lastReading ? { readAt: iso(r.lastReading.readAt)!, value: Number(r.lastReading.value), origin: r.lastReading.origin as never } : null,
 });
@@ -443,12 +463,13 @@ export async function readAsset(db: Database, farmId: string, id: string): Promi
   });
 }
 
-/** Pulvérisateur (#222) : réduction de dérive, tracée ; null efface. */
+/** Pulvérisateur (#222, #223) : réduction de dérive et caractéristiques, tracées ; un bloc vide est effacé. */
 export async function setEquipmentSpraying(db: Database, farmId: string, ctx: DomainCtx, id: string, spraying: EquipmentSpraying): Promise<EquipmentSpraying | null> {
   return withFarm(db, farmId, async (tx) => {
     const [before] = await rows<{ spraying: EquipmentSpraying | null }>(tx, sql`SELECT spraying FROM equipments WHERE id = ${id} FOR UPDATE`);
     if (!before) throw new NotFound("Matériel introuvable");
-    const value = spraying.driftReductionPct ? spraying : null;
+    const kept = Object.fromEntries(Object.entries(spraying).filter(([, v]) => v !== null && v !== undefined));
+    const value: EquipmentSpraying | null = Object.keys(kept).length ? { driftReductionPct: null, ...kept } : null;
     await tx.execute(sql`UPDATE equipments SET spraying = ${value ? JSON.stringify(value) : null}::jsonb, updated_at = now() WHERE id = ${id}`);
     await tx.execute(sql`
       INSERT INTO audit_log (id, farm_id, actor, origin, entity, entity_id, action, diff, at)
