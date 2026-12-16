@@ -34,7 +34,7 @@ export function placeTree(places: PlaceAt[]): Row[] {
   return rows;
 }
 
-function RenameModal({ place, onClose }: { place: PlaceAt; onClose: () => void }) {
+export function RenameModal({ place, onClose }: { place: PlaceAt; onClose: () => void }) {
   const farm = useFarm();
   const rename = useRenamePlace(farm.id);
   const [name, setName] = useState(place.name);

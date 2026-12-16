@@ -34,6 +34,8 @@ export interface ParcelMapProps {
   minHeight?: number;
   basemap: Basemap;
   onSelect?: (properties: Record<string, unknown> | null) => void;
+  /** Clic sur un bâtiment ou un lieu de stockage (couche `places`, propriété `id`). */
+  onPlaceSelect?: (placeId: string) => void;
   /** Clic n'importe où sur la carte (création d'une parcelle). */
   onMapClick?: (lngLat: { lng: number; lat: number }) => void;
   /** Forme proposée (parcelle PAC ou cadastrale), en surbrillance. */
@@ -71,6 +73,7 @@ export function ParcelMap({
   minHeight = 480,
   basemap,
   onSelect,
+  onPlaceSelect,
   onMapClick,
   highlight = EMPTY,
   satellite = null,
@@ -81,6 +84,8 @@ export function ParcelMap({
   const farmId = useFarmId();
   const clickRef = useRef(onMapClick);
   clickRef.current = onMapClick;
+  const placeRef = useRef(onPlaceSelect);
+  placeRef.current = onPlaceSelect;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -177,7 +182,15 @@ export function ParcelMap({
             if (bounds.current && !moved.current) m.fitBounds(bounds.current, { padding: 40, duration: 0 });
           });
     observer?.observe(container.current);
+    m.on("click", "places-fill", (e) => {
+      const id = e.features?.[0]?.properties?.id;
+      if (id && placeRef.current) placeRef.current(String(id));
+    });
+    m.on("mouseenter", "places-fill", () => placeRef.current && (m.getCanvas().style.cursor = "pointer"));
+    m.on("mouseleave", "places-fill", () => (m.getCanvas().style.cursor = ""));
     m.on("click", "parcels-fill", (e) => {
+      // Un bâtiment posé sur la parcelle prend le clic.
+      if (placeRef.current && m.queryRenderedFeatures(e.point, { layers: ["places-fill"] }).length) return;
       const f = e.features?.[0];
       onSelect?.(f ? (f.properties as Record<string, unknown>) : null);
     });

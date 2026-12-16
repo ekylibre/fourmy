@@ -1,7 +1,7 @@
 import { useArea, useMapPrefs } from "../../app/prefs";
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { Pencil, PencilRuler } from "lucide-react";
+import { Pencil, PencilRuler, Warehouse } from "lucide-react";
 import { Badge, Button, Grid, Group, Paper, SegmentedControl, Select, Stack, Switch, Table, Text, Title } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import type { FeatureCollection, Geometry } from "geojson";
@@ -14,10 +14,12 @@ import { useSnapshot } from "../../app/queries";
 import { ErrorAlert, Loading } from "../../components/states";
 import { MapBoundary } from "../../components/MapBoundary";
 import { ParcelMap, type Basemap } from "./ParcelMap";
+import { PlaceCreateModal } from "../places/PlaceCreateModal";
+import { PlacePanel } from "../places/PlacePanel";
 import { ParcelDelays } from "./ParcelDelays";
 import { RenameParcelDialog } from "../parcels/RenameDialogs";
 import { parcelOptionsFilter, useParcelIndex } from "../parcels/parcelSearch";
-import { indexColor } from "@fourmy/contracts";
+import { indexColor, PLACE_KIND_LABELS } from "@fourmy/contracts";
 import { byParcel, imageFor, useParcelIndicesAt, useRemoteSensingStatus, useSatelliteLayer, useVegetationIndex } from "../remote-sensing/remote-sensing";
 import { ParcelIndex, SatelliteControl } from "../remote-sensing/SatelliteControl";
 import { useVineLayers } from "../vine/queries";
@@ -38,6 +40,9 @@ export function MapPage() {
   const [equipment, setEquipment] = useState<string | null>(null);
   const [showTrack, setShowTrack] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  // Bâtiments et lieux de stockage (issue #230) : lieu choisi, création.
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const [creatingPlace, setCreatingPlace] = useState(false);
   // Recherche d'une parcelle par son nom, ou celui d'une culture ou d'une plantation (issue #221).
   const parcelIndex = useParcelIndex(farm.id);
   const [showLandscape, setShowLandscape] = useState(true);
@@ -106,7 +111,7 @@ export function MapPage() {
       type: "FeatureCollection",
       features: s.places
         .filter((p) => p.version.footprint)
-        .map((p) => ({ type: "Feature", geometry: p.version.footprint as unknown as Geometry, properties: { name: p.name } })),
+        .map((p) => ({ type: "Feature", geometry: p.version.footprint as unknown as Geometry, properties: { id: p.id, name: p.name } })),
     };
     return { parcels, places };
   }, [snap.data, rs.data, sat, index, vineColors, vineOf]);
@@ -134,6 +139,11 @@ export function MapPage() {
       <Group justify="space-between">
         <Title order={1}>Carte au {formatDate(at)}</Title>
         <Group>
+        {farm.role === "owner" && (
+          <Button variant="default" leftSection={<Warehouse size={16} />} onClick={() => setCreatingPlace(true)}>
+            Nouveau bâtiment
+          </Button>
+        )}
         <Button component={Link} to={`/f/${farm.id}/map/tools${location.search}`} variant="default" leftSection={<PencilRuler size={16} />}>
           Outils de dessin (essai)
         </Button>
@@ -157,7 +167,14 @@ export function MapPage() {
                 track={trackLayer}
                 basemap={basemap}
                 home={mapPrefs.home}
-                onSelect={setSelected}
+                onSelect={(p) => {
+                  setSelected(p);
+                  setPlaceId(null);
+                }}
+                onPlaceSelect={(id) => {
+                  setPlaceId(id);
+                  setSelected(null);
+                }}
                 satellite={satellite}
                 fillOpacity={satellite ? 0 : sat === "parcels" || vineColors ? 0.75 : 0.4}
                 landscape={showLandscape ? landscape.data : undefined}
@@ -236,14 +253,28 @@ export function MapPage() {
             <SatelliteControl farmId={farm.id} enabled={rsEnabled} data={rs.data} layer={sat} onChange={setSat} index={idx} onIndexChange={setIdx} />
             <Select
               aria-label="Chercher une parcelle"
-              placeholder="Chercher une parcelle, une culture, un cépage…"
+              placeholder="Chercher une parcelle, une culture, un cépage, un bâtiment…"
               searchable
               clearable
-              data={(layers?.parcels.features ?? []).map((f) => ({ value: String(f.properties!.id), label: String(f.properties!.name) }))}
+              data={[
+                ...(layers?.parcels.features ?? []).map((f) => ({ value: String(f.properties!.id), label: String(f.properties!.name) })),
+                ...s.places.map((p) => ({ value: `place:${p.id}`, label: `${p.name} (${PLACE_KIND_LABELS[p.version.kind].toLowerCase()})` })),
+              ]}
               filter={parcelOptionsFilter(parcelIndex)}
-              value={selected ? String(selected.id) : null}
-              onChange={(id) => setSelected((layers?.parcels.features.find((f) => String(f.properties!.id) === id)?.properties as Record<string, unknown> | undefined) ?? null)}
+              value={placeId ? `place:${placeId}` : selected ? String(selected.id) : null}
+              onChange={(id) => {
+                if (id?.startsWith("place:")) {
+                  setPlaceId(id.slice(6));
+                  setSelected(null);
+                  return;
+                }
+                setPlaceId(null);
+                setSelected((layers?.parcels.features.find((f) => String(f.properties!.id) === id)?.properties as Record<string, unknown> | undefined) ?? null);
+              }}
             />
+            {placeId && s.places.find((p) => p.id === placeId) && (
+              <PlacePanel place={s.places.find((p) => p.id === placeId)!} places={s.places} at={at} onClose={() => setPlaceId(null)} />
+            )}
             {selected && (
               <Paper p="md">
                 <Title order={4}>{String(selected.name)}</Title>
@@ -344,6 +375,7 @@ export function MapPage() {
           </Stack>
         </Grid.Col>
       </Grid>
+      {creatingPlace && <PlaceCreateModal onCreated={(p) => setPlaceId(p.id)} onClose={() => setCreatingPlace(false)} />}
     </Stack>
   );
 }

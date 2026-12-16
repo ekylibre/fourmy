@@ -32,6 +32,19 @@ vi.mock("../src/features/places/PlaceMap", () => ({
   ),
 }));
 
+vi.mock("../src/features/map/ParcelMap", async (original) => ({
+  ...(await original<typeof import("../src/features/map/ParcelMap")>()),
+  ParcelMap: (props: { places: { features: { properties: { id: string; name: string } }[] }; onPlaceSelect?: (id: string) => void }) => (
+    <div aria-label="Carte">
+      {props.places.features.map((f) => (
+        <button key={f.properties.id} type="button" onClick={() => props.onPlaceSelect?.(f.properties.id)}>
+          Clic sur {f.properties.name}
+        </button>
+      ))}
+    </div>
+  ),
+}));
+
 const identified: PlaceIdentify = {
   ign: [{ ignId: "BATIMENT_CHAI", footprint: SQUARE, heightM: 7.5, areaM2: 520, knownPlaceId: null, partial: false }],
   places: [],
@@ -225,5 +238,34 @@ describe("bâtiments", () => {
       stock: null,
       children: [],
     });
+  });
+
+  it("carte : clic sur un bâtiment, panneau avec son contenu ; bâtiment trouvé par la recherche", async () => {
+    const place = demoPlacesAt[0]!;
+    server.use(
+      http.get("*/places/:id/summary", ({ params }) =>
+        HttpResponse.json({ id: params.id, at: "", containers: [{ id: "00000000-0000-7000-8000-0000000000c1", name: "Cuve A", volumeL: 1000, capacityL: 5000 }], stock: [], children: [], deletable: false }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/map`);
+    await user.click(await screen.findByRole("button", { name: `Clic sur ${place.name}` }));
+    const panel = await screen.findByLabelText(`Lieu ${place.name}`);
+    expect(await within(panel).findByText(/1 contenant\(s\) : Cuve A/)).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Retirer…" })).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Fermer" }));
+    expect(screen.queryByLabelText(`Lieu ${place.name}`)).not.toBeInTheDocument();
+    const search = screen.getByRole("combobox", { name: "Chercher une parcelle" });
+    await user.type(search, place.name.slice(0, 5));
+    await user.click(await screen.findByRole("option", { name: new RegExp(`${place.name} \\(bâtiment\\)`) }));
+    expect(await screen.findByLabelText(`Lieu ${place.name}`)).toBeInTheDocument();
+  });
+
+  it("stocks : « Nouveau lieu de stockage » ouvre la création sur la bonne nature", async () => {
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/stocks`);
+    await user.click(await screen.findByRole("button", { name: "Nouveau lieu de stockage" }));
+    const form = await screen.findByRole("form", { name: "Nouveau lieu" });
+    expect(within(form).getByRole("radio", { name: "Lieu de stockage" })).toBeChecked();
   });
 });

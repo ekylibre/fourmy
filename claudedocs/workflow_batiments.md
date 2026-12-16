@@ -279,3 +279,8 @@ Côté web : le parcours de retrait.
   - **Écart** : un local ne se retire avec son bâtiment que s'il est vide ; sinon on le rattache ailleurs ou on le retire à part.
   - **Reste** : l'action « Retirer » du panneau de la carte arrive avec ce panneau (BA6).
   - Tests : `places-retire.integration.test.ts` (5 tests : B7 aperçu et retrait, lecture avant et après la date, stock transféré, local rattaché ; cuve pleine réformée refusée sans rien changer ; aperçu périmé ; les quatre bloqueurs) ; suites voisines vertes (56 tests) ; test web du parcours de retrait avec 409 ; suite web 362/362.
+- **BA6** (16/12) :
+  - carte : bouton « Nouveau bâtiment » (responsable) ; la couche des lieux devient cliquable (`ParcelMap.onPlaceSelect`, le bâtiment prend le clic sur la parcelle qu'il recouvre) ; `PlacePanel` (nature, bâtiment parent, hauteur, contenants, stock et locaux à la date, Renommer, Modifier, Retirer…) ; la recherche propose aussi les lieux (« Chai (bâtiment) ») ;
+  - stocks : « Nouveau lieu de stockage » ouvre la création sur la nature « Lieu de stockage ».
+  - **Écart** (déjà noté au plan, F11) : il n'y a pas d'écran d'entrée en stock auquel brancher le choix d'un lieu.
+  - Tests : panneau de carte et recherche, création depuis les stocks (`places.test.tsx`, 9 tests) ; suite web 364/364, typecheck et lint propres (1 avertissement préexistant).
