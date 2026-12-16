@@ -10,8 +10,9 @@ import {
   type ProposalPayload,
   type ProposalStatus,
 } from "@fourmy/contracts";
-import { DomainError, type DomainCtx } from "@fourmy/domain";
+import { DomainError, strictestZnt, type DomainCtx, type ZntDistance } from "@fourmy/domain";
 import { checkCompliance } from "./phyto.js";
+import { reduceZonesTx } from "./znt.js";
 import { completeInTx, planInTx } from "./interventions.js";
 import { checkApplicationTx } from "./fertilization-record.js";
 import { checkInterventionCertification } from "./certification-controls.js";
@@ -155,6 +156,31 @@ async function dryRunChecks(tx: Tx, farmId: string, p: ProposalPayload): Promise
   return { level, messages, phyto: phyto.checks.length ? phyto : null, fertilization, certification, appellation, checkedAt: new Date().toISOString() };
 }
 
+/**
+ * Réduction de la zone travaillée demandée par l'assistant (#222, F19) : si le
+ * contrôle signale une ZNT (eau ou bâtiments) non tenue, les parcelles perdent
+ * leurs bandes, avec la marque `zntReduction` ; sinon la proposition reste telle quelle.
+ */
+async function reduceZntInPayload(tx: Tx, p: ProposalPayload): Promise<ProposalPayload> {
+  const phyto = await checkCompliance(tx, { ...p, periods: p.periods, plannedAt: p.plannedAt });
+  const atStake = phyto.checks.some((c) => c.indicators.some((i) => (i.code === "znt" || i.code === "znt_buildings") && (i.level === "warning" || i.level === "danger")));
+  if (!atStake) return p;
+  const waterM = Math.max(0, ...phyto.checks.map((c) => c.zntM ?? 0)) || null;
+  const receptorZnt = strictestZnt(phyto.checks.map((c) => (c.receptorZnt ?? []) as ZntDistance[])).map(({ category, distanceM }) => ({ category, distanceM }));
+  const at = proposedAt(p);
+  const reduced = new Map((await reduceZonesTx(tx, p.targets, at, waterM, receptorZnt)).filter((r) => r.zone).map((r) => [r.parcelId, r]));
+  if (!reduced.size) return p;
+  return {
+    ...p,
+    targets: p.targets.map((t) => {
+      const r = t.kind === "land_parcel" ? reduced.get(t.id) : undefined;
+      return r
+        ? { ...t, workingZone: r.zone as never, workedAreaM2: r.areaM2, zntReduction: { at, waterM, receptorZnt, fromM2: r.fromM2 } }
+        : t;
+    }),
+  };
+}
+
 class DryRun extends Error {}
 
 /**
@@ -192,10 +218,11 @@ export async function submitProposal(
   db: Database,
   farmId: string,
   actor: ProposalActor & { channel: ProposalChannel },
-  write: { payload: ProposalPayload; message?: string },
+  write: { payload: ProposalPayload; message?: string; reduceZnt?: boolean },
 ): Promise<Proposal> {
   return withFarm(db, farmId, async (tx) => {
     await assertTargetsInScope(tx, write.payload);
+    if (write.reduceZnt) write = { ...write, payload: await reduceZntInPayload(tx, write.payload) };
     await dryRunSave(tx, farmId, actor, write.payload);
     const checks = await dryRunChecks(tx, farmId, write.payload);
     const id = crypto.randomUUID();

@@ -32,6 +32,11 @@ export const proposalWrite = z.object({
   payload: proposalPayload,
   /** Ce que le client explique (« dicté le 27/11 à 8 h »). */
   message: z.string().trim().max(2000).optional(),
+  /**
+   * Traitement (#222) : retirer des parcelles les bandes de ZNT (eau, bâtiments)
+   * que le contrôle signale ; la proposition porte alors les zones réduites.
+   */
+  reduceZnt: z.boolean().optional(),
 });
 export type ProposalWrite = z.input<typeof proposalWrite>;
 

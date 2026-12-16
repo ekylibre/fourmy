@@ -206,3 +206,19 @@ flowchart LR
   - **Contrôle en direct** : il envoie désormais les matériels en mode libre (`tools`), donc la réduction de dérive du pulvérisateur compte dès la saisie.
   - **Cartes** : bande bâtiments orange et bâtiments en cause sur la carte du formulaire (`ParcelPicker`) et sur la fiche d'une intervention (`ParcelMap`), avec une ligne de légende. Badge « réduite (ZNT) » dans les parcelles choisies et dans les cibles de la fiche.
   - **Tests web** : `znt-form` (3 tests : pas de bouton si la ZNT est respectée ; aperçu, application et corps envoyé ; refus). Toute la suite web : 79 fichiers, 371 tests.
+- **ZB6** (16/12) :
+  - **Assistant** : `POST /proposals` accepte `reduceZnt` (outil MCP `proposer_intervention` : `reduire_znt`).
+  - **Écart** : la réduction s'applique au dépôt de la proposition, et non à l'acceptation. L'exploitant voit la zone réduite, et le badge « réduite (ZNT) », dans le formulaire qu'il ouvre pour accepter ; le contrôle à blanc porte déjà sur la zone réduite.
+  - **Mobile** : le `push` enregistre l'alerte `znt_buildings` dans le contrôle (test d'intégration). Le `pull` ne renvoie aucun contrôle phyto au mobile : l'écran (alerte, bande, réduction) relève du ticket `zero-mobile`, à ouvrir après accord.
+  - **Documentation** :
+    - nouvelle fiche **FY-56** dans `doc/support/reglementaire`, et non FY-74 : le sujet est réglementaire, à côté du registre (FY-50) ;
+    - renvois depuis FY-22, FY-44, FY-50 et FY-73 ;
+    - `docs/phyto.md` (section ZNT riverains et bâtiments) et `docs/architecture.md` (tables, routes) ;
+    - `check-doc-support` passe avec la liste des noms bannis : 52 fiches, 0 erreur.
+  - **E2E** : `e2e/znt.spec.ts` sur une ferme neuve, avec une habitation saisie par SQL comme lieu manuel, pour ne pas dépendre de l'IGN en CI. Le parcours : alerte, réduction appliquée, contrôle vert, enregistrement, surface du registre.
+  - **Point de contrôle ZB5** (Z7 à la main dans le navigateur) : couvert par cet e2e sur la base locale neuve, pas par une session manuelle.
+  - **Vérification finale** :
+    - e2e web complet sur une base locale neuve (`fourmy_e2e_znt`, 107 migrations) : 27 réussis, 24 ignorés (captures à la demande) ;
+    - turbo complet : 81 tâches sur 82. Seul échec : `@fourmy/db › fixtures.integration` sur la base de travail (116 parcelles au lieu de 9, connu) ; sur la base neuve il passe, registre phyto compris (4 tests sur 4) ;
+    - API : 752 tests (7 ignorés) ; web : 371 ; domaine : 598.
+  - **Recette** : `claudedocs/recette_znt_batiments.md` (Z1 à Z12, Z12 pour les droits). Point 166 de `points_ouverts.md` marqué traité.

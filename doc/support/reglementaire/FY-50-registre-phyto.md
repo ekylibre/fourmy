@@ -4,7 +4,7 @@ titre: "Registre phyto"
 produit: fourmy
 mots_cles: [registre phyto, registre phytosanitaire, cahier phyto, registre d'utilisation, export du registre, CSV réglementaire, SIRET, détenteur, IFT, bilan IFT, contrôle, PDF]
 statut: publie
-verifie_le: 2026-12-11
+verifie_le: 2026-12-16
 ecrans: [/f/:ferme/register]
 ---
 
@@ -19,6 +19,8 @@ ecrans: [/f/:ferme/register]
 1. **Réglementaire › Registre phyto**, choisissez la **Campagne**.
 2. Onglet **Format réglementaire** : date, heures, localisation, culture (OEPP), stade BBCH, produit, **N° AMM**, dose, cible.
 3. Exportez : **CSV réglementaire**, **JSON complet**, ou **Imprimer ou PDF**.
+
+La surface d'une ligne est la surface travaillée : une parcelle réduite de la ZNT (voir FY-56) n'y compte que pour sa zone traitée.
 
 Une ligne marquée « à compléter » signale une information manquante dans l'intervention (cible, culture, stade…) : corrigez l'intervention (voir FY-25), le registre suit.
 

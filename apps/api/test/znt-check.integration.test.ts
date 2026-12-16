@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import postgres from "postgres";
 import { createApp } from "../src/app.js";
-import { ensurePhytoReferential, setupFarm, teardown } from "./helpers.js";
+import { addMember, ensurePhytoReferential, setupFarm, teardown } from "./helpers.js";
 
 /**
  * ZNT bâtiments dans le contrôle phyto (issue #222, lot ZB2), contre la vraie
@@ -30,6 +30,7 @@ describe.skipIf(!url)("ZNT bâtiments dans le contrôle phyto (intégration)", (
   const sql = postgres(url!, { max: 1, onnotice: () => {} });
   let farmId = "";
   let userId = "";
+  let workerId = "";
   let headers: Record<string, string> = {};
   let base = "";
 
@@ -66,7 +67,7 @@ describe.skipIf(!url)("ZNT bâtiments dans le contrôle phyto (intégration)", (
   afterAll(async () => {
     await sql`DELETE FROM stock_movements WHERE farm_id = ${farmId}`;
     await sql`DELETE FROM interventions WHERE farm_id = ${farmId}`;
-    await teardown(sql, farmId, [userId]);
+    await teardown(sql, farmId, [userId, workerId].filter(Boolean));
     await sql`DELETE FROM phyto_usages WHERE product_id IN (${PRODUCT}, ${CMR})`;
     await sql`DELETE FROM phyto_risks WHERE product_id IN (${PRODUCT}, ${CMR})`;
     await sql`DELETE FROM phyto_products WHERE id IN (${PRODUCT}, ${CMR})`;
@@ -172,6 +173,41 @@ describe.skipIf(!url)("ZNT bâtiments dans le contrôle phyto (intégration)", (
     expect(draft.buildings.band.type).toMatch(/Polygon/);
     expect(draft.buildings.receptors.features).toHaveLength(1);
     expect((await send("POST", "/phyto/water/buffer", { targets: [], at })).status).toBe(400);
+  });
+
+  it("F19 : une proposition de l'assistant avec reduceZnt porte la zone réduite ; sans, la parcelle entière", async () => {
+    const payload = { ...spraying(), purposes: ["fungicide"], compliance: { usages: {} } };
+    const plain = await send("POST", "/proposals", { payload });
+    expect(plain.status).toBe(201);
+    const p1 = await plain.json();
+    expect(p1.payload.targets[0].workingZone).toBeUndefined();
+    expect(p1.checks.messages.map((m: { message: string }) => m.message).join(" ")).toMatch(/ZNT bâtiments non respectée/);
+
+    const reduced = await send("POST", "/proposals", { payload, reduceZnt: true });
+    expect(reduced.status).toBe(201);
+    const p2 = await reduced.json();
+    const t = p2.payload.targets[0];
+    expect(t.workingZone.type).toBe("MultiPolygon");
+    expect(t.workedAreaM2).toBeLessThan(t.zntReduction.fromM2);
+    expect(t.zntReduction).toMatchObject({ receptorZnt: expect.arrayContaining([expect.objectContaining({ category: "farm_dwelling" })]) });
+    // Contrôle à blanc sur la zone réduite : plus d'alerte bâtiments.
+    expect(p2.checks.messages.map((m: { message: string }) => m.message).join(" ")).not.toMatch(/ZNT bâtiments non respectée/);
+  });
+
+  it("mobile : une pulvérisation poussée hors ligne garde l'alerte ZNT bâtiments dans son contrôle", async () => {
+    const worker = await addMember(sql, farmId, "worker");
+    workerId = worker.userId;
+    const pulled = await (await app.request(`${base}/sync/pull`, { headers: worker.headers })).json();
+    const id = crypto.randomUUID();
+    const res = await app.request(`${base}/sync/push`, {
+      method: "POST",
+      headers: worker.headers,
+      body: JSON.stringify({ lastPulledAt: pulled.timestamp, changes: { interventions: { created: [{ id, status: "done", ...spraying() }], updated: [], deleted: [] } } }),
+    });
+    expect(await res.json()).toEqual({ applied: [{ id, outcome: "completed" }], failed: [] });
+    const [row] = await sql<{ compliance: { level: string; checks: { indicators: { code: string; level: string }[] }[] } }[]>`SELECT compliance FROM interventions WHERE id = ${id}`;
+    expect(row!.compliance.level).toBe("warning");
+    expect(row!.compliance.checks[0]!.indicators).toEqual(expect.arrayContaining([expect.objectContaining({ code: "znt_buildings", level: "warning" })]));
   });
 
   it("Z11 : bâtiments non chargés : information, distance non vérifiée", async () => {
