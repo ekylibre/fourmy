@@ -17,6 +17,7 @@ import { EquipmentFormModal, formatHours, ReadingModal } from "./EquipmentForms"
 import { MaintenanceTab, PartsTab } from "../maintenance/Maintenance";
 import { AvatarTab } from "./AvatarTab";
 import { CellarPanel } from "./CellarPanel";
+import { SprayingPanel } from "./SprayingPanel";
 import { TrackSessionsTab, useHasTrackSessions } from "./TrackSessionsTab";
 
 const TABS = ["general", "maintenance", "parts", "technical", "readings", "history", "tracks", "3d"] as const;
@@ -201,6 +202,7 @@ function General({ sheet: s }: { sheet: EquipmentSheet }) {
             )}
           </Paper>
           <CellarPanel sheet={s} />
+          <SprayingPanel sheet={s} />
           <Paper withBorder p="md">
             <Title order={4} mb="xs">
               Agrégats

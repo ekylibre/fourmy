@@ -192,3 +192,10 @@ flowchart LR
   - **Avant/après sur la base locale** : 2 819 lignes ; 19 changent, toutes à la baisse (traitements partiels), sur 3 fermes.
   - **API ouverte** : `znt_buildings`, `receptorZnt`, `zntReduction` et `buildings` ajoutés aux schémas de réponse (`responses/interventions.ts`). Le test de conformité des réponses l'a exigé.
   - **Tests** : `znt-check` passe à 7 tests (réduction bâtiment, puis eau et bâtiment, enregistrement, contrôle vert, registre, cartes). Toute l'API : 128 fichiers, 750 tests.
+- **ZB4** (16/12) :
+  - **Préférences › Pulvérisation** : `ZntSettingsPanel` (charte avec département et date, habitations de la ferme, distances vulnérables, élevage et autres, distances par produit choisies parmi les articles de la ferme, cultures hautes par activité) et `ZntReceptorsPanel` (carte `ZntReceptorsMap`, légende avec effectifs, autres bâtiments masqués par défaut, reclasser, ignorer, revenir au classement IGN, ajouter un lieu par point ou contour, rechargement IGN avec date et dernière erreur).
+  - **Écart** : la carte des bâtiments sensibles est dans les Préférences, sous le réglage, et non sur une page à part. C'est là que l'exploitant règle la ZNT.
+  - **Fiche matériel** : `SprayingPanel` (aucune, 66, 75 ou 90 %), montré pour un pulvérisateur (`isSprayer` sur la nature) ou un matériel déjà réglé.
+  - **Bâtiments** : champ « Usage » à la création et à la modification, colonne dans Ma ferme › Bâtiments, mention dans le panneau du bâtiment.
+  - **Mocks MSW** des nouvelles routes.
+  - **Tests web** : `znt-settings` (4 tests). Toute la suite web : 78 fichiers, 368 tests.

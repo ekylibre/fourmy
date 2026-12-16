@@ -11,6 +11,8 @@ import { BrandPanel } from "../equipments/EquipmentSheetPage";
 import { TrackSettingsPanel } from "../equipments/TrackSettingsPanel";
 import { MaintenanceSettingsPanel } from "../maintenance/MaintenanceSettingsPanel";
 import { SprayingSettingsPanel } from "../interventions/SprayingSettingsPanel";
+import { ZntReceptorsPanel } from "../interventions/ZntReceptorsPanel";
+import { ZntSettingsPanel } from "../interventions/ZntSettingsPanel";
 import { NamingSettingsPanel } from "./NamingSettingsPanel";
 
 /**
@@ -117,7 +119,11 @@ export function PreferencesTab({ canEdit, section }: { canEdit: boolean; section
         <Title order={3} id="preferences-spraying-title" mb="sm">
           Pulvérisation
         </Title>
-        <SprayingSettingsPanel farmId={farm.id} canEdit={canEdit} />
+        <Stack gap="md">
+          <SprayingSettingsPanel farmId={farm.id} canEdit={canEdit} />
+          <ZntSettingsPanel farmId={farm.id} canEdit={canEdit} />
+          <ZntReceptorsPanel farmId={farm.id} canEdit={canEdit} />
+        </Stack>
       </section>
       <section id="preferences-naming" aria-labelledby="preferences-naming-title">
         <Title order={3} id="preferences-naming-title" mb="sm">

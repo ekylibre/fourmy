@@ -3,7 +3,9 @@ import { Alert, Button, Grid, Group, Modal, NumberInput, SegmentedControl, Selec
 import { notifications } from "@mantine/notifications";
 import type { Polygon } from "geojson";
 import { areaM2 } from "@fourmy/carto";
-import { PLACE_KIND_LABELS, type PlaceAt, type PlaceKind } from "@fourmy/contracts";
+import { PLACE_KIND_LABELS, PLACE_USAGE_LABELS, type PlaceAt, type PlaceKind, type PlaceUsage } from "@fourmy/contracts";
+
+const USAGES = Object.entries(PLACE_USAGE_LABELS).map(([value, label]) => ({ value, label }));
 import { useFarm } from "../../app/farm";
 import { MapBoundary } from "../../components/MapBoundary";
 import { errorMessage } from "../../components/RouteError";
@@ -28,6 +30,7 @@ export function PlaceEditModal({ place, places, onClose }: { place: PlaceAt; pla
   const [kind, setKind] = useState<PlaceKind>(v.kind);
   const [parentId, setParentId] = useState<string | null>(v.parentId ?? null);
   const [heightM, setHeightM] = useState<number | "">(v.heightM ?? "");
+  const [usage, setUsage] = useState<PlaceUsage | null>(v.usage ?? null);
   const [shape, setShape] = useState<Polygon | null>(null);
   const initial = useMemo(() => (v.footprint?.type === "Polygon" ? (v.footprint as unknown as Polygon) : null), [v.footprint]);
   const [redraw, setRedraw] = useState(!initial);
@@ -42,6 +45,7 @@ export function PlaceEditModal({ place, places, onClose }: { place: PlaceAt; pla
         ...(kind !== v.kind ? { kind } : {}),
         ...(kind === "building" ? { parentId: null } : parentId !== (v.parentId ?? null) ? { parentId } : {}),
         ...(heightM !== (v.heightM ?? "") ? { heightM: heightM === "" ? null : Number(heightM) } : {}),
+        ...(usage !== (v.usage ?? null) ? { usage } : {}),
         ...(shape ? { footprint: { type: "Polygon" as const, coordinates: shape.coordinates as [number, number][][] } } : {}),
       },
       {
@@ -90,6 +94,17 @@ export function PlaceEditModal({ place, places, onClose }: { place: PlaceAt; pla
             )}
             {kind === "building" && (
               <NumberInput label="Hauteur (m)" description="Sans hauteur, 6 m dans le plan 3D." value={heightM} onChange={(x) => setHeightM(x === "" ? "" : Number(x))} min={1} max={100} decimalScale={1} />
+            )}
+            {kind === "building" && (
+              <Select
+                label="Usage"
+                description="Décide de la ZNT : habitation (règle riverains), élevage (réglage de la ferme), sinon aucune."
+                data={USAGES}
+                value={usage}
+                onChange={(x) => setUsage(x as PlaceUsage | null)}
+                clearable
+                placeholder="Non renseigné"
+              />
             )}
             <Group gap="xs">
               <Button variant="default" size="xs" onClick={() => (setRedraw(!redraw), setShape(null))} disabled={!initial && redraw}>
