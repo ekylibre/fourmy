@@ -66,7 +66,7 @@ Licence : AGPL-3.0. Site du projet : fourmy.org. Présentation : ekylibre.com.
 | [`claudedocs/besoins_navigation_compte.md`](claudedocs/besoins_navigation_compte.md) | Navigation : menu du compte, onglets Équipe et Préférences de « Ma ferme », version en pied de menu |
 | [`claudedocs/points_ouverts.md`](claudedocs/points_ouverts.md) | Points ouverts, par thème et priorité (alimente la roadmap GitHub) |
 
-## État du projet (2026-12-06)
+## État du projet (2026-12-17)
 
 | Étape | État |
 |---|---|
@@ -84,7 +84,7 @@ Licence : AGPL-3.0. Site du projet : fourmy.org. Présentation : ekylibre.com.
 | Comptes better-auth (étape 2) | ✅ comptes locaux, sessions cookie + bearer (mobile), équipe (membres, personnes ↔ comptes) |
 | Intégrations par ferme | ✅ module Intégrations (Traccar) : accès chiffrés par ferme, testés avant enregistrement, worker de synchro chaque minute |
 | Déploiement | ✅ Dokploy : dev.fourmy.org et fourmy.org en ligne depuis le 07/11 (image construite par la CI) ; sauvegardes de la base à mettre en place |
-| Site public fourmy.org | ✅ présentation, fonctionnalités par module (à jour du 22/11), comparatif, nouveautés automatiques (RSS), installation, contact ; page Fourmy d'ekylibre.com sur une branche |
+| Site public fourmy.org | ✅ présentation, fonctionnalités par module (à jour du 17/12), comparatif, nouveautés automatiques (RSS), installation, contact ; page Fourmy d'ekylibre.com sur une branche |
 | zero-mobile (étape 3) | ✅ branche `fourmy-backend` : compte Fourmy, catalogue, formulaire générique par forme, push par intervention ; vérifié contre l'API — reste le passage sur appareil |
 | Retours de test des pilotes (interventions, phyto, activités, parcelles) | ✅ lots A à H : saisie pleine page, contrôle réglementaire, précautions et mélanges, activités, certifications, parcelles depuis la carte (PAC, cadastre) |
 | Matériels et entretien (lots I à M) | ✅ fiche et relevés d'heures, plan d'entretien et échéances, import de la base matériel, interventions d'entretien, heures estimées par Traccar, pièces à commander, alertes, avatar 3D et rejeu dans le plan 3D (`docs/materiels.md`) |
@@ -109,6 +109,11 @@ Licence : AGPL-3.0. Site du projet : fourmy.org. Présentation : ekylibre.com.
 | Déploiement du 22/11 | ✅ CI de `main` de nouveau verte (#151) ; OSRM en service sur dev.fourmy.org (graphe Aquitaine + Pays de la Loire) ; nginx résout l'API à chaque requête (#154, après une panne de 502) ; prix d'intrants Lexicon chargés (clé `bundle:fourmy`) (`docs/deploiement.md`) |
 | API ouverte et serveur MCP (lots AM0 à AM8, 27-28/11) | ✅ droits par module (aucun, lecture, lecture et propositions) et par activité, appliqués par la RLS ; invité restreint ; clés d'API et applications OAuth (consentement, une ferme) ; journal et débit ; serveur MCP (`/mcp`, 14 outils) ; `openapi.json` et page `/developpeurs` ; propositions d'interventions contrôlées à blanc et validées dans « À valider ». Connecteur Claude et recette R5 validés sur dev.fourmy.org. Suites : outil MCP des marges (#178), page « Mes accès » (#179) (`docs/acces-externes.md`) |
 | Vigne et chai (lots VI1 à VI14, 05-06/12) | ✅ import du CVI rapproché du cadastre et de la PAC, plantations versionnées, étape « Vigne » de l'assistant, interventions viticoles, cahier des charges Cognac (CG-1 à CG-16, avertissements) et tableau de conformité, réception de vendange, vinification, distillation, entonnage et stock en alcool pur ; API, MCP et synchro mobile. Recette locale sur les données de la ferme pilote viticole ; restent les déclarations aux Douanes et l'écran mobile (`docs/vigne.md`, `docs/chai.md`) |
+| Démonstration (03-04/12) | ✅ ferme fictive chargée depuis `ekylibre/demo-data` et remise à zéro chaque nuit, comptes de visite sur la page de connexion, connexion protégée par ALTCHA ; demo.fourmy.org (`docs/deploiement.md`) |
+| Plateforme Ekylibre (05/12) | ✅ connexion par le compte Ekylibre, création des fermes par la facturation, jeu d'exemple, export et reprise d'une ferme complète, export nocturne |
+| PAC (lots PA0 à PA7, 08/12) | 🟡 déclaration préparée depuis l'assolement, contrôles telepac, dossier exporté, écart avec la déclaration déposée ; recette avec l'exploitant à faire |
+| Retours de la démonstration viticole (#225, #221, #230, #222, #223, 11-16/12) | ✅ produit récolté créé à la saisie ; renommage des parcelles, cultures et plantations ; bâtiments et locaux, contenants déplacés à une date ; ZNT riverains (bâtiments sensibles IGN, charte, réduction de dérive, zone traitée réduite) ; caractéristiques du pulvérisateur et préparation de la bouillie cuve par cuve. Recettes validées ; reste l'écran mobile |
+| Aide utilisateur (11/12) | ✅ 52 fiches pas à pas dans `doc/support/`, contrôlées par `scripts/check-doc-support.mjs` |
 | Migration réelle et recette | ✅ trois fermes reprises (08/11) ; recettes des 11 et 12/11 sur la ferme pilote de grandes cultures (`claudedocs/plan_de_test_global.md`), spécification métier (`docs/specifications-metier.md`) |
 
 ### À reprendre
@@ -180,7 +185,10 @@ graphique ; la CI n'a pas de WebGL sous Firefox).
   `fix` → correctif ; `docs`, `chore`… ne comptent pas). Le titre du commit
   devient l'entrée publique, sans sa portée ; le corps n'est jamais publié.
   Pour l'écrire pour les agriculteurs, ajouter au message une ligne
-  `Public: <texte>` — ou `Public: non` pour ne pas l'afficher. Un nom de
+  `Public: <texte>` — ou `Public: non` pour ne pas l'afficher. Un titre hors
+  convention (« Vigne VI1 : … ») ne compte pas : il ne fait avancer la version
+  que reformulé dans `packages/release/public-overrides.json` (rattrapage du
+  17/12 pour les commits du 03 au 16/12). Un nom de
   pilote ou une adresse e-mail dans une entrée publique fait échouer la
   construction (`packages/release/denylist.txt`). Aperçu :
   `node packages/release/dist/cli.js`.

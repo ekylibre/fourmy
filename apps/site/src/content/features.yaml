@@ -22,8 +22,8 @@ modules:
     title: Économique
     text: Les prix de la ferme, les prix de référence et les marges de la campagne.
   - id: stocks
-    title: Stocks, semences et cuverie
-    text: Ce qui entre, ce qui sort, les semences et ce que contient chaque cuve.
+    title: Stocks, semences et chai
+    text: Ce qui entre, ce qui sort, les semences, et ce que contient chaque cuve ou fût.
   - id: reglementaire
     title: Réglementaire
     text: Les contrôles à la saisie et les registres tenus tout seuls.
@@ -177,9 +177,12 @@ features:
     since: 0.14.0
   - id: cuverie
     module: stocks
-    title: Cuverie
+    title: Chai, cuves, foudres et fûts
     text: >-
-      Chaque cuve, ce qu'elle contient, son millésime et son cépage, à n'importe quelle date.
+      Chaque cuve, foudre ou fût, ce qu'il contient, son millésime, son cépage et son cru, à
+      n'importe quelle date, avec l'alcool pur et le titre suivis à chaque mouvement.
+      Transferts, pressurage, ajouts œnologiques et relevés de fermentation se saisissent
+      comme les autres interventions ; un contenant se déplace d'un bâtiment à l'autre.
     status: disponible
     capture: cuverie
     since: 0.17.0
@@ -503,3 +506,93 @@ features:
       Sondes et pièges reliés comme les traceurs GPS et les stations météo, relevés
       rattachés aux parcelles.
     status: a-venir
+  - id: vigne-plantations
+    module: activites
+    title: Plantations de vigne et CVI
+    text: >-
+      Importez votre CVI : chaque plantation (cépage, porte-greffe, densité, écartement) est
+      rapprochée des parcelles et du cadastre, puis suivie dans le temps. Campagne viticole
+      au 1er novembre, rendement maximal et entrée en production réglables pour la ferme.
+    status: disponible
+    since: 0.193.0
+  - id: vigne-interventions
+    module: interventions
+    title: Travaux du vignoble et appellation Cognac
+    text: >-
+      Taille, effeuillage, gel, surgreffage et les autres travaux de la vigne, avec leurs
+      options métier. Les règles de l'appellation Cognac sont signalées à la saisie, et un
+      tableau donne l'état de chaque règle sur la campagne et les échéances déclaratives.
+    status: disponible
+    since: 0.197.0
+  - id: vendanges
+    module: stocks
+    title: Vendanges reçues au chai
+    text: >-
+      Le ticket de réception (poids, volume, cuves, parts des parcelles, analyse) se remplit
+      avec la vendange. Rendement par cru, récapitulatif de la campagne et registre en CSV
+      ou PDF.
+    status: disponible
+    since: 0.199.0
+  - id: distillation
+    module: stocks
+    title: Distillation et eaux-de-vie
+    text: >-
+      Chauffes sur l'alambic, fractions et bilan en alcool pur, réduction, compte d'âge des
+      eaux-de-vie et stock par compte, contenant ou emplacement.
+    status: disponible
+    since: 0.207.0
+  - id: pac
+    module: reglementaire
+    title: Déclaration PAC préparée depuis l'assolement
+    text: >-
+      Fourmy prépare la déclaration depuis l'assolement, la contrôle aux règles de telepac
+      et exporte le dossier à déposer. Après le dépôt, l'écart avec la déclaration déposée
+      est affiché.
+    status: en-test
+    since: 0.212.0
+  - id: renommage
+    module: activites
+    title: Parcelles, cultures et plantations renommées partout
+    text: >-
+      Renommez une parcelle, une culture ou une plantation depuis sa fiche, la carte ou
+      l'assolement : le nouveau nom suit dans les registres et la recherche. Les noms des
+      cultures suivent une convention réglable par filière.
+    status: disponible
+    since: 0.218.0
+  - id: batiments
+    module: ferme
+    title: Bâtiments et locaux
+    text: >-
+      Cliquez un bâtiment sur la carte IGN pour le créer, avec ses locaux. Cuves et fûts y
+      sont rangés et déplacés à une date ; les bâtiments apparaissent sur la carte et dans
+      la recherche.
+    status: disponible
+    since: 0.225.0
+  - id: znt-riverains
+    module: reglementaire
+    title: ZNT riverains
+    text: >-
+      Les habitations et bâtiments sensibles autour des parcelles sont repérés d'après l'IGN.
+      Le contrôle d'un traitement alerte quand la distance n'est pas respectée, en tenant
+      compte de la charte départementale, de la réduction de dérive du pulvérisateur et du
+      produit. La zone traitée se réduit à la saisie, et le registre compte la surface
+      réellement traitée.
+    status: disponible
+    since: 0.229.0
+  - id: bouillie
+    module: interventions
+    title: Préparation de la bouillie, cuve par cuve
+    text: >-
+      Capacité de la cuve, volume habituel et débit de chantier sur la fiche du
+      pulvérisateur. En saisissant un traitement, Fourmy donne l'eau et chaque produit à
+      verser dans chaque cuve, pleine ou égale, et la durée estimée du chantier.
+    status: disponible
+    since: 0.237.0
+  - id: export-ferme
+    module: interoperabilite
+    title: Export complet de la ferme
+    text: >-
+      Toute la ferme dans un fichier, pour la garder ou la reprendre ailleurs, et un export
+      automatique chaque nuit.
+    status: disponible
+    since: 0.204.0
