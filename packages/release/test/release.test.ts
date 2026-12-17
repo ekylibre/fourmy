@@ -65,6 +65,21 @@ describe("changelog public", () => {
     const r = buildRelease([old, kept], { [old.sha.slice(0, 7)]: false, [kept.sha.slice(0, 7)]: "Lisible" });
     expect(r.entries.map((e) => e.text)).toEqual(["Lisible"]);
   });
+
+  it("portée suivie d'un espace ou d'un lot, deux-points détaché", () => {
+    expect(parseCommit(commit("feat(znt) ZB1 : bâtiments sensibles"))).toMatchObject({ type: "feat", scope: "znt", description: "ZB1 : bâtiments sensibles" });
+    expect(parseCommit(commit("fix(naming) : nom d'activité"))).toMatchObject({ type: "fix", description: "nom d'activité" });
+    expect(parseCommit(commit("Vigne VI1 : socle")).type).toBeNull();
+    expect(parseCommit(commit("Démo unifiée : bandeau")).type).toBeNull();
+  });
+
+  it("un commit hors convention reformulé par sha devient une fonctionnalité", () => {
+    const free = commit("Vigne VI1 : socle des plantations");
+    const silent = commit("Doc support DS1 : démarrer");
+    const r = buildRelease([commit("feat: a"), free, silent], { [free.sha.slice(0, 7)]: "Plantations de vigne" });
+    expect(r.version).toBe("0.3.0");
+    expect(r.entries.map((e) => [e.text, e.kind])).toEqual([["Plantations de vigne", "feature"], ["A", "feature"]]);
+  });
 });
 
 describe("garde-fou", () => {

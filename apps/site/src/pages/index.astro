@@ -54,10 +54,12 @@ const pillars = [
     alt: "Fiche d'un traitement : contrôle réglementaire avec ses voyants, dose et nombre d'applications conformes, zone non traitée de 5 m non respectée près d'un cours d'eau",
     items: [
       ["Traitements", "Usage autorisé, dose maximale, nombre d'applications, ZNT, délais avant récolte et de ré-entrée, mélanges : vérifiés produit par produit d'après E-Phy."],
-      ["Pulvérisation", "Conditions du jour comparées aux seuils de la ferme (vent, hygrométrie, température, pluie)."],
+      ["Riverains", "Habitations et bâtiments sensibles repérés autour des parcelles ; distance contrôlée selon la charte, le pulvérisateur et le produit, zone traitée réduite à la saisie."],
+      ["Pulvérisation", "Conditions du jour comparées aux seuils de la ferme (vent, hygrométrie, température, pluie), et bouillie à préparer cuve par cuve."],
       ["Registre et IFT", "Registre phytosanitaire au format réglementaire 2027 ; IFT de chaque traitement calculé par le service du ministère de l'Agriculture."],
       ["Fertilisation", "Plan prévisionnel de fumure, cahier d'enregistrement et calendrier de la directive nitrates (en test)."],
       ["HVE et bio", "Indicateurs HVE calculés depuis vos données, règles de l'Agriculture biologique vérifiées sur les parcelles certifiées, liasse HVE et registre bio exportés."],
+      ["PAC et Cognac", "Déclaration PAC préparée depuis l'assolement et contrôlée aux règles de telepac (en test) ; règles de l'appellation Cognac suivies sur la campagne."],
     ],
   },
   {
@@ -82,6 +84,7 @@ const pillars = [
     alt: "Fiche d'une parcelle de maïs sur la photo aérienne, avec ses onglets cultures, cadastre, eau, végétation, sol, météo, interventions et itinéraire technique",
     items: [
       ["Activités", "Une culture par parcelle et par campagne, qui règle les usages phyto, l'IFT et la fertilisation ; l'itinéraire technique en frise."],
+      ["Vigne", "Plantations reprises du CVI et suivies dans le temps, vendanges reçues au chai, cuves, fûts et eaux-de-vie."],
       ["Découpe", "Découper, fusionner, dessiner : les surfaces restent justes et l'ancienne parcelle reste datée."],
       ["PAC et cadastre", "Îlots et parcelles du registre parcellaire graphique repris et actualisés d'un clic ; parcelles cadastrales sous chaque parcelle culturale."],
       ["Eau et sol", "Cours d'eau et plans d'eau à proximité, zones vulnérables, sol et analyses."],
@@ -91,7 +94,7 @@ const pillars = [
 ] as const;
 ---
 
-<Base title="Fourmy" description="Fourmy, le jumeau numérique de la ferme : parcelles, interventions, stocks, cuverie et traces GPS, à n'importe quelle date, et l'assolement de la campagne suivante avec ses marges. Logiciel libre, nouvelle génération d'Ekylibre.">
+<Base title="Fourmy" description="Fourmy, le jumeau numérique de la ferme : parcelles, interventions, stocks, chai et traces GPS, à n'importe quelle date, et l'assolement de la campagne suivante avec ses marges. Logiciel libre, nouvelle génération d'Ekylibre.">
   <section class="home-hero">
     <div class="wrap home-hero-head">
       <h1>Le jumeau numérique de votre ferme</h1>
