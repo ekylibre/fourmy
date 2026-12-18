@@ -31,7 +31,11 @@
       "@cesium/engine": "26.4.0",
       "@cesium/widgets": "16.3.0",
       "@cesium/core": "0.1.0",
-      "minimatch@^10": "11.0.8"
+      "minimatch@^10": "11.0.18",
+      "minimatch@^11": "11.0.18",
+      "cross-spawn@^7": "7.1.2",
+      "dompurify@^3": "3.5.1",
+      "css-what@^7": "8.1.0"
     }
   },
   "//": "pnpm.overrides : cesium 1.146.0 déclare @cesium/engine ^26.4.0, mais engine 26.5.0 (publié avec cesium 1.147) retire des exports réexportés par 1.146 → build cassé. On fige les sous-paquets publiés avec 1.146 ; à retirer en passant à cesium ≥ 1.147."
