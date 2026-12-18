@@ -13,11 +13,15 @@ COPY . .
 RUN git config --global --add safe.directory /repo
 ARG PUBLIC_APP_URL=https://dev.fourmy.org
 ARG PUBLIC_SITE_URL=https://fourmy.org
-ENV PUBLIC_APP_URL=$PUBLIC_APP_URL PUBLIC_SITE_URL=$PUBLIC_SITE_URL
+ARG PUBLIC_DEMO_URL=https://demo.fourmy.org
+ENV PUBLIC_APP_URL=$PUBLIC_APP_URL PUBLIC_SITE_URL=$PUBLIC_SITE_URL PUBLIC_DEMO_URL=$PUBLIC_DEMO_URL
 RUN pnpm install --frozen-lockfile --filter "@fourmy/site..."
 RUN pnpm turbo run build --filter=@fourmy/site
 
 FROM nginx:1.31.2-alpine AS site
-COPY docker/site.nginx.conf /etc/nginx/conf.d/default.conf
+# Gabarit : CONTACT_URL est remplacé au démarrage (Eyona : http://site-contact:5000/api/contact).
+ENV CONTACT_URL=http://api:3000/api/public/contact
+RUN rm /etc/nginx/conf.d/default.conf
+COPY docker/site.nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /repo/apps/site/dist /usr/share/nginx/html
 EXPOSE 80

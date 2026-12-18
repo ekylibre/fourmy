@@ -1,17 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const PAGES = ["/", "/fonctionnalites/", "/comparatif/", "/changelog/", "/installer/", "/contact/", "/mentions-legales/", "/donnees-personnelles/"];
+const PAGES = ["/", "/fonctionnalites/", "/comparatif/", "/changelog/", "/installer/", "/demo/", "/contact/", "/mentions-legales/", "/donnees-personnelles/"];
 
-test("« Se connecter » en haut à droite mène à l'application", async ({ page }) => {
+test("« Essayer la démo » en haut à droite mène à la démo", async ({ page }) => {
   await page.goto("/");
-  const login = page.getByTestId("login");
-  await expect(login).toBeVisible();
-  await expect(login).toHaveAttribute("href", /^https:\/\/.+fourmy\.org/);
-  const box = (await login.boundingBox())!;
+  const demo = page.getByTestId("demo");
+  await expect(demo).toBeVisible();
+  await expect(demo).toHaveAttribute("href", "/demo/");
+  const box = (await demo.boundingBox())!;
   const viewport = page.viewportSize()!;
   expect(box.x + box.width).toBeGreaterThan(viewport.width * 0.6);
   expect(box.y).toBeLessThan(120);
+});
+
+test("page démo : lien vers demo.fourmy.org", async ({ page }) => {
+  await page.goto("/demo/");
+  await expect(page.getByTestId("demo-open")).toHaveAttribute("href", /^https:\/\/demo\.fourmy\.org/);
+  await expect(page.locator("main")).not.toContainText("Se connecter");
 });
 
 test("version et nouveautés calculées depuis l'historique", async ({ page }) => {

@@ -1,7 +1,8 @@
 ---
 import Base from "../layouts/Base.astro";
-// Le formulaire est envoyé à /api/public/contact (relayé vers l'API Fourmy,
-// même origine). Sans JavaScript : envoi classique et redirection. Avec : envoi
+// Le formulaire est envoyé à /api/public/contact, même origine. Le nginx du site
+// le relaie vers le service de contact (site-contact sur Eyona, l'API Fourmy
+// ailleurs : docs/deploiement.md). Sans JavaScript : envoi classique et redirection. Avec : envoi
 // en arrière-plan et message affiché sur place.
 ---
 
@@ -44,10 +45,15 @@ import Base from "../layouts/Base.astro";
   const thanks = document.getElementById("merci") as HTMLElement;
   started.value = String(Date.now());
   const params = new URLSearchParams(location.search);
+  // Codes HTTP (envoi en arrière-plan) et codes ?erreur= (envoi sans JavaScript) :
+  // ceux de l'API Fourmy (400, 429, 503) et ceux de site-contact (422, champs, trop, service).
+  const fields = "Le message n'a pas pu être envoyé : vérifiez les champs.";
+  const tooMany = "Trop de messages envoyés depuis votre connexion : réessayez plus tard.";
+  const down = "Le formulaire est momentanément indisponible : écrivez à contact@fourmy.org.";
   const failures: Record<string, string> = {
-    "400": "Le message n'a pas pu être envoyé : vérifiez les champs.",
-    "429": "Trop de messages envoyés depuis votre connexion : réessayez plus tard.",
-    "503": "Le formulaire est momentanément indisponible : écrivez à contact@fourmy.org.",
+    "400": fields, "422": fields, champs: fields,
+    "429": tooMany, trop: tooMany,
+    "503": down, service: down,
   };
   const show = (message: string) => {
     errorBox.textContent = message;

@@ -1,0 +1,26 @@
+---
+import Base from "../layouts/Base.astro";
+import { AIFFEL_DEMO_URL, DEMO_URL } from "../lib/site";
+---
+
+<Base title="Démo en ligne" description="Essayer Fourmy en ligne, sans rien installer, sur une ferme de démonstration remise à zéro chaque nuit.">
+  <div class="wrap prose">
+    <h1>Démo en ligne</h1>
+    <p class="lead">
+      Une installation de Fourmy ouverte à tous, sur la ferme de démonstration du GAEC JOULIN : parcelles, assolement,
+      interventions, stocks, matériels. Elle est remise à zéro chaque nuit.
+    </p>
+    <p>Les comptes de démonstration et leur mot de passe sont proposés sur la page de connexion de la démo.</p>
+    <p class="actions"><a class="btn btn-primary" href={DEMO_URL} data-testid="demo-open">Ouvrir la démo</a></p>
+    <h2>Bon à savoir</h2>
+    <ul>
+      <li>N'y saisissez aucune donnée réelle : la démo est partagée par tous ses visiteurs.</li>
+      <li>Les échanges avec l'extérieur (e-mails, agrirouter) y sont coupés.</li>
+      <li>
+        La même ferme alimente <a href={AIFFEL_DEMO_URL}>la démo d'Aiffel</a>, où Duke, l'assistant agricole,
+        répond à partir des données de Fourmy.
+      </li>
+      <li>Pour garder vos données, <a href="/installer/">installez Fourmy</a> chez vous.</li>
+    </ul>
+  </div>
+</Base>

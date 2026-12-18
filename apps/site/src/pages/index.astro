@@ -2,7 +2,6 @@
 import { getImage } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import FeatureFigure from "../components/FeatureFigure.astro";
-import { APP_URL } from "../lib/site";
 import { captures } from "../lib/captures";
 import { catalogue } from "../lib/catalogue";
 import { release, formatDate } from "../lib/release";
@@ -254,6 +253,6 @@ const pillars = [
         ))
       }
     </ul>
-    <p><a href="/changelog/">Toutes les nouveautés</a> ou <a href={APP_URL}>se connecter à l'application</a>.</p>
+    <p><a href="/changelog/">Toutes les nouveautés</a> ou <a href="/demo/">essayer la démo</a>.</p>
   </section>
 </Base>

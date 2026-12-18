@@ -177,6 +177,26 @@ puis tirée par Dokploy (`pull_policy: always`).
 - Un historique superficiel fait échouer la construction avec un message
   explicite : rien de faux n'est publié.
 
+### Site sur Eyona (migration de décembre 2026)
+
+fourmy.org rejoint la plateforme Eyona, dans le projet Dokploy `demo-fourmy`, à côté de la démo.
+
+- **Pile** : le compose `fourmy-site`, en mode Stack, déploie `docker/compose.site.stack.yml`. Il ne contient qu'un
+  service, `site` (`ghcr.io/ekylibre/fourmy-site:main`). Les domaines `fourmy.org` et `www.fourmy.org` pointent vers
+  lui, sur le port 80.
+- **Mise à jour** : après la bascule, le secret `DOKPLOY_DEPLOY_WEBHOOK` reçoit l'URL de déploiement de ce compose
+  (`https://deploy.ekylibre.farm/api/deploy/compose/<jeton>`). La CI relance alors Eyona, et non plus Hostinger.
+- **Formulaire de contact** : le nginx relaie `POST /api/public/contact` vers `${CONTACT_URL}`, avec l'en-tête
+  `X-Contact-Site: fourmy`. C'est un gabarit, remplacé au démarrage de nginx.
+  - Sur Eyona, `CONTACT_URL=http://site-contact:5000/api/contact` : c'est le service commun
+    (`ekylibre-supervision/site-contact`). Il envoie par le relais SMTP d'Eyona vers `contact-fourmy@ekylibre.com`,
+    et Zammad en fait un ticket du groupe Contact, étiqueté `fourmy`.
+  - Par défaut, `CONTACT_URL` vaut `http://api:3000/api/public/contact`, l'API Fourmy du même compose. C'est le cas
+    de dev.fourmy.org et de l'auto-hébergement ; l'API envoie alors par `FOURMY_SMTP_*`.
+- **Bouton « Essayer la démo »** : il remplace « Se connecter » et mène à la page `/demo/`, qui ouvre
+  `PUBLIC_DEMO_URL` (argument de construction de `docker/site.Dockerfile`, par défaut `https://demo.fourmy.org`).
+  `PUBLIC_APP_URL` sert encore aux pages Installer et agrirouter.
+
 ## OSRM
 
 Le graphe routier se prépare une fois sur le serveur, hors de Dokploy (2 Go

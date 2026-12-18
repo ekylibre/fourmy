@@ -1,8 +1,14 @@
 import { parse } from "yaml";
 import featuresRaw from "../content/features.yaml?raw";
 
-/** Adresse de l'application (bouton « Se connecter »). */
+/** Adresse de l'application en ligne (installation et agrirouter). */
 export const APP_URL = import.meta.env.PUBLIC_APP_URL ?? "https://dev.fourmy.org";
+
+/** Démo publique (bouton « Essayer la démo », page /demo/). */
+export const DEMO_URL = import.meta.env.PUBLIC_DEMO_URL ?? "https://demo.fourmy.org";
+
+/** Démo de Duke, l'assistant d'Aiffel, branché sur la même ferme de démonstration. */
+export const AIFFEL_DEMO_URL = "https://demo.aiffel.org/demo";
 
 /** Dépôt du code source. */
 export const REPO_URL = "https://github.com/ekylibre/fourmy";

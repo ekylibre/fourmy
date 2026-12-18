@@ -28,7 +28,7 @@ p { margin: 0 0 1em; }
 .skip { position: absolute; left: -999px; top: 0.5rem; background: var(--lv-surface); padding: 0.5rem 1rem; z-index: 10; }
 .skip:focus { left: 0.5rem; }
 
-/* En-tête : logo, navigation, « Se connecter » en haut à droite. */
+/* En-tête : logo, navigation, « Essayer la démo » en haut à droite. */
 .site-header { background: var(--lv-surface); border-bottom: 1px solid var(--lv-line); position: sticky; top: 0; z-index: 5; }
 .site-header .wrap { display: flex; align-items: center; gap: 1.5rem; min-height: 4.25rem; }
 .site-header .logo img { height: 2.25rem; width: auto; }
