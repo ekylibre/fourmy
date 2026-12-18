@@ -1,0 +1,42 @@
+# Site public fourmy.org sur Eyona : stack Swarm pour Dokploy (projet demo-fourmy,
+# compose « fourmy-site », mode « Stack »). Conception : « Sites Aiffel, Fourmy et
+# Lyvre — migration vers Eyona », §4.3.
+#
+# - Image construite par la CI (job site-image, avec tout l'historique Git) et
+#   publiée sur ghcr.io/ekylibre/fourmy-site ; la CI relance ensuite ce compose par
+#   son URL de déploiement (secret DOKPLOY_DEPLOY_WEBHOOK).
+# - Le formulaire passe par « site-contact », le service commun d'Eyona (projet
+#   infra), joint sur dokploy-network ; pas d'API Fourmy dans cette pile.
+# - Domaines fourmy.org et www.fourmy.org déclarés dans Dokploy → service site,
+#   port 80 ; le nginx du site redirige www vers le domaine nu.
+
+services:
+  site:
+    image: ghcr.io/ekylibre/fourmy-site:${FOURMY_SITE_TAG:-main}
+    environment:
+      CONTACT_URL: http://site-contact:5000/api/contact
+    networks: [dokploy-network]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == worker]
+      update_config:
+        order: start-first
+        failure_action: rollback
+      resources:
+        limits:
+          memory: 64M
+
+networks:
+  dokploy-network:
+    external: true

@@ -1,5 +1,5 @@
 ---
-// Mise en page commune : en-tête (« Se connecter » en haut à droite), pied de
+// Mise en page commune : en-tête (« Essayer la démo » en haut à droite), pied de
 // page (version calculée à la construction), métadonnées SEO / Open Graph.
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/600.css";
@@ -9,7 +9,7 @@ import "@fourmy/ui-lyvre/lyvre.css";
 import "../styles/site.css";
 import logo from "@fourmy/ui-lyvre/brand/fourmy-logo.svg";
 import logoDark from "@fourmy/ui-lyvre/brand/fourmy-logo-dark.svg";
-import { APP_URL, REPO_URL } from "../lib/site";
+import { REPO_URL } from "../lib/site";
 import { deliveries, release } from "../lib/release";
 
 interface Props {
@@ -57,7 +57,7 @@ const ogImage = new URL("/og.png", Astro.site);
         <nav class="site-nav" aria-label="Navigation principale">
           {nav.map((n) => <a href={n.href} aria-current={path.startsWith(n.href) ? "page" : undefined}>{n.label}</a>)}
         </nav>
-        <a class="btn btn-primary login" href={APP_URL} data-testid="login">Se connecter</a>
+        <a class="btn btn-primary login" href="/demo/" data-testid="demo">Essayer la démo</a>
       </div>
     </header>
     <main id="contenu">
@@ -72,7 +72,7 @@ const ogImage = new URL("/og.png", Astro.site);
         </div>
         <ul aria-label="Le projet">
           {nav.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
-          <li><a href={APP_URL}>Se connecter</a></li>
+          <li><a href="/demo/">Démo en ligne</a></li>
           <li><a href="/changelog/rss.xml">Flux RSS des nouveautés</a></li>
         </ul>
         <ul aria-label="Informations">
