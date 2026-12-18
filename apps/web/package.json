@@ -63,7 +63,7 @@
     "postcss-preset-mantine": "1.18.0",
     "postcss-simple-vars": "7.0.1",
     "postgres": "3.4.5",
-    "vite": "8.3.4",
+    "vite": "8.3.7",
     "vitest": "4.1.12"
   }
 }
