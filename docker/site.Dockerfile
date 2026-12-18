@@ -4,7 +4,7 @@
 # (site.Dockerfile.dockerignore) qui garde `.git`. Historique superficiel →
 # la construction échoue (message explicite) plutôt que de publier une
 # version fausse.
-FROM node:22.23.3-bookworm-slim AS build
+FROM node:22.24.0-bookworm-slim AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
