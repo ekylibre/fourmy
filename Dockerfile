@@ -3,7 +3,7 @@
 #   docker build --target web -t fourmy-web .
 # Une seule construction du monorepo, deux images d'exécution.
 
-FROM node:22.23.3-bookworm-slim AS base
+FROM node:22.24.0-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 RUN corepack enable
 WORKDIR /repo
