@@ -19,6 +19,7 @@ import { demoRoutes } from "./demo/routes.js";
 import { provisioningRoutes } from "./provisioning/routes.js";
 import { demoInfo, isDemo } from "./demo/service.js";
 import { appEnvironment, helpUrl } from "./environment.js";
+import { sourceInfo } from "./source.js";
 import { supportConfig, supportRoutes } from "./support.js";
 import { SSO_PROVIDER, ssoConfig } from "./sso.js";
 import { altchaEnabled, createDemoChallenge, verifyDemoPayload } from "./demo/altcha.js";
@@ -32,6 +33,9 @@ export function createApp() {
 
   // Version calculée depuis l'historique (packages/release), injectée à la construction.
   app.get("/health", (c) => c.json({ status: "ok", service: "fourmy-api", version: process.env.FOURMY_VERSION ?? "dev" }));
+
+  // Code source de la version qui tourne (AGPL-3.0, article 13) : public, lien du menu du compte.
+  app.get("/api/v1/source", (c) => c.json(sourceInfo(), 200, { "cache-control": "public, max-age=300" }));
 
   // Points d'entrée publics du site fourmy.org (sans session).
   app.route("/api/public", contactRoutes);
