@@ -1,0 +1,57 @@
+# Démos, lot D2 (M-2, M-8) : la dernière version publiée de ekylibre/demo-data se charge-t-elle dans Fourmy aux
+# quatre dates de l'année courante (5 janvier, 15 mars, 1er juillet, 18 décembre) ? Le chargeur vérifie lui-même
+# les comptes de la fixture (meta.expected.counts) et échoue sinon.
+name: demo-data
+
+on:
+  pull_request:
+    paths: ["apps/api/src/demo/**", "packages/db/**", ".github/workflows/demo-data.yml"]
+  schedule:
+    - cron: "30 3 * * *"   # chaque nuit, après la reconstruction des démos (00:30 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      db:
+        image: timescale/timescaledb-ha:pg17
+        env:
+          POSTGRES_USER: fourmy
+          POSTGRES_PASSWORD: fourmy
+          POSTGRES_DB: fourmy
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fourmy -d fourmy"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://fourmy:fourmy@localhost:5432/fourmy
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with: { version: 9.15.0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm migrate
+      - name: Chargement aux quatre dates
+        run: |
+          year="$(date -u +%Y)"
+          set -o pipefail
+          for day in 01-05 03-15 07-01 12-18; do
+            echo "::group::demo:load --today $year-$day"
+            pnpm --silent --filter @fourmy/api demo:load --today "$year-$day" | tee load.log
+            echo "::endgroup::"
+            # M-8 : à toute date, la démo montre du travail à venir.
+            if grep -q "dont 0 prévues" load.log; then
+              echo "::error::$year-$day : aucune intervention prévue dans la démo."
+              exit 1
+            fi
+          done
