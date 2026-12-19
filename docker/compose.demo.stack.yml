@@ -102,6 +102,12 @@ services:
       update_config:
         # Jamais deux API en même temps sur la même base (chargement de la démo, migrations).
         order: stop-first
+        # Une nouvelle image qui ne démarre pas : Swarm revient à l'empreinte précédente
+        # (reconstruction nocturne des démos, ek-demo-refresh dans ekylibre-supervision).
+        failure_action: rollback
+        monitor: 180s
+      rollback_config:
+        order: stop-first
       restart_policy:
         condition: any
         delay: 10s
@@ -123,6 +129,12 @@ services:
       replicas: 1
       <<: *on-demo-node
       update_config:
+        order: stop-first
+        # Une nouvelle image qui ne démarre pas : Swarm revient à l'empreinte précédente
+        # (reconstruction nocturne des démos, ek-demo-refresh dans ekylibre-supervision).
+        failure_action: rollback
+        monitor: 180s
+      rollback_config:
         order: stop-first
       restart_policy:
         condition: any
@@ -156,6 +168,12 @@ services:
     deploy:
       replicas: 1
       update_config:
+        order: start-first
+        # Une nouvelle image qui ne démarre pas : Swarm revient à l'empreinte précédente
+        # (reconstruction nocturne des démos, ek-demo-refresh dans ekylibre-supervision).
+        failure_action: rollback
+        monitor: 180s
+      rollback_config:
         order: start-first
       restart_policy:
         condition: any
