@@ -153,3 +153,7 @@ OC1 et OC2 sont indépendants (fichiers distincts). On les fait dans l'ordre : l
   - Test ajouté dans `vine-distillation.test.tsx` : lien et attributs, puis la fiche relue comme alambic après un retour de focus (`focusManager`), et le message remplacé par la capacité.
   - Résultat : 389 tests web verts.
   - Écart connu : un matériel dont la fiche est en erreur n'est ni alambic ni lien, et le message revient alors à « Choisissez l'alambic ».
+- **OC3 (26/12)** : fait.
+  - FY-44 : onglet **Chai** dans la liste, contenu et conditions d'affichage. FY-33 : nouveau message et lien **Voir la campagne**. Les deux sont vérifiées au 26/12, et `check-doc-support` ne trouve aucune erreur.
+  - Le site ne reprend pas `doc/support` : aucune autre étape.
+  - Nouveau `e2e/cellar-still.spec.ts`, passé en local sur une base neuve migrée (`fourmy_e2e_chai`, supprimée ensuite).

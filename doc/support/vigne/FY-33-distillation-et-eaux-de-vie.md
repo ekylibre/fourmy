@@ -4,7 +4,7 @@ titre: "Distillation et eaux-de-vie"
 produit: fourmy
 mots_cles: [distillation, alambic, chauffe, première chauffe, bonne chauffe, brouillis, cœur, têtes, secondes, queues, eau-de-vie, entonnage, réduction, compte d'âge, alcool pur, AP, inventaire des fûts, Cognac]
 statut: publie
-verifie_le: 2026-12-11
+verifie_le: 2026-12-26
 ecrans: [/f/:ferme/cellar/distillation, /f/:ferme/cellar/spirits, /f/:ferme/interventions/new]
 filieres: [vigne]
 ---
@@ -32,12 +32,13 @@ Intervention **Réduction** : **Contenant réduit**, puis l'**Eau ajoutée** ou 
 ## À savoir
 
 - **Vigne › Distillation** signale les **Chauffes après la date limite** de l'appellation (voir FY-55).
+- L'onglet **Chai** de la fiche d'un alambic résume ses chauffes de la campagne ; **Voir la campagne** ouvre **Distillation** sur le même millésime.
 
 ## Problèmes fréquents
 
 | Message ou situation | Que faire |
 |---|---|
-| « Aucun des matériels choisis n'est déclaré comme alambic (fiche du matériel, onglet Chai). » | Déclarez l'alambic dans la fiche du matériel, bloc **Chai** de l'onglet **Général** (voir FY-44). |
+| « Aucun des matériels choisis n'est déclaré comme alambic. Déclarez-le dans l'onglet Chai de sa fiche : … » | Cliquez sur le nom du matériel : sa fiche s'ouvre sur l'onglet **Chai** dans un nouvel onglet. **Modifier**, **Alambic**, chaudière et charge, **Enregistrer**, puis revenez à la saisie : le message laisse la place à la capacité de l'alambic (voir FY-44). |
 | « Charge de … hl : … est déclaré pour … hl. » | La charge dépasse la capacité de l'alambic : vérifiez les volumes. |
 | « Les fractions totalisent …, plus que la charge (…). » | Corrigez les volumes des fractions. |
 | « Les fractions sortent … d'alcool pur, plus que la charge (…) : vérifiez volumes et TAV. » | Un TAV ou un volume est trop haut. |
