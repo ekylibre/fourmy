@@ -18,10 +18,10 @@
     "farms:export": "node dist/cli/export-farms.js"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.7.12",
-    "@better-auth/cimd": "1.7.12",
-    "@better-auth/mcp": "1.7.12",
-    "@better-auth/oauth-provider": "1.7.12",
+    "@better-auth/api-key": "1.7.16",
+    "@better-auth/cimd": "1.7.16",
+    "@better-auth/mcp": "1.7.16",
+    "@better-auth/oauth-provider": "1.7.16",
     "@fourmy/agrirouter": "workspace:*",
     "@fourmy/certification-refs": "workspace:*",
     "@fourmy/connector-traccar": "workspace:*",
