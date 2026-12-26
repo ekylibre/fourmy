@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -107,6 +108,42 @@ describe("chai : eaux-de-vie", () => {
     const heatings = screen.getByRole("table", { name: "Chauffes" });
     expect(within(heatings).getAllByText("hors délai")).toHaveLength(1);
     expect(within(heatings).getByText("Bonne chauffe")).toBeInTheDocument();
+  });
+
+  it("chauffe sans alambic (#232) : un lien par matériel vers son onglet Chai, message mis à jour au retour sur l'onglet", async () => {
+    const TRACTOR = "00000000-0000-7000-8000-000000000101";
+    let cellar: unknown = null;
+    server.use(
+      http.get("*/equipments/:id/sheet", ({ params }) =>
+        HttpResponse.json({
+          id: params.id,
+          name: "Tracteur Claas Arion 430",
+          kind: "tractor",
+          cellar,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/interventions/new?procedure=first_heating&status=done&at=2026-01-15`);
+    const form = await screen.findByRole("form", { name: "Saisie de l'intervention" });
+    const block = await within(form).findByLabelText("Opération de chai");
+    expect(within(block).getByText(/Choisissez l'alambic/)).toBeInTheDocument();
+    await user.click(within(form).getByRole("combobox", { name: "Matériels" }));
+    await user.click(await screen.findByRole("option", { name: "Tracteur Claas Arion 430" }));
+    const link = await within(block).findByRole("link", { name: "Tracteur Claas Arion 430 (nouvel onglet)" });
+    expect(link).toHaveAttribute("href", `/f/${FARM}/equipments/${TRACTOR}?tab=cellar`);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(within(block).getByText(/Aucun des matériels choisis n'est déclaré comme alambic/)).toBeInTheDocument();
+    // L'alambic est déclaré dans l'autre onglet du navigateur ; retour sur la saisie.
+    cellar = { still: { boilerHl: 25, chargeHl: 25, firstHeatingOnly: false } };
+    try {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      expect(await within(block).findByText("Tracteur Claas Arion 430 : chaudière de 25 hl, charge de 25 hl.")).toBeInTheDocument();
+      expect(within(block).queryByText(/Aucun des matériels choisis/)).not.toBeInTheDocument();
+    } finally {
+      focusManager.setFocused(undefined);
+    }
   });
 
   it("distillation : millésime demandé par l'adresse (lien de l'onglet Chai, #232)", async () => {

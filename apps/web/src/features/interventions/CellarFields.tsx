@@ -14,7 +14,7 @@ import {
 } from "@fourmy/contracts";
 import { useAt } from "../../app/at";
 import { useFarm } from "../../app/farm";
-import { useContentsMany, useStills } from "../cellar/spirits";
+import { useContentsMany, useStillTools } from "../cellar/spirits";
 import { defaultFractions, filledFractions, HeatingFields, InventoryGap, ReductionFields, type FractionRow } from "./DistillationFields";
 import { parsed } from "./ReceptionFields";
 
@@ -195,7 +195,7 @@ export function CellarFields({
     watched.filter((x): x is string => !!x),
     at,
   );
-  const stills = useStills(farm.id, op === "distill" ? toolIds : []);
+  const tools = useStillTools(farm.id, op === "distill" ? toolIds : []);
   if (!op) return null;
   const data = containers.map((c) => ({ value: c.id, label: `${c.name} · ${liters(c.volumeL)}` }));
   const set = (patch: Partial<CellarDraft>) => onChange({ ...value, ...patch });
@@ -317,8 +317,9 @@ export function CellarFields({
           onChange={set}
           data={data}
           contents={contents}
-          stills={stills}
-          toolsChosen={toolIds.length > 0}
+          stills={tools.stills}
+          others={tools.others}
+          toolsLoading={tools.loading}
         />
       )}
       {op === "reduce" && (

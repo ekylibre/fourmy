@@ -1,7 +1,8 @@
-import { ActionIcon, Alert, Button, Group, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack, Text } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Button, Group, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack, Text } from "@mantine/core";
 import { Plus, Trash2 } from "lucide-react";
 import { DISTILLATION_FRACTION_LABELS, FRACTIONS_BY_HEATING, type ContainerContents, type DistillationFractionKind } from "@fourmy/contracts";
 import type { Still } from "../cellar/spirits";
+import { useFarm } from "../../app/farm";
 import { parsed } from "./ReceptionFields";
 
 /**
@@ -141,7 +142,8 @@ export function HeatingFields({
   data,
   contents,
   stills,
-  toolsChosen,
+  others,
+  toolsLoading,
 }: {
   procedure: string;
   sources: ChargeRow[];
@@ -150,8 +152,11 @@ export function HeatingFields({
   data: Option[];
   contents: Contents;
   stills: Still[];
-  toolsChosen: boolean;
+  /** Matériels choisis qui ne sont pas des alambics : un lien vers leur onglet Chai. */
+  others: { id: string; name: string }[];
+  toolsLoading: boolean;
 }) {
+  const farm = useFarm();
   const kinds = FRACTIONS_BY_HEATING[procedure] ?? [];
   const p = heatingPreview(procedure, sources, fractions, contents, stills);
   const setSource = (k: number, patch: Partial<ChargeRow>) => onChange({ sources: sources.map((r, j) => (j === k ? { ...r, ...patch } : r)) });
@@ -161,9 +166,24 @@ export function HeatingFields({
       <Text size="sm" c="dimmed" aria-label="Alambic">
         {stills.length
           ? stills.map((s) => `${s.name} : chaudière de ${fr(s.boilerHl, 2)} hl, charge de ${fr(s.chargeHl, 2)} hl${s.firstHeatingOnly ? ", première chauffe seulement" : ""}.`).join(" ")
-          : toolsChosen
-            ? "Aucun des matériels choisis n'est déclaré comme alambic (fiche du matériel, onglet Chai)."
-            : "Choisissez l'alambic dans « Matériels » : sa capacité sert aux contrôles."}
+          : toolsLoading
+            ? null
+            : others.length
+              ? (
+                  <>
+                    Aucun des matériels choisis n'est déclaré comme alambic. Déclarez-le dans l'onglet Chai de sa fiche :{" "}
+                    {others.map((o, k) => (
+                      <span key={o.id}>
+                        {k > 0 && ", "}
+                        <Anchor href={`/f/${farm.id}/equipments/${o.id}?tab=cellar`} target="_blank" rel="noreferrer" size="sm">
+                          {o.name} (nouvel onglet)
+                        </Anchor>
+                      </span>
+                    ))}
+                    .
+                  </>
+                )
+              : "Choisissez l'alambic dans « Matériels » : sa capacité sert aux contrôles."}
       </Text>
       <Stack gap={6} aria-label="Charge">
         <Text size="sm" fw={500}>

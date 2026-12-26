@@ -55,19 +55,30 @@ export interface Still {
   firstHeatingOnly: boolean;
 }
 
-/** Alambics parmi les matériels choisis : leur fiche porte chaudière et charge. */
-export function useStills(farmId: string, equipmentIds: string[]): Still[] {
+/**
+ * Matériels choisis pour une chauffe : les alambics (chaudière et charge) et
+ * les autres, nommés pour le lien vers leur onglet Chai (#232). Les fiches
+ * sont relues à chaque retour sur l'onglet du navigateur : l'alambic se
+ * déclare souvent dans un autre onglet, dont le cache est séparé.
+ */
+export function useStillTools(farmId: string, equipmentIds: string[]): { stills: Still[]; others: { id: string; name: string }[]; loading: boolean } {
   const results = useQueries({
     queries: equipmentIds.map((id) => ({
       queryKey: ["equipment-sheet", farmId, id],
       queryFn: () => api.get<EquipmentSheet>(farmPath(farmId, `/equipments/${id}/sheet`)),
       staleTime: 60_000,
       retry: false,
+      refetchOnWindowFocus: "always" as const,
     })),
   });
-  return results.flatMap((r) => {
+  const stills: Still[] = [];
+  const others: { id: string; name: string }[] = [];
+  for (const r of results) {
     const s = r.data;
-    const still = s?.cellar?.still;
-    return s && still ? [{ id: s.id, name: s.name, boilerHl: still.boilerHl, chargeHl: still.chargeHl, firstHeatingOnly: still.firstHeatingOnly ?? false }] : [];
-  });
+    if (!s) continue;
+    const still = s.cellar?.still;
+    if (still) stills.push({ id: s.id, name: s.name, boilerHl: still.boilerHl, chargeHl: still.chargeHl, firstHeatingOnly: still.firstHeatingOnly ?? false });
+    else others.push({ id: s.id, name: s.name });
+  }
+  return { stills, others, loading: results.some((r) => r.isLoading) };
 }

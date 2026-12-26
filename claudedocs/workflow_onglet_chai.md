@@ -147,3 +147,9 @@ OC1 et OC2 sont indépendants (fichiers distincts). On les fait dans l'ordre : l
     - quatre dans `equipments.test.tsx` (onglet sur une ferme viticole, absent sans vigne avec repli sur Général, activité 2 chauffes = ligne `byStill`, alambic sans chauffe) ;
     - un dans `vine-distillation.test.tsx` (`?campaign=2019`).
   - Résultat : 388 tests web verts, typecheck et lint propres.
+- **OC2 (26/12)** : fait.
+  - `useStills` devient `useStillTools` → `{ stills, others, loading }`, avec `refetchOnWindowFocus: "always"`.
+  - `HeatingFields` reçoit `others` et `toolsLoading` à la place de `toolsChosen`. Le message donne un lien par matériel, en nouvel onglet.
+  - Test ajouté dans `vine-distillation.test.tsx` : lien et attributs, puis la fiche relue comme alambic après un retour de focus (`focusManager`), et le message remplacé par la capacité.
+  - Résultat : 389 tests web verts.
+  - Écart connu : un matériel dont la fiche est en erreur n'est ni alambic ni lien, et le message revient alors à « Choisissez l'alambic ».
