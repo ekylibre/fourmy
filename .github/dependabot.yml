@@ -1,0 +1,19 @@
+# Dependabot : mises à jour de sécurité seulement, à la racine du workspace pnpm.
+# Sans ce fichier, Dependabot travaillait dans apps/api ou apps/web sans voir le
+# pnpm-lock.yaml de la racine : ses PR ne modifiaient qu'un package.json et la CI
+# cassait à `pnpm install --frozen-lockfile` (#250, #251, remplacées par #252).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    # 0 : pas de mises à jour de version, les mises à jour de sécurité restent actives.
+    open-pull-requests-limit: 0
+    groups:
+      # better-auth et ses plugins sortent ensemble et doivent rester alignés.
+      better-auth:
+        applies-to: security-updates
+        patterns:
+          - "better-auth"
+          - "@better-auth/*"
