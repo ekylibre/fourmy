@@ -16,17 +16,18 @@ import { EquipmentLogo, uploadLogo } from "./EquipmentLogo";
 import { EquipmentFormModal, formatHours, ReadingModal } from "./EquipmentForms";
 import { MaintenanceTab, PartsTab } from "../maintenance/Maintenance";
 import { AvatarTab } from "./AvatarTab";
-import { CellarPanel } from "./CellarPanel";
+import { CellarTab, useCellarTab } from "./CellarTab";
 import { SprayingPanel } from "./SprayingPanel";
 import { TrackSessionsTab, useHasTrackSessions } from "./TrackSessionsTab";
 
-const TABS = ["general", "maintenance", "parts", "technical", "readings", "history", "tracks", "3d"] as const;
+const TABS = ["general", "cellar", "maintenance", "parts", "technical", "readings", "history", "tracks", "3d"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
  * Fiche d'un matériel (FR-MAT-71), en onglets comme la fiche parcelle :
- * Général (identité, logo, agrégats, options, traceurs), Technique (valeurs
- * sourcées), Relevés (échelle d'usage, corrections), Historique.
+ * Général (identité, logo, agrégats, options, traceurs), Chai (alambic,
+ * pressoir ou pompe, #232), Technique (valeurs sourcées), Relevés (échelle
+ * d'usage, corrections), Historique.
  * L'onglet est dans l'adresse (`?tab=`).
  */
 export function EquipmentSheetPage() {
@@ -51,7 +52,10 @@ function Sheet({ sheet: s }: { sheet: EquipmentSheet }) {
   const farm = useFarm();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = TABS.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "general";
+  // Onglet Chai : matériel de chai ou ferme viticole ; sinon on reste sur Général.
+  const cellarTab = useCellarTab(farm.id, s);
+  const asked: Tab = TABS.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "general";
+  const tab: Tab = asked === "cellar" && cellarTab === "hidden" ? "general" : asked;
   const owner = farm.role === "owner";
   // Onglet Parcours : seulement si le matériel a des parcours (FR-GPS-10).
   const hasTracks = useHasTrackSessions(farm.id, s.id).data === true;
@@ -109,6 +113,7 @@ function Sheet({ sheet: s }: { sheet: EquipmentSheet }) {
       >
         <Tabs.List>
           <Tabs.Tab value="general">Général</Tabs.Tab>
+          {cellarTab !== "hidden" && <Tabs.Tab value="cellar">Chai</Tabs.Tab>}
           <Tabs.Tab value="maintenance">
             Entretien
             {s.due && s.due.overdue + s.due.soon > 0 ? ` (${s.due.overdue + s.due.soon})` : ""}
@@ -123,6 +128,11 @@ function Sheet({ sheet: s }: { sheet: EquipmentSheet }) {
         <Tabs.Panel value="general" pt="md">
           <General sheet={s} />
         </Tabs.Panel>
+        {cellarTab !== "hidden" && (
+          <Tabs.Panel value="cellar" pt="md">
+            {cellarTab === "loading" ? <Loading /> : <CellarTab sheet={s} />}
+          </Tabs.Panel>
+        )}
         <Tabs.Panel value="maintenance" pt="md">
           <MaintenanceTab equipmentId={s.id} hasMeter={!!s.meterUnit} />
         </Tabs.Panel>
@@ -201,7 +211,6 @@ function General({ sheet: s }: { sheet: EquipmentSheet }) {
               </Text>
             )}
           </Paper>
-          <CellarPanel sheet={s} />
           <SprayingPanel sheet={s} />
           <Paper withBorder p="md">
             <Title order={4} mb="xs">

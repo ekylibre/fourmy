@@ -109,6 +109,18 @@ describe("chai : eaux-de-vie", () => {
     expect(within(heatings).getByText("Bonne chauffe")).toBeInTheDocument();
   });
 
+  it("distillation : millésime demandé par l'adresse (lien de l'onglet Chai, #232)", async () => {
+    const asked: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.url.includes("/cellar/distillation")) asked.push(new URL(request.url).searchParams.get("campaign") ?? "");
+    });
+    renderApp(`/f/${FARM}/cellar/distillation?campaign=2019&at=2026-06-01`);
+    expect(await screen.findByRole("heading", { name: "Distillation", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Millésime" })).toHaveValue("2019");
+    await vi.waitFor(() => expect(asked).toContain("2019"));
+    server.events.removeAllListeners();
+  });
+
   it("eaux-de-vie : hl d'alcool pur par compte d'âge, puis par contenant", async () => {
     const asked: string[] = [];
     server.events.on("request:start", ({ request }) => {

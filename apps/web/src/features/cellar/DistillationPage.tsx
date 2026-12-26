@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Alert, Anchor, Badge, Button, Group, Paper, Select, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
 import { DISTILLATION_FRACTION_LABELS, type DistillationCampaign, type DistillationHeating } from "@fourmy/contracts";
 import { distillationVintageOf, parisDay } from "@fourmy/domain";
@@ -44,9 +44,13 @@ export function DistillationPage() {
   const { day } = useAt();
   const canWrite = useCanWrite();
   const current = distillationVintageOf(day);
-  const [campaign, setCampaign] = useState(current);
+  // Millésime demandé par l'adresse (lien de l'onglet Chai d'un alambic).
+  const [params] = useSearchParams();
+  const asked = params.get("campaign");
+  const [campaign, setCampaign] = useState(asked && /^\d{4}$/.test(asked) ? Number(asked) : current);
   const q = useDistillationCampaign(farm.id, campaign);
-  const years = Array.from({ length: 6 }, (_, k) => String(current - k));
+  const recent = Array.from({ length: 6 }, (_, k) => String(current - k));
+  const years = recent.includes(String(campaign)) ? recent : [...recent, String(campaign)].sort().reverse();
   const to = (procedure: string) => `/f/${farm.id}/interventions/new?${new URLSearchParams({ procedure })}`;
 
   return (
