@@ -552,7 +552,7 @@ export async function identifyBuildings(db: Database, farmId: string, lat: numbe
       ? ((await tx.execute(sql`
           WITH b AS (
             SELECT e->>'id' AS ign_id, nullif(e->>'heightM', '')::float8 AS height_m,
-                   ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(e->>'geometry'), 4326)), 3) AS g
+                   ST_CollectionExtract(ST_MakeValid(ST_Force2D(ST_SetSRID(ST_GeomFromGeoJSON(e->>'geometry'), 4326))), 3) AS g
             FROM json_array_elements(${JSON.stringify(candidates.map((c) => ({ id: c.id, heightM: c.heightM, geometry: JSON.stringify(c.geometry) })))}::json) e
           ), near AS (
             SELECT b.*, ST_Contains(g, ${point}) AS inside, ST_Distance(g::geography, ${point}::geography) AS dist,
