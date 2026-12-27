@@ -16,8 +16,21 @@ import { FARM, renderApp } from "./render";
 const SQUARE = { type: "Polygon" as const, coordinates: [[[0.5, 44.8], [0.5003, 44.8], [0.5003, 44.8002], [0.5, 44.8002], [0.5, 44.8]]] as [number, number][][] };
 
 vi.mock("../src/features/places/PlaceMap", () => ({
-  PlaceMap: (props: { onMapClick?: (ll: { lng: number; lat: number }) => void; onDrawn?: (p: unknown) => void; drawing?: boolean }) => (
-    <div aria-label="Carte des bâtiments">
+  PlaceMap: (props: {
+    onMapClick?: (ll: { lng: number; lat: number }) => void;
+    onProposalClick?: (id: string) => void;
+    onDrawn?: (p: unknown) => void;
+    drawing?: boolean;
+    proposals?: { id: string }[];
+    chosen?: string | null;
+  }) => (
+    <div aria-label="Carte des bâtiments" data-chosen={props.chosen ?? ""}>
+      {props.onProposalClick &&
+        props.proposals?.map((p) => (
+          <button key={p.id} type="button" onClick={() => props.onProposalClick!(p.id)}>
+            Clic sur la proposition {p.id}
+          </button>
+        ))}
       {props.onMapClick && (
         <button type="button" onClick={() => props.onMapClick!({ lng: 0.50015, lat: 44.8001 })}>
           Clic sur la carte
@@ -79,6 +92,46 @@ describe("bâtiments", () => {
     await user.click(within(form).getByRole("button", { name: "Créer" }));
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ name: "Chai", kind: "building", parentId: null, heightM: 7.5, ignId: "BATIMENT_CHAI", footprint: SQUARE });
+  });
+
+  it("B1b : deux bâtiments IGN, légende, et un clic sur l'autre contour le retient sans nouvelle recherche", async () => {
+    emptyFarm();
+    let lookups = 0;
+    const sent: Record<string, unknown>[] = [];
+    server.use(
+      http.get("*/places/identify", () => {
+        lookups += 1;
+        return HttpResponse.json({
+          ...identified,
+          ign: [...identified.ign, { ignId: "BATIMENT_HANGAR", footprint: SQUARE, heightM: 5.2, areaM2: 102, knownPlaceId: null, partial: false }],
+        });
+      }),
+      http.post("*/places", async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ ...demoPlacesAt[0], name: "Hangar" }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/cellar`);
+    await user.click(await screen.findByRole("button", { name: "Nouveau bâtiment" }));
+    const form = await screen.findByRole("form", { name: "Nouveau lieu" });
+    await user.click(screen.getByRole("button", { name: "Clic sur la carte" }));
+    expect(await within(form).findByRole("radio", { name: /520 m²/ })).toBeChecked();
+    const legend = screen.getByLabelText("Légende de la carte");
+    expect(within(legend).getByText("Bâtiment retenu")).toBeInTheDocument();
+    expect(within(legend).getByText(/Autres bâtiments IGN/)).toBeInTheDocument();
+    expect(within(legend).getByText("Déjà dans Fourmy")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clic sur la proposition BATIMENT_HANGAR" }));
+    expect(within(form).getByRole("radio", { name: /102 m² · 5,2 m de haut/ })).toBeChecked();
+    expect(screen.getByLabelText("Carte des bâtiments")).toHaveAttribute("data-chosen", "BATIMENT_HANGAR");
+    expect(within(form).getByRole("textbox", { name: "Hauteur (m)" })).toHaveValue("5.2");
+    expect(lookups).toBe(1);
+
+    await user.type(within(form).getByRole("textbox", { name: "Nom" }), "Hangar");
+    await user.click(within(form).getByRole("button", { name: "Créer" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ ignId: "BATIMENT_HANGAR", heightM: 5.2 });
   });
 
   it("B2 : aucun bâtiment IGN au clic, contour dessiné", async () => {

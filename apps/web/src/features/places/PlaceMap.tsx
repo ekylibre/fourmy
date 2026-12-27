@@ -7,8 +7,10 @@ import { useFarmId } from "../../app/farm";
 import { useMapPrefs } from "../../app/prefs";
 import { whenStyleLoaded } from "../../carto/when-style-loaded";
 import { ignSource } from "../map/ParcelMap"; // règle aussi le worker de MapLibre
+import { PLACE_MAP_COLORS } from "./placeMapColors";
 
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
+
 
 export interface PlaceMapShape {
   id: string;
@@ -33,7 +35,8 @@ const collection = (shapes: PlaceMapShape[], extra: (s: PlaceMapShape) => Record
 
 /**
  * Carte des bâtiments (issue #230) : orthophoto IGN, lieux de la ferme en
- * bleu, bâtiments IGN proposés en orange (le choisi en blanc). En mode dessin,
+ * bleu, bâtiments IGN proposés en jaune, le retenu en framboise
+ * (`PLACE_MAP_COLORS`). Un clic sur une proposition la retient. En mode dessin,
  * l'éditeur carto commun trace le contour ; avec `initial`, il le modifie.
  */
 export function PlaceMap({
@@ -44,6 +47,7 @@ export function PlaceMap({
   initial = null,
   onMapClick,
   onPlaceClick,
+  onProposalClick,
   onDrawn,
   focus = null,
   height = 420,
@@ -57,6 +61,8 @@ export function PlaceMap({
   initial?: Polygon | null;
   onMapClick?: (lngLat: { lng: number; lat: number }) => void;
   onPlaceClick?: (id: string) => void;
+  /** Clic sur un bâtiment proposé : il devient le retenu, sans nouvelle recherche. */
+  onProposalClick?: (id: string) => void;
   onDrawn?: (shape: Polygon | null) => void;
   /** Contour sur lequel cadrer (bâtiment d'un local) ; sinon les lieux. */
   focus?: Polygon | null;
@@ -67,8 +73,8 @@ export function PlaceMap({
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MlMap | null>(null);
   const editor = useRef<CartoEditor | null>(null);
-  const latest = useRef({ drawing, onMapClick, onPlaceClick, onDrawn, editing: !!initial });
-  latest.current = { drawing, onMapClick, onPlaceClick, onDrawn, editing: !!initial };
+  const latest = useRef({ drawing, onMapClick, onPlaceClick, onProposalClick, onDrawn, editing: !!initial });
+  latest.current = { drawing, onMapClick, onPlaceClick, onProposalClick, onDrawn, editing: !!initial };
 
   useEffect(() => {
     if (!container.current) return;
@@ -86,10 +92,12 @@ export function PlaceMap({
         },
         layers: [
           { id: "ortho", type: "raster", source: "ortho" },
-          { id: "places-fill", type: "fill", source: "places", paint: { "fill-color": "#3B5A78", "fill-opacity": 0.45 } },
-          { id: "places-line", type: "line", source: "places", paint: { "line-color": "#3B5A78", "line-width": 2 } },
-          { id: "proposals-fill", type: "fill", source: "proposals", paint: { "fill-color": ["case", ["get", "chosen"], "#FFFFFF", "#E8B500"], "fill-opacity": ["case", ["get", "chosen"], 0.5, 0.25] } },
-          { id: "proposals-line", type: "line", source: "proposals", paint: { "line-color": ["case", ["get", "chosen"], "#FFFFFF", "#E8B500"], "line-width": 3 } },
+          { id: "places-fill", type: "fill", source: "places", paint: { "fill-color": PLACE_MAP_COLORS.place, "fill-opacity": 0.45 } },
+          { id: "places-line", type: "line", source: "places", paint: { "line-color": PLACE_MAP_COLORS.place, "line-width": 2 } },
+          { id: "proposals-fill", type: "fill", source: "proposals", paint: { "fill-color": ["case", ["get", "chosen"], PLACE_MAP_COLORS.chosen, PLACE_MAP_COLORS.proposal], "fill-opacity": ["case", ["get", "chosen"], 0.35, 0.15] } },
+          { id: "proposals-line", type: "line", source: "proposals", filter: ["!", ["get", "chosen"]], paint: { "line-color": PLACE_MAP_COLORS.proposal, "line-width": 2, "line-dasharray": [2, 1.5] } },
+          { id: "chosen-casing", type: "line", source: "proposals", filter: ["get", "chosen"], paint: { "line-color": "#FFFFFF", "line-width": 7 } },
+          { id: "chosen-line", type: "line", source: "proposals", filter: ["get", "chosen"], paint: { "line-color": PLACE_MAP_COLORS.chosen, "line-width": 4 } },
         ],
       },
     });
@@ -104,6 +112,10 @@ export function PlaceMap({
     });
     m.on("click", (e) => {
       if (latest.current.drawing || latest.current.editing) return;
+      if (latest.current.onProposalClick) {
+        const proposal = m.queryRenderedFeatures(e.point, { layers: ["proposals-fill"] })[0];
+        if (proposal) return latest.current.onProposalClick(String(proposal.properties?.id));
+      }
       const hit = m.queryRenderedFeatures(e.point, { layers: ["places-fill"] })[0];
       if (hit && latest.current.onPlaceClick) return latest.current.onPlaceClick(String(hit.properties?.id));
       latest.current.onMapClick?.({ lng: e.lngLat.lng, lat: e.lngLat.lat });

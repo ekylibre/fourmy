@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Alert, Badge, Button, Grid, Group, Loader, Modal, NumberInput, Radio, SegmentedControl, Select, Stack, Text, TextInput } from "@mantine/core";
+import { Alert, Badge, Box, Button, Grid, Group, Loader, Modal, NumberInput, Radio, SegmentedControl, Select, Stack, Text, TextInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { MousePointerClick, Pentagon } from "lucide-react";
 import type { Polygon } from "geojson";
@@ -11,11 +11,47 @@ import { useSnapshot } from "../../app/queries";
 import { MapBoundary } from "../../components/MapBoundary";
 import { errorMessage } from "../../components/RouteError";
 import { PlaceMap, type PlaceMapShape } from "./PlaceMap";
+import { PLACE_MAP_COLORS } from "./placeMapColors";
 import { identifyPlace, useCreatePlace } from "./queries";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const USAGES = Object.entries(PLACE_USAGE_LABELS).map(([value, label]) => ({ value, label }));
 const m2 = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} m²`;
+
+/** Pastille de couleur de la carte ; trait plein ou pointillé, comme le contour. */
+function Swatch({ color, dashed = false }: { color: string; dashed?: boolean }) {
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      style={{ display: "inline-block", width: 14, height: 10, flex: "none", borderRadius: 2, border: `2px ${dashed ? "dashed" : "solid"} ${color}`, background: `${color}55` }}
+    />
+  );
+}
+
+/** Légende de la carte du nouveau bâtiment (retour de recette du 27/12). */
+function MapLegend({ proposals }: { proposals: number }) {
+  return (
+    <Group gap="md" mt={4} aria-label="Légende de la carte">
+      {proposals > 0 && (
+        <Group gap={6}>
+          <Swatch color={PLACE_MAP_COLORS.chosen} />
+          <Text size="xs">Bâtiment retenu</Text>
+        </Group>
+      )}
+      {proposals > 1 && (
+        <Group gap={6}>
+          <Swatch color={PLACE_MAP_COLORS.proposal} dashed />
+          <Text size="xs">Autres bâtiments IGN (cliquez pour le retenir)</Text>
+        </Group>
+      )}
+      <Group gap={6}>
+        <Swatch color={PLACE_MAP_COLORS.place} />
+        <Text size="xs">Déjà dans Fourmy</Text>
+      </Group>
+    </Group>
+  );
+}
 
 /** Lieux de la ferme qui ont un contour, pour la carte. */
 export function placeShapes(places: PlaceAt[]): PlaceMapShape[] {
@@ -83,6 +119,13 @@ export function PlaceCreateModal({
     }
   };
 
+  /** Retient un bâtiment IGN proposé (liste ou carte) et reprend sa hauteur. */
+  const choose = (id: string) => {
+    setChosen(id);
+    const b = found?.ign.find((x) => x.ignId === id);
+    if (b?.heightM) setHeightM(b.heightM);
+  };
+
   const ready = name.trim() && (kind !== "building" || footprint) && (kind !== "room" || parentId);
   const submit = () =>
     create.mutate(
@@ -118,6 +161,7 @@ export function PlaceCreateModal({
               chosen={chosen}
               drawing={drawing}
               onMapClick={kind === "building" ? (ll) => void identify(ll) : undefined}
+              onProposalClick={kind === "building" ? choose : undefined}
               onDrawn={setDrawn}
               focus={kind !== "building" && parent?.version.footprint ? (parent.version.footprint as unknown as Polygon) : null}
             />
@@ -128,10 +172,11 @@ export function PlaceCreateModal({
               {drawing
                 ? "Cliquez les sommets du contour ; cliquez le premier point pour fermer."
                 : kind === "building"
-                  ? "Cliquez sur le bâtiment : Fourmy propose son contour et sa hauteur (BD TOPO de l'IGN). En bleu, les lieux déjà dans Fourmy."
+                  ? "Cliquez sur le bâtiment : Fourmy propose son contour et sa hauteur (BD TOPO de l'IGN)."
                   : "Le contour est facultatif pour un local ou un lieu de stockage."}
             </Text>
           </Group>
+          {kind === "building" && !drawing && <MapLegend proposals={proposals.length} />}
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Stack component="form" aria-label="Nouveau lieu" onSubmit={(e) => (e.preventDefault(), ready && submit())}>
@@ -182,11 +227,7 @@ export function PlaceCreateModal({
                   </Alert>
                 )}
                 {found && found.ign.length > 0 && (
-                  <Radio.Group label="Bâtiment IGN" value={chosen} onChange={(v) => {
-                    setChosen(v);
-                    const b = found.ign.find((x) => x.ignId === v);
-                    if (b?.heightM) setHeightM(b.heightM);
-                  }}>
+                  <Radio.Group label="Bâtiment IGN" value={chosen} onChange={choose}>
                     <Stack gap={6} mt={4}>
                       {found.ign.map((b) => {
                         const known = b.knownPlaceId ? places.find((p) => p.id === b.knownPlaceId) : null;
@@ -196,6 +237,7 @@ export function PlaceCreateModal({
                             value={b.ignId}
                             label={
                               <Group gap={6}>
+                                <Swatch color={b.ignId === chosen ? PLACE_MAP_COLORS.chosen : PLACE_MAP_COLORS.proposal} dashed={b.ignId !== chosen} />
                                 <span>
                                   {m2(b.areaM2)}
                                   {b.heightM ? ` · ${b.heightM.toLocaleString("fr-FR")} m de haut` : ""}
