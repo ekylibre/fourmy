@@ -3,7 +3,7 @@ import { focusManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { demoContainerContents, demoContainersAt } from "@fourmy/mocks";
+import { demoContainerContents, demoContainersAt, demoInterventionHistory, demoInterventions } from "@fourmy/mocks";
 import { server } from "./setup";
 import { FARM, renderApp } from "./render";
 
@@ -79,6 +79,111 @@ describe("chai : eaux-de-vie", () => {
         fractions: [{ kind: "hearts", volumeL: 200, abv: 70, containerId: CUVE2.id }],
       },
     });
+  });
+
+  it("schéma de la chauffe : cuves de charge et de sortie, parts et TAV, mis à jour à la frappe ; refus porté par la carte", async () => {
+    server.use(
+      http.get("*/containers/:id/contents", ({ params, request }) => {
+        const wine = params.id === CUVE1.id;
+        const volumeL = wine ? 20_000 : 1_000;
+        const abv = wine ? 10 : 30;
+        // Lus une seconde avant le début de la chauffe (conception, D2).
+        expect(new URL(request.url).searchParams.get("at")).toMatch(/:59\.000Z$/);
+        return HttpResponse.json({ ...demoContainerContents, containerId: params.id, volumeL, pureAlcoholL: (volumeL * abv) / 100, abv, origins: {} });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/interventions/new?procedure=first_heating&container=${CUVE1.id}&status=done&at=2026-01-15`);
+    const form = await screen.findByRole("form", { name: "Saisie de l'intervention" });
+    const block = await within(form).findByLabelText("Opération de chai");
+    const figure = await screen.findByRole("figure", { name: "Schéma de la chauffe" });
+    expect(within(figure).getByText("Première chauffe : vin → brouillis")).toBeInTheDocument();
+
+    await user.type(within(block).getByRole("textbox", { name: "Volume chargé 1" }), "2500");
+    const fractions = within(block).getByLabelText("Fractions");
+    // Fractions proposées : brouillis, têtes, queues ; le schéma suit l'écoulement (têtes d'abord).
+    await user.type(within(fractions).getByRole("textbox", { name: "Volume de la fraction 1" }), "800");
+    await user.type(within(fractions).getByRole("textbox", { name: "TAV de la fraction 1" }), "28");
+    await user.click(within(fractions).getByRole("combobox", { name: "Contenant de la fraction 1" }));
+    await user.click(await screen.findByRole("option", { name: new RegExp(`^${CUVE2.name} ·`) }));
+
+    const charge = await within(figure).findByLabelText(`Cuve de charge ${CUVE1.name}`);
+    expect(await within(charge).findByText(/^20\s000 l → 17\s500 l$/)).toBeInTheDocument();
+    expect(within(charge).getByText("Remplissage 40 % → 35 %")).toBeInTheDocument();
+    expect(within(charge).getByText("10 % vol")).toBeInTheDocument();
+    const brouillis = within(figure).getByLabelText("Fraction Brouillis");
+    expect(within(brouillis).getByText("800 l à 28 % vol")).toBeInTheDocument();
+    expect(within(brouillis).getByText("32 % du volume chargé")).toBeInTheDocument();
+    expect(within(brouillis).getByText("Alcool pur 224 l, 89,6 % de l'alcool pur chargé")).toBeInTheDocument();
+    const out = within(brouillis).getByLabelText(`Cuve de sortie ${CUVE2.name}`);
+    expect(within(out).getByText(/^1\s000 l → 1\s800 l$/)).toBeInTheDocument();
+    expect(within(out).getByText("30 % vol → 29,11 % vol")).toBeInTheDocument();
+    expect(within(figure).getByLabelText("Fraction Têtes")).toHaveTextContent("Écartée");
+
+    // Une frappe change le schéma, sans enregistrer.
+    await user.clear(within(fractions).getByRole("textbox", { name: "Volume de la fraction 1" }));
+    await user.type(within(fractions).getByRole("textbox", { name: "Volume de la fraction 1" }), "1000");
+    expect(await within(brouillis).findByText("40 % du volume chargé")).toBeInTheDocument();
+
+    // Une fraction renvoyée dans la cuve de charge : la carte porte le refus.
+    await user.click(within(fractions).getByRole("combobox", { name: "Contenant de la fraction 1" }));
+    await user.click(await screen.findByRole("option", { name: new RegExp(`^${CUVE1.name} ·`) }));
+    expect(await within(within(figure).getByLabelText("Fraction Brouillis")).findByText(/^Refusé : Une fraction ne peut pas retourner/)).toBeInTheDocument();
+  });
+
+  it("fiche d'une chauffe enregistrée : le schéma reprend les volumes enregistrés, contenus d'avant la chauffe", async () => {
+    const at = "2026-01-15T10:00:00.000Z";
+    const reads: string[] = [];
+    server.use(
+      http.get("*/containers/:id/contents", ({ params, request }) => {
+        reads.push(new URL(request.url).searchParams.get("at") ?? "");
+        const wine = params.id === CUVE1.id;
+        const volumeL = wine ? 20_000 : 1_000;
+        const abv = wine ? 10 : 30;
+        return HttpResponse.json({ ...demoContainerContents, containerId: params.id, volumeL, pureAlcoholL: (volumeL * abv) / 100, abv, origins: {} });
+      }),
+      http.get("*/interventions/:id", () =>
+        HttpResponse.json({
+          ...demoInterventions[0]!,
+          history: demoInterventionHistory,
+          procedure: "first_heating",
+          status: "done",
+          startedAt: "2026-01-15T08:00:00.000Z",
+          stoppedAt: at,
+          periods: [{ startedAt: "2026-01-15T08:00:00.000Z", stoppedAt: at }],
+          targets: [
+            { kind: "container", id: CUVE1.id },
+            { kind: "container", id: CUVE2.id },
+          ],
+          inputs: [],
+          outputs: [],
+          tools: [],
+          cellar: {
+            at,
+            sources: [{ containerId: CUVE1.id, volumeL: 2_500 }],
+            destinations: [],
+            lossL: null,
+            measured: [],
+            containers: [],
+            fractions: [
+              { kind: "brouillis", volumeL: 800, abv: 28, containerId: CUVE2.id, lotId: null },
+              { kind: "heads", volumeL: 25, abv: 70, containerId: null, lotId: null },
+            ],
+            balance: { chargeL: 2_500, chargePureAlcoholL: 250, outputPureAlcoholL: 241.5 },
+          },
+        }),
+      ),
+    );
+    renderApp(`/f/${FARM}/interventions/${demoInterventions[0]!.id}?at=2026-02-01`);
+    const figure = await screen.findByRole("figure", { name: "Schéma de la chauffe" });
+    const charge = await within(figure).findByLabelText(`Cuve de charge ${CUVE1.name}`);
+    expect(await within(charge).findByText(/^20\s000 l → 17\s500 l$/)).toBeInTheDocument();
+    const brouillis = within(figure).getByLabelText("Fraction Brouillis");
+    expect(within(brouillis).getByText("800 l à 28 % vol")).toBeInTheDocument();
+    expect(within(brouillis).getByText("32 % du volume chargé")).toBeInTheDocument();
+    expect(within(brouillis).getByLabelText(`Cuve de sortie ${CUVE2.name}`)).toHaveTextContent("30 % vol → 29,11 % vol");
+    expect(within(figure).getByLabelText("Fraction Têtes")).toHaveTextContent("Écartée");
+    expect(reads.every((r) => r === "2026-01-15T09:59:59.000Z")).toBe(true);
   });
 
   it("réduction à un TAV visé : eau nécessaire annoncée, TAV visé envoyé", async () => {

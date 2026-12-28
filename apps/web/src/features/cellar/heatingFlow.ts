@@ -168,7 +168,10 @@ export function heatingFlow({ procedure, sources, fractions, before, containers 
       charges.find((t) => t.id === id)?.issues.push(error("Un même contenant est choisi deux fois dans la charge."));
       continue;
     }
-    charges.push(tankNode(id, (b) => b - volume, (_b, a) => a));
+    // TAV saisi sur la ligne de charge quand le contenu ne le donne pas.
+    const node = tankNode(id, (b) => b - volume, (_b, a) => a ?? abv ?? null);
+    if (node.before.abv === null && abv != null) node.before.abv = abv;
+    charges.push(node);
   }
 
   // Fractions, dans l'ordre d'écoulement.

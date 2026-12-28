@@ -40,7 +40,7 @@ import type {
   Snapshot,
   TreatmentPurpose,
 } from "@fourmy/contracts";
-import { isCellarShape, isHarvestReception, isIrrigation } from "@fourmy/contracts";
+import { cellarOperationOf, isCellarShape, isHarvestReception, isIrrigation } from "@fourmy/contracts";
 import { irrigationBody, irrigationDraft, IrrigationFields, type IrrigationDraft } from "./IrrigationFields";
 import { kgN, nitrogenNote, useFertilizers } from "../fertilization/fertilization";
 import type { FertilizationCheckRequest } from "@fourmy/contracts";
@@ -68,8 +68,10 @@ import { strictestReceptorZnt, ZntReducePanel, type ZntReductionMark } from "./Z
 import { AppellationCheckSection, CertificationCheckSection, useAppellationCheck, useCertificationCheck } from "../certification/controls";
 import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
 import { beforeHeating } from "../cellar/heatingFlow";
+import { HeatingDiagram, useHeatingFlow } from "../cellar/HeatingDiagram";
 import { ReceptionFields, receptionBody, receptionDraft, receptionShares } from "./ReceptionFields";
 import { CellarFields, cellarBody, cellarDraft, cellarTargets, type CellarDraft } from "./CellarFields";
+import { defaultFractions } from "./DistillationFields";
 import { HarvestProducts } from "./HarvestProducts";
 import { parcelOptionsFilter, useParcelIndex } from "../parcels/parcelSearch";
 import type { Activity, InterventionWeather, MixtureDose } from "@fourmy/contracts";
@@ -432,6 +434,15 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
   /** Chauffe : matériels (l'alambic) et instant où lire les contenus (schéma de la chauffe, D2). */
   const cellarTools = inCrews ? crews.flatMap((c) => c.tools) : tools;
   const heatingBefore = beforeHeating(periods[0]?.startedAt ?? start);
+  const distill = !!code && atCellar && cellarOperationOf(code) === "distill";
+  const heating = useHeatingFlow(
+    farmId,
+    code ?? "",
+    distill ? { sources: cellar.sources, fractions: cellar.fractions.length ? cellar.fractions : defaultFractions(code!) } : { sources: [], fractions: [] },
+    snapshot.containers,
+    distill ? cellarTools : [],
+    heatingBefore ?? "",
+  );
 
   /**
    * Vendange reçue au chai : le raisin entre en cuve par le ticket ; la
@@ -882,6 +893,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
 
   const aside = (
     <Stack gap="md" style={{ position: "sticky", top: 16 }}>
+      {distill && <HeatingDiagram flow={heating.flow} loading={heating.loading} at={heatingBefore} />}
       {shape === "treatment" && sprayWindow && <SprayingConditions farmId={farmId} from={sprayWindow.from} days={sprayWindow.days} />}
       {shape === "maintenance" && <MaintenanceAside farmId={farmId} at={maintenanceAt} equipments={equipmentList.data?.items ?? []} selected={maintained} />}
       {procedure && shape !== "maintenance" && parcelMode === "map" && (

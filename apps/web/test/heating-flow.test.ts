@@ -72,6 +72,15 @@ describe("heatingFlow", () => {
       stills: [],
     });
     expect(unknown.balance.chargePureAlcoholL).toBeNull();
+    const typed = heatingFlow({
+      procedure: "first_heating",
+      sources: [{ containerId: WINE, volumeL: 2_500, abv: 10 }],
+      fractions: [],
+      before: new Map([[WINE, contents(WINE, 20_000, null)]]),
+      containers,
+      stills: [],
+    });
+    expect(typed.charges[0]).toMatchObject({ before: { abv: 10 }, after: { abv: 10 } }); // TAV saisi sur la charge
     expect(unknown.fractions[0]!.shareOfPureAlcohol).toBeNull();
     expect(unknown.fractions[0]!.shareOfCharge).toBeCloseTo(0.32);
     expect(unknown.still).toMatchObject({ names: [], declaredL: null, load: null });
