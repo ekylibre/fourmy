@@ -428,6 +428,13 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
       ? null
       : { volumeLPerHa: Number(sprayDraft.volumeLPerHa), split: sprayDraft.split, sprayerId: sprayer && sprayer.id === sprayDraft.sprayerId ? sprayer.id : null };
 
+  /**
+   * Vendange reçue au chai : le raisin entre en cuve par le ticket ; la
+   * « Récolte » (sortie en stock) ferait double emploi. L'une ou l'autre
+   * (retour de recette du 28/12).
+   */
+  const toCellar = !!code && isHarvestReception(code) && reception.enabled;
+
   const body = () => {
     const shares = code && isHarvestReception(code) ? receptionShares(reception, parcels) : null;
     const cellarPart = atCellar ? cellarBody(code, cellar) : {};
@@ -474,7 +481,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
         ...(shape === "maintenance" && r.equipmentId && maintained.includes(r.equipmentId) ? { equipmentId: r.equipmentId } : {}),
         ...(mixtureOf(r)?.length ? { mixture: mixtureOf(r) } : {}),
       })),
-      outputs: quantity(outputs).map((r) => ({
+      outputs: (toCellar ? [] : quantity(outputs)).map((r) => ({
         articleId: r.articleId!,
         quantity: Number(r.quantity),
         per: r.per,
@@ -1212,7 +1219,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
               />
             )}
 
-            {outputKinds.length > 0 && (
+            {outputKinds.length > 0 && !toCellar && (
               <>
                 <Divider label={shape === "harvest" ? "Récolte" : "Sorties"} labelPosition="left" />
                 {quantityRows("output", outputs, setOutputs, articleOptions(outputKinds, []))}
