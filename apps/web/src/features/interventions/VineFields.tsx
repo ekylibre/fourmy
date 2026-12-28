@@ -1,5 +1,5 @@
 import { Chip, Group, MultiSelect, NumberInput, Stack, Text } from "@mantine/core";
-import { isPruning, type Intervention, type ProcedureCatalogueItem } from "@fourmy/contracts";
+import { isPruning, type Intervention, type ProcedureCatalogueItem, type VinePlanting } from "@fourmy/contracts";
 import { useVinePlantings } from "../vine/queries";
 import { cadastralLabel } from "../vine/PlantingsTable";
 
@@ -40,6 +40,32 @@ export function vineBody(procedure: ProcedureCatalogueItem | undefined, purposes
     options: v.options.filter((o) => allowed.has(o)),
     ...(procedure && isPruning(procedure.code) && v.budsPerPlant !== "" ? { vine: { budsPerPlant: v.budsPerPlant } } : {}),
   };
+}
+
+type PlantingChoice = Pick<VinePlanting, "name" | "nameMode" | "varietyLabel" | "plantedOn" | "areaM2" | "cadastralRef" | "orderNo">;
+
+const plantedYear = (p: PlantingChoice) => (p.plantedOn ? Number(p.plantedOn.slice(0, 4)) : null);
+
+/**
+ * Libellé d'une plantation dans « Plantations travaillées » (retour de recette
+ * du 28/12) : cépage et année d'abord, car une parcelle peut porter vingt
+ * plantations du même cépage ; puis surface et référence CVI. Un nom saisi à
+ * la main passe devant.
+ */
+export function plantingOptionLabel(p: PlantingChoice): string {
+  const year = plantedYear(p);
+  const base = `${p.varietyLabel} ${year ?? "année inconnue"} · ${(p.areaM2 / 10_000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha · ${cadastralLabel(p.cadastralRef)} n° ${Number(p.orderNo)}`;
+  return p.nameMode === "manual" && p.name ? `${p.name} — ${base}` : base;
+}
+
+/** Ordre de la liste : cépage, puis année (inconnue en dernier), puis référence CVI. */
+function byVarietyThenYear(a: PlantingChoice, b: PlantingChoice): number {
+  return (
+    a.varietyLabel.localeCompare(b.varietyLabel) ||
+    (plantedYear(a) ?? 9999) - (plantedYear(b) ?? 9999) ||
+    a.cadastralRef.localeCompare(b.cadastralRef) ||
+    Number(a.orderNo) - Number(b.orderNo)
+  );
 }
 
 export function VineFields({
@@ -115,7 +141,7 @@ export function VineFields({
                 : "Toute la parcelle si rien n'est choisi."
             }
             placeholder={value.plantings[id]?.ids.length ? undefined : "Toutes les plantations"}
-            data={list.map((p) => ({ value: p.id, label: `${p.varietyLabel} · ${cadastralLabel(p.cadastralRef)} n° ${Number(p.orderNo)} · ${(p.areaM2 / 10_000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ha` }))}
+            data={[...list].sort(byVarietyThenYear).map((p) => ({ value: p.id, label: plantingOptionLabel(p) }))}
             value={value.plantings[id]?.ids ?? []}
             onChange={(ids) => choose(id, ids)}
             clearable

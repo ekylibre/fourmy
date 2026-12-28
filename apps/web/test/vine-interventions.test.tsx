@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { VinePlanting } from "@fourmy/contracts";
 import { server } from "./setup";
 import { FARM, renderApp } from "./render";
+import { plantingOptionLabel } from "../src/features/interventions/VineFields";
 
 /**
  * Vigne, lot VI7 : saisie d'une taille. Mode de taille (options du
@@ -84,7 +85,7 @@ describe("vigne : saisie d'une intervention au vignoble", () => {
     await user.click(within(vine).getByRole("checkbox", { name: "Guyot double" }));
     await user.type(within(vine).getByRole("textbox", { name: /Yeux francs laissés par pied/ }), "25");
     await user.click((await within(vine).findAllByLabelText(/Plantations travaillées : Les Rouffiats/))[0]!);
-    await user.click(await screen.findByRole("option", { name: /UGNI BLANC B · A 1 n° 1/ }));
+    await user.click(await screen.findByRole("option", { name: "UGNI BLANC B 2010 · 0,5 ha · A 1 n° 1" }));
     expect(await within(vine).findByText("Surface travaillée : 0,5 ha")).toBeInTheDocument();
 
     const appellation = await within(form).findByLabelText("Appellation", {}, { timeout: 3000 });
@@ -113,5 +114,19 @@ describe("vigne : saisie d'une intervention au vignoble", () => {
     await user.click(await screen.findByRole("option", { name: "Herbicide" }));
     expect(await within(form).findByText("Zone désherbée")).toBeInTheDocument();
     expect(within(form).getByRole("checkbox", { name: "Rang (cavaillon)" })).toBeInTheDocument();
+  });
+});
+
+describe("vigne : libellé des plantations travaillées (recette du 28/12)", () => {
+  const base = planting("00000000-0000-7000-8000-0000000000c1", "00003", 5200, "UGNI BLANC B");
+  it("cépage et année d'abord, puis surface et référence CVI", () => {
+    expect(plantingOptionLabel(base)).toBe("UGNI BLANC B 2010 · 0,52 ha · A 1 n° 3");
+  });
+  it("année inconnue au CVI", () => {
+    expect(plantingOptionLabel({ ...base, plantedOn: null })).toBe("UGNI BLANC B année inconnue · 0,52 ha · A 1 n° 3");
+  });
+  it("un nom saisi à la main passe devant ; le nom par défaut n'est pas répété", () => {
+    expect(plantingOptionLabel({ ...base, name: "Les Vieilles", nameMode: "manual" })).toBe("Les Vieilles — UGNI BLANC B 2010 · 0,52 ha · A 1 n° 3");
+    expect(plantingOptionLabel({ ...base, name: "Parcelle - Vigne - UGNI BLANC B 2010", nameMode: "default" })).toBe("UGNI BLANC B 2010 · 0,52 ha · A 1 n° 3");
   });
 });
