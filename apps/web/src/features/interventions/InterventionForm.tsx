@@ -67,6 +67,7 @@ import { ComplianceSummary, TreatmentCheckView, useComplianceCheck, type Complia
 import { strictestReceptorZnt, ZntReducePanel, type ZntReductionMark } from "./ZntReducePanel";
 import { AppellationCheckSection, CertificationCheckSection, useAppellationCheck, useCertificationCheck } from "../certification/controls";
 import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
+import { beforeHeating } from "../cellar/heatingFlow";
 import { ReceptionFields, receptionBody, receptionDraft, receptionShares } from "./ReceptionFields";
 import { CellarFields, cellarBody, cellarDraft, cellarTargets, type CellarDraft } from "./CellarFields";
 import { HarvestProducts } from "./HarvestProducts";
@@ -427,6 +428,10 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
     sprayDraft.volumeLPerHa === ""
       ? null
       : { volumeLPerHa: Number(sprayDraft.volumeLPerHa), split: sprayDraft.split, sprayerId: sprayer && sprayer.id === sprayDraft.sprayerId ? sprayer.id : null };
+
+  /** Chauffe : matériels (l'alambic) et instant où lire les contenus (schéma de la chauffe, D2). */
+  const cellarTools = inCrews ? crews.flatMap((c) => c.tools) : tools;
+  const heatingBefore = beforeHeating(periods[0]?.startedAt ?? start);
 
   /**
    * Vendange reçue au chai : le raisin entre en cuve par le ticket ; la
@@ -1079,7 +1084,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
             {procedure && (
               <Divider label={shape === "maintenance" ? "3 · Matériel entretenu" : atCellar ? "3 · Contenants et volumes" : "3 · Parcelles et produits"} labelPosition="left" />
             )}
-            {procedure && atCellar && <CellarFields procedure={procedure.code} value={cellar} onChange={setCellar} containers={snapshot.containers} toolIds={inCrews ? crews.flatMap((c) => c.tools) : tools} />}
+            {procedure && atCellar && <CellarFields procedure={procedure.code} value={cellar} onChange={setCellar} containers={snapshot.containers} toolIds={cellarTools} beforeAt={heatingBefore} />}
             {procedure &&
               !atCellar &&
               (shape === "maintenance" ? (
