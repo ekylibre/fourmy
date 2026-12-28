@@ -4,7 +4,7 @@ titre: "Distillation et eaux-de-vie"
 produit: fourmy
 mots_cles: [distillation, alambic, chauffe, première chauffe, bonne chauffe, brouillis, cœur, têtes, secondes, queues, eau-de-vie, entonnage, réduction, compte d'âge, alcool pur, AP, inventaire des fûts, Cognac]
 statut: publie
-verifie_le: 2026-12-26
+verifie_le: 2026-12-28
 ecrans: [/f/:ferme/cellar/distillation, /f/:ferme/cellar/spirits, /f/:ferme/interventions/new]
 filieres: [vigne]
 ---
@@ -20,6 +20,8 @@ La distillation se saisit chauffe par chauffe : **Première chauffe** (le vin do
 3. **Charge** : contenants chargés, volume et TAV (**Tout** reprend le contenu entier).
 4. **Fractions** : pour chacune, volume, TAV et contenant. Première chauffe : brouillis, têtes ou queues ; bonne chauffe : têtes, cœur, secondes ou queues. Une fraction sans contenant est écartée ; gardée en contenant, elle y devient un lot.
 5. Lisez le **Bilan de la chauffe** (**Alcool pur chargé**, **Alcool pur sorti**, **Rendement**), puis enregistrez.
+
+À droite de la saisie, le **Schéma de la chauffe** suit chaque frappe : les cuves de charge, l'alambic, puis chaque fraction et sa cuve de sortie (ou « écartée »). Pour chaque cuve : volume avant → après, remplissage en % de sa capacité et TAV, après mélange pour une cuve de sortie. Pour chaque fraction : volume, TAV, part du volume chargé et part de l'alcool pur chargé. Les contenus sont ceux d'une seconde avant le début de la chauffe. Un refus ou une alerte s'affiche sur la carte qu'il concerne : fraction remise dans une cuve de charge, cuve de sortie qui déborde, charge au-delà de l'alambic. La fiche d'une chauffe enregistrée montre le même schéma.
 
 ## Réduire une eau-de-vie
 
