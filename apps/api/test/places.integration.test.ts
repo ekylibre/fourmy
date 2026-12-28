@@ -110,11 +110,16 @@ const square = (lon: number, lat: number) => ({
   type: "Polygon" as const,
   coordinates: [[[lon - DLON, lat - DLAT], [lon + DLON, lat - DLAT], [lon + DLON, lat + DLAT], [lon - DLON, lat + DLAT], [lon - DLON, lat - DLAT]]],
 });
+/** La BD TOPO livre des contours en 3D (altitude en 3e coordonnée). */
+const square3d = (lon: number, lat: number) => ({
+  type: "Polygon" as const,
+  coordinates: square(lon, lat).coordinates.map((r) => r.map(([x, y]) => [x, y, 152.3])),
+});
 let ignMode: "ok" | "down" = "ok";
 const fakeIgn: typeof fetch = async () => {
   if (ignMode === "down") return new Response("<ServiceException/>", { status: 503, headers: { "content-type": "text/xml" } });
   return Response.json({
-    features: [{ geometry: square(LON, LAT), properties: { cleabs: "BATIMENT_CHAI", hauteur: 7.5, altitude_minimale_sol: 150, identifiants_rnb: null } }],
+    features: [{ geometry: square3d(LON, LAT), properties: { cleabs: "BATIMENT_CHAI", hauteur: 7.5, altitude_minimale_sol: 150, identifiants_rnb: null } }],
   });
 };
 
@@ -153,6 +158,8 @@ describe.skipIf(!url)("API des lieux (intégration, faux IGN)", () => {
     expect(found.ign).toHaveLength(1);
     expect(found.ign[0]).toMatchObject({ ignId: "BATIMENT_CHAI", heightM: 7.5, knownPlaceId: null, partial: false });
     expect(found.ign[0].areaM2).toBeGreaterThan(300);
+    // Contour ramené en 2D : le formulaire le renvoie tel quel à la création.
+    expect(found.ign[0].footprint.coordinates[0].every((pt: number[]) => pt.length === 2)).toBe(true);
 
     const res = await call("POST", "/places", {
       name: "Chai", kind: "building", since: "2026-01-01",

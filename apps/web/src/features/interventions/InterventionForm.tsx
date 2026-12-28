@@ -40,7 +40,7 @@ import type {
   Snapshot,
   TreatmentPurpose,
 } from "@fourmy/contracts";
-import { isCellarShape, isHarvestReception, isIrrigation } from "@fourmy/contracts";
+import { cellarOperationOf, isCellarShape, isHarvestReception, isIrrigation } from "@fourmy/contracts";
 import { irrigationBody, irrigationDraft, IrrigationFields, type IrrigationDraft } from "./IrrigationFields";
 import { kgN, nitrogenNote, useFertilizers } from "../fertilization/fertilization";
 import type { FertilizationCheckRequest } from "@fourmy/contracts";
@@ -67,8 +67,11 @@ import { ComplianceSummary, TreatmentCheckView, useComplianceCheck, type Complia
 import { strictestReceptorZnt, ZntReducePanel, type ZntReductionMark } from "./ZntReducePanel";
 import { AppellationCheckSection, CertificationCheckSection, useAppellationCheck, useCertificationCheck } from "../certification/controls";
 import { VineFields, vineBody, vineDraft, type VineDraft } from "./VineFields";
+import { beforeHeating } from "../cellar/heatingFlow";
+import { HeatingDiagram, useHeatingFlow } from "../cellar/HeatingDiagram";
 import { ReceptionFields, receptionBody, receptionDraft, receptionShares } from "./ReceptionFields";
 import { CellarFields, cellarBody, cellarDraft, cellarTargets, type CellarDraft } from "./CellarFields";
+import { defaultFractions } from "./DistillationFields";
 import { HarvestProducts } from "./HarvestProducts";
 import { parcelOptionsFilter, useParcelIndex } from "../parcels/parcelSearch";
 import type { Activity, InterventionWeather, MixtureDose } from "@fourmy/contracts";
@@ -428,6 +431,26 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
       ? null
       : { volumeLPerHa: Number(sprayDraft.volumeLPerHa), split: sprayDraft.split, sprayerId: sprayer && sprayer.id === sprayDraft.sprayerId ? sprayer.id : null };
 
+  /** Chauffe : matériels (l'alambic) et instant où lire les contenus (schéma de la chauffe, D2). */
+  const cellarTools = inCrews ? crews.flatMap((c) => c.tools) : tools;
+  const heatingBefore = beforeHeating(periods[0]?.startedAt ?? start);
+  const distill = !!code && atCellar && cellarOperationOf(code) === "distill";
+  const heating = useHeatingFlow(
+    farmId,
+    code ?? "",
+    distill ? { sources: cellar.sources, fractions: cellar.fractions.length ? cellar.fractions : defaultFractions(code!) } : { sources: [], fractions: [] },
+    snapshot.containers,
+    distill ? cellarTools : [],
+    heatingBefore ?? "",
+  );
+
+  /**
+   * Vendange reçue au chai : le raisin entre en cuve par le ticket ; la
+   * « Récolte » (sortie en stock) ferait double emploi. L'une ou l'autre
+   * (retour de recette du 28/12).
+   */
+  const toCellar = !!code && isHarvestReception(code) && reception.enabled;
+
   const body = () => {
     const shares = code && isHarvestReception(code) ? receptionShares(reception, parcels) : null;
     const cellarPart = atCellar ? cellarBody(code, cellar) : {};
@@ -474,7 +497,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
         ...(shape === "maintenance" && r.equipmentId && maintained.includes(r.equipmentId) ? { equipmentId: r.equipmentId } : {}),
         ...(mixtureOf(r)?.length ? { mixture: mixtureOf(r) } : {}),
       })),
-      outputs: quantity(outputs).map((r) => ({
+      outputs: (toCellar ? [] : quantity(outputs)).map((r) => ({
         articleId: r.articleId!,
         quantity: Number(r.quantity),
         per: r.per,
@@ -870,6 +893,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
 
   const aside = (
     <Stack gap="md" style={{ position: "sticky", top: 16 }}>
+      {distill && <HeatingDiagram flow={heating.flow} loading={heating.loading} at={heatingBefore} />}
       {shape === "treatment" && sprayWindow && <SprayingConditions farmId={farmId} from={sprayWindow.from} days={sprayWindow.days} />}
       {shape === "maintenance" && <MaintenanceAside farmId={farmId} at={maintenanceAt} equipments={equipmentList.data?.items ?? []} selected={maintained} />}
       {procedure && shape !== "maintenance" && parcelMode === "map" && (
@@ -1072,7 +1096,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
             {procedure && (
               <Divider label={shape === "maintenance" ? "3 · Matériel entretenu" : atCellar ? "3 · Contenants et volumes" : "3 · Parcelles et produits"} labelPosition="left" />
             )}
-            {procedure && atCellar && <CellarFields procedure={procedure.code} value={cellar} onChange={setCellar} containers={snapshot.containers} toolIds={inCrews ? crews.flatMap((c) => c.tools) : tools} />}
+            {procedure && atCellar && <CellarFields procedure={procedure.code} value={cellar} onChange={setCellar} containers={snapshot.containers} toolIds={cellarTools} beforeAt={heatingBefore} />}
             {procedure &&
               !atCellar &&
               (shape === "maintenance" ? (
@@ -1212,7 +1236,7 @@ export function InterventionForm({ farmId, snapshot, articles, people, catalogue
               />
             )}
 
-            {outputKinds.length > 0 && (
+            {outputKinds.length > 0 && !toCellar && (
               <>
                 <Divider label={shape === "harvest" ? "Récolte" : "Sorties"} labelPosition="left" />
                 {quantityRows("output", outputs, setOutputs, articleOptions(outputKinds, []))}

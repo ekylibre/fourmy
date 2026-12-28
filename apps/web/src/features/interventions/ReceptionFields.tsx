@@ -13,7 +13,8 @@ import {
   TextInput,
   Textarea,
 } from "@mantine/core";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, TriangleAlert } from "lucide-react";
+import { formatLiters } from "@fourmy/ui-lyvre";
 import {
   HEALTH_STATUS_LABELS,
   isHarvestReception,
@@ -91,6 +92,47 @@ export function receptionDraft(
   };
 }
 
+/**
+ * Cuves que la réception ferait déborder (retour de recette du 28/12) :
+ * contenu actuel + volumes saisis pour cette cuve (une cuve peut figurer sur
+ * plusieurs lignes) au-delà de sa capacité. Avertissement seul : l'API
+ * enregistre et renvoie le même constat (capacityWarnings).
+ */
+export function tankOverflows(
+  destinations: ReceptionDraft["destinations"],
+  containers: {
+    id: string;
+    name: string;
+    volumeL: number;
+    version: { capacityL: number };
+  }[],
+): Map<number, string> {
+  const incomingL = new Map<string, number>();
+  const lastRow = new Map<string, number>();
+  destinations.forEach((x, i) => {
+    const hl = parsed(x.volumeHl);
+    if (!x.containerId || hl === undefined) return;
+    incomingL.set(
+      x.containerId,
+      (incomingL.get(x.containerId) ?? 0) + hl * 100,
+    );
+    lastRow.set(x.containerId, i);
+  });
+  const out = new Map<number, string>();
+  for (const [id, inL] of incomingL) {
+    const c = containers.find((k) => k.id === id);
+    const cap = c?.version.capacityL ?? 0;
+    if (!c || cap <= 0) continue;
+    const already = Math.max(c.volumeL, 0);
+    if (already + inL > cap * (1 + 1e-6))
+      out.set(
+        lastRow.get(id)!,
+        `${c.name} : ${formatLiters(already + inL)} après la réception, au-delà de sa capacité (${formatLiters(cap)}${already > 0 ? ` ; déjà ${formatLiters(already)}` : ""}).`,
+      );
+  }
+  return out;
+}
+
 /** Parts saisies (0 à 1) si toutes les parcelles en ont une, sinon aucune. */
 export function receptionShares(
   d: ReceptionDraft,
@@ -164,6 +206,7 @@ export function ReceptionFields({
   const tanks = containers
     .filter((c) => c.version.kind === "tank" || c.version.kind === "vat")
     .map((c) => ({ value: c.id, label: c.name }));
+  const overflows = tankOverflows(d.destinations, containers);
   const inTanks = d.destinations.reduce(
     (s, x) => s + (parsed(x.volumeHl) ?? 0),
     0,
@@ -238,44 +281,63 @@ export function ReceptionFields({
             Cuves
           </Text>
           {d.destinations.map((x, i) => (
-            <Group key={i} gap="xs" align="flex-end">
-              <Select
-                label={i === 0 ? "Cuve" : undefined}
-                aria-label={`Cuve ${i + 1}`}
-                placeholder={
-                  tanks.length ? "Choisir une cuve" : "Aucune cuve au chai"
-                }
-                data={tanks}
-                value={x.containerId}
-                onChange={(v) => setDest(i, { containerId: v })}
-                searchable
-                w={220}
-              />
-              <NumberInput
-                label={i === 0 ? "Volume (hl)" : undefined}
-                aria-label={`Volume en cuve ${i + 1}`}
-                min={0}
-                decimalScale={2}
-                decimalSeparator=","
-                value={x.volumeHl}
-                onChange={(v) => setDest(i, { volumeHl: v })}
-                w={130}
-              />
-              {d.destinations.length > 1 && (
-                <ActionIcon
-                  variant="subtle"
-                  color="brique"
-                  aria-label={`Retirer la cuve ${i + 1}`}
-                  onClick={() =>
-                    set({
-                      destinations: d.destinations.filter((_, j) => j !== i),
-                    })
+            <Stack key={i} gap={2}>
+              <Group gap="xs" align="flex-end">
+                <Select
+                  label={i === 0 ? "Cuve" : undefined}
+                  aria-label={`Cuve ${i + 1}`}
+                  placeholder={
+                    tanks.length ? "Choisir une cuve" : "Aucune cuve au chai"
                   }
+                  data={tanks}
+                  value={x.containerId}
+                  onChange={(v) => setDest(i, { containerId: v })}
+                  searchable
+                  w={220}
+                />
+                <NumberInput
+                  label={i === 0 ? "Volume (hl)" : undefined}
+                  aria-label={`Volume en cuve ${i + 1}`}
+                  min={0}
+                  decimalScale={2}
+                  decimalSeparator=","
+                  value={x.volumeHl}
+                  onChange={(v) => setDest(i, { volumeHl: v })}
+                  w={130}
+                />
+                {d.destinations.length > 1 && (
+                  <ActionIcon
+                    variant="subtle"
+                    color="brique"
+                    aria-label={`Retirer la cuve ${i + 1}`}
+                    onClick={() =>
+                      set({
+                        destinations: d.destinations.filter((_, j) => j !== i),
+                      })
+                    }
+                  >
+                    <Trash2 size={16} />
+                  </ActionIcon>
+                )}
+              </Group>
+              {overflows.has(i) && (
+                <Group
+                  gap={4}
+                  wrap="nowrap"
+                  role="status"
+                  aria-label={`Capacité de la cuve ${i + 1}`}
                 >
-                  <Trash2 size={16} />
-                </ActionIcon>
+                  <TriangleAlert
+                    size={14}
+                    color="var(--mantine-color-paille-7)"
+                    aria-hidden
+                  />
+                  <Text size="xs" c="paille.8">
+                    {overflows.get(i)}
+                  </Text>
+                </Group>
               )}
-            </Group>
+            </Stack>
           ))}
           <Button
             size="compact-sm"

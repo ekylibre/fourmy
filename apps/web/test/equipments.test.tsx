@@ -116,4 +116,57 @@ describe("matériels", () => {
     expect(within(readings).getByText("vidange")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Heures d'usage/ })).toBeInTheDocument();
   });
+
+  it("onglet Chai (#232) : sur une ferme viticole, le bloc Chai quitte Général pour son onglet", async () => {
+    useEquipmentApi();
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/equipments/${TRACTOR}`);
+    expect(await screen.findByRole("heading", { name: "Claas Arion 430" })).toBeInTheDocument();
+    const tab = await screen.findByRole("tab", { name: "Chai" });
+    expect(screen.getByRole("table", { name: "Identité" })).toBeInTheDocument();
+    expect(screen.queryByText("Ni alambic, ni pressoir, ni pompe.")).not.toBeInTheDocument();
+    await user.click(tab);
+    expect(await screen.findByText("Ni alambic, ni pressoir, ni pompe.")).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Identité" })).not.toBeInTheDocument();
+    // Pas d'alambic : pas d'activité de distillation.
+    expect(screen.queryByLabelText("Activité de l'alambic")).not.toBeInTheDocument();
+  });
+
+  it("onglet Chai (#232) : absent sur une ferme sans vigne, l'adresse ?tab=cellar ramène sur Général", async () => {
+    useEquipmentApi();
+    server.use(http.get("*/activities", () => HttpResponse.json({ items: [] })));
+    renderApp(`/f/${FARM}/equipments/${TRACTOR}?tab=cellar`);
+    expect(await screen.findByRole("heading", { name: "Claas Arion 430" })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Identité" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Chai" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Général" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("onglet Chai (#232) : un alambic montre ses chauffes de la campagne, égales à la page Distillation", async () => {
+    const STILL = "00000000-0000-7000-8000-000000000105";
+    server.use(
+      http.get("*/equipments/:id/sheet", () =>
+        HttpResponse.json({ ...sheet, id: STILL, name: "Alambic 1", cellar: { still: { boilerHl: 25, chargeHl: 25, firstHeatingOnly: false } } }),
+      ),
+      http.get("*/activities", () => HttpResponse.json({ items: [] })),
+    );
+    renderApp(`/f/${FARM}/equipments/${STILL}?tab=cellar&at=2026-01-15`);
+    expect(await screen.findByText("Alambic : chaudière de 25 hl, charge de 25 hl.")).toBeInTheDocument();
+    const activity = await screen.findByLabelText("Activité de l'alambic");
+    expect(within(activity).getByRole("heading", { name: "Campagne 2025" })).toBeInTheDocument();
+    expect(await within(activity).findByText("2 chauffes : 1 première, 1 bonne.")).toBeInTheDocument();
+    expect(within(activity).getByText("Charge 3 030 l, alcool pur sorti 337,1 l.")).toBeInTheDocument();
+    expect(within(activity).getByText(/^Dernière chauffe le /)).toBeInTheDocument();
+    expect(within(activity).getByRole("link", { name: "Voir la campagne" })).toHaveAttribute("href", `/f/${FARM}/cellar/distillation?campaign=2025`);
+  });
+
+  it("onglet Chai (#232) : un alambic sans chauffe sur la campagne", async () => {
+    server.use(
+      http.get("*/equipments/:id/sheet", () => HttpResponse.json({ ...sheet, cellar: { still: { boilerHl: 25, chargeHl: 25, firstHeatingOnly: false } } })),
+    );
+    renderApp(`/f/${FARM}/equipments/${TRACTOR}?tab=cellar&at=2026-01-15`);
+    const activity = await screen.findByLabelText("Activité de l'alambic");
+    expect(await within(activity).findByText("Aucune chauffe sur la campagne 2025.")).toBeInTheDocument();
+    expect(within(activity).getByText(/^Distillation à terminer le /)).toBeInTheDocument();
+  });
 });

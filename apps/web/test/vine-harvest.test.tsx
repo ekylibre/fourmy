@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import type { HarvestReceptionRow, HarvestSummary } from "@fourmy/contracts";
 import { demoContainersAt } from "@fourmy/mocks";
+import { tankOverflows } from "../src/features/interventions/ReceptionFields";
 import { server } from "./setup";
 import { FARM, renderApp } from "./render";
 
@@ -213,5 +214,51 @@ describe("vigne : vendanges", () => {
         analysis: { potential_abv: 9.5 },
       },
     });
+  });
+
+  it("vendange reçue au chai : pas de section Récolte, avertissement si la cuve déborde", async () => {
+    const calls: Record<string, unknown>[] = [];
+    server.use(
+      http.post("*/interventions", async ({ request }) =>
+        HttpResponse.json(calls.push((await request.json()) as Record<string, unknown>) && { id: "00000000-0000-7000-8000-0000000000d2" }, { status: 201 }),
+      ),
+      http.post("*/interventions/:id/complete", async ({ request }) => {
+        calls.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ intervention: {}, movements: [], warnings: [] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/f/${FARM}/interventions/new?procedure=manual_vine_harvest&reception=1&status=done&parcels=${PARCEL}&at=2026-10-02`);
+    const form = await screen.findByRole("form", { name: "Saisie de l'intervention" });
+    const block = await within(form).findByLabelText("Réception de vendange");
+    expect(within(form).queryByRole("button", { name: "Ajouter une sortie" })).not.toBeInTheDocument();
+
+    // Cuve déjà remplie à 60 % (jeu de démonstration) : la capacité entière en plus déborde.
+    await user.click(within(block).getByRole("combobox", { name: "Cuve 1" }));
+    await user.click(await screen.findByRole("option", { name: TANK.name }));
+    const hl = TANK.version.capacityL / 100;
+    await user.type(within(block).getByRole("textbox", { name: "Volume en cuve 1" }), String(hl));
+    expect(await within(block).findByRole("status", { name: "Capacité de la cuve 1" })).toHaveTextContent(`${TANK.name} :`);
+    expect(within(block).getByRole("status", { name: "Capacité de la cuve 1" })).toHaveTextContent(/au-delà de sa capacité/);
+    await user.clear(within(block).getByRole("textbox", { name: "Volume en cuve 1" }));
+    await user.type(within(block).getByRole("textbox", { name: "Volume en cuve 1" }), "1");
+    expect(within(block).queryByRole("status", { name: "Capacité de la cuve 1" })).not.toBeInTheDocument();
+
+    // Sans ticket, la récolte revient.
+    await user.click(within(block).getByRole("switch", { name: "Ticket de réception" }));
+    expect(await within(form).findByRole("button", { name: "Ajouter une sortie" })).toBeInTheDocument();
+  });
+
+  it("débordement : contenu actuel + volumes de toutes les lignes d'une même cuve", () => {
+    const tank = { id: "t1", name: "Cuve vin 1", volumeL: 5_000, version: { capacityL: 20_000 } };
+    const rows = (a: number | string, b: number | string) => [
+      { containerId: "t1", volumeHl: a },
+      { containerId: "t1", volumeHl: b },
+    ];
+    expect(tankOverflows(rows(100, 50), [tank]).size).toBe(0); // 5 000 + 15 000 = 20 000 l
+    const over = tankOverflows(rows(100, 51), [tank]);
+    expect([...over.keys()]).toEqual([1]);
+    expect(over.get(1)).toMatch(/^Cuve vin 1 : .* après la réception, au-delà de sa capacité \(.*; déjà .*\)\.$/);
+    expect(tankOverflows([{ containerId: null, volumeHl: 999 }], [tank]).size).toBe(0);
   });
 });

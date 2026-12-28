@@ -2,6 +2,7 @@ import { useArea, useMapPrefs } from "../../app/prefs";
 import { MaintenanceSummary } from "../maintenance/MaintenanceFields";
 import { ReceptionSummary } from "./ReceptionFields";
 import { CellarSummary } from "./CellarFields";
+import { SavedHeatingDiagram } from "../cellar/HeatingDiagram";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { Badge, Box, Button, Collapse, Grid, Group, Paper, Progress, Stack, Table, Text, Timeline, Title, Tooltip, UnstyledButton } from "@mantine/core";
@@ -13,7 +14,7 @@ import { CrewsSummary } from "./Crews";
 import { crewLabel } from "./week";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { ComplianceResult, Intervention, InterventionDetail, InterventionWaterMap, Snapshot, TrackReplay, TrackSession } from "@fourmy/contracts";
-import { getProcedure, TREATMENT_PURPOSE_LABELS } from "@fourmy/contracts";
+import { cellarOperationOf, getProcedure, TREATMENT_PURPOSE_LABELS } from "@fourmy/contracts";
 import { displayStatus, storedUnit, type Light } from "@fourmy/domain";
 import { api, farmPath } from "../../app/api";
 import { useFarm } from "../../app/farm";
@@ -466,6 +467,7 @@ function InterventionSheet({ intervention: i }: { intervention: InterventionDeta
               containerName={(id) => snap.data?.containers.find((c) => c.id === id)?.name ?? "cuve"}
             />
           )}
+          {i.cellar && cellarOperationOf(i.procedure) === "distill" && <SavedHeatingDiagram farmId={farm.id} intervention={i} containers={snap.data?.containers ?? []} />}
           {i.cellar && <CellarSummary cellar={i.cellar} containerName={(id) => snap.data?.containers.find((c) => c.id === id)?.name ?? "contenant"} />}
           {i.notes && (
             <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>

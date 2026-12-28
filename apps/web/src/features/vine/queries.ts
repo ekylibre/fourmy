@@ -83,10 +83,21 @@ export function useVineSettings(farmId: string) {
 
 /** La ferme a-t-elle une activité viticole (menu Vigne, onglet des réglages) ? */
 export function useHasVine(farmId: string, year: number): boolean {
+  return useVineStatus(farmId, year).hasVine;
+}
+
+/** Comme `useHasVine`, avec l'état de lecture des activités (onglet Chai). */
+export function useVineStatus(
+  farmId: string,
+  year: number,
+): { loading: boolean; hasVine: boolean } {
   const activities = useActivities(farmId, year);
-  return !!activities.data?.items.some(
-    (a) => a.family === ("vine_farming" satisfies ActivityFamily),
-  );
+  return {
+    loading: activities.isLoading,
+    hasVine: !!activities.data?.items.some(
+      (a) => a.family === ("vine_farming" satisfies ActivityFamily),
+    ),
+  };
 }
 
 /** Après une écriture sur une plantation : tout ce qui en dépend est relu. */

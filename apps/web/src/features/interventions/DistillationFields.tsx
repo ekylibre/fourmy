@@ -1,7 +1,9 @@
-import { ActionIcon, Alert, Button, Group, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack, Text } from "@mantine/core";
+import { ActionIcon, Alert, Anchor, Button, Group, NumberInput, Paper, SegmentedControl, Select, SimpleGrid, Stack, Text } from "@mantine/core";
 import { Plus, Trash2 } from "lucide-react";
 import { DISTILLATION_FRACTION_LABELS, FRACTIONS_BY_HEATING, type ContainerContents, type DistillationFractionKind } from "@fourmy/contracts";
 import type { Still } from "../cellar/spirits";
+import { flowIssues, heatingFlow, type ChargeRow, type Contents, type FractionRow, type HeatingFlowInput } from "../cellar/heatingFlow";
+import { useFarm } from "../../app/farm";
 import { parsed } from "./ReceptionFields";
 
 /**
@@ -12,18 +14,8 @@ import { parsed } from "./ReceptionFields";
  * annoncés ici sont ceux de l'API ; les alertes ne bloquent pas (V9).
  */
 type Num = number | string;
-export interface ChargeRow {
-  containerId: string | null;
-  volumeL: Num;
-  abv?: Num;
-}
-export interface FractionRow {
-  kind: DistillationFractionKind;
-  volumeL: Num;
-  abv: Num;
-  containerId: string | null;
-}
-export type Contents = Map<string, ContainerContents>;
+export type { ChargeRow, Contents, FractionRow } from "../cellar/heatingFlow";
+export { filledFractions } from "../cellar/heatingFlow";
 type Option = { value: string; label: string };
 
 const fr = (x: number, d = 1) => x.toLocaleString("fr-FR", { maximumFractionDigits: d });
@@ -33,14 +25,6 @@ const ap = (volumeL: number, abv: number) => (volumeL * abv) / 100;
 /** Fractions proposées par défaut : une ligne par nature admise. */
 export const defaultFractions = (procedure: string): FractionRow[] =>
   (FRACTIONS_BY_HEATING[procedure] ?? []).map((kind) => ({ kind, volumeL: "", abv: "", containerId: null }));
-
-/** Fractions complètes (volume et TAV), telles qu'envoyées. */
-export const filledFractions = (rows: FractionRow[]) =>
-  rows.flatMap((r) => {
-    const volumeL = parsed(r.volumeL);
-    const abv = parsed(r.abv);
-    return volumeL !== undefined && volumeL > 0 && abv !== undefined ? [{ kind: r.kind, volumeL, abv, containerId: r.containerId }] : [];
-  });
 
 export interface HeatingPreview {
   chargeL: number;
@@ -55,49 +39,21 @@ export interface HeatingPreview {
   warnings: string[];
 }
 
-/** Bilan d'une chauffe pendant la saisie, avec les refus et alertes de l'API. */
-export function heatingPreview(procedure: string, sources: ChargeRow[], fractions: FractionRow[], contents: Contents, stills: Still[]): HeatingPreview {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-  const charge = sources.filter((s): s is ChargeRow & { containerId: string } => !!s.containerId);
-  let chargeL = 0;
-  let chargeAp: number | null = 0;
-  const seen = new Set<string>();
-  for (const s of charge) {
-    if (seen.has(s.containerId)) errors.push("Un même contenant est choisi deux fois dans la charge.");
-    seen.add(s.containerId);
-    const c = contents.get(s.containerId);
-    const volume = parsed(s.volumeL) ?? c?.volumeL ?? 0;
-    const abv = parsed(s.abv ?? "") ?? c?.abv ?? null;
-    chargeL += volume;
-    chargeAp = chargeAp === null || abv === null || abv === undefined ? null : chargeAp + ap(volume, abv);
-  }
-  const out = filledFractions(fractions);
-  const outputL = out.reduce((a, f) => a + f.volumeL, 0);
-  const outputAp = out.reduce((a, f) => a + ap(f.volumeL, f.abv), 0);
-  const dest = new Set<string>();
-  for (const f of out) {
-    if (!f.containerId) continue;
-    if (seen.has(f.containerId)) errors.push("Une fraction ne peut pas retourner dans un contenant de la charge.");
-    if (dest.has(f.containerId)) errors.push("Deux fractions vont dans le même contenant : un contenant par fraction.");
-    dest.add(f.containerId);
-  }
-  if (chargeL > 0 && outputL > chargeL * 1.005) errors.push(`Les fractions totalisent ${liters(outputL)}, plus que la charge (${liters(chargeL)}).`);
-  if (chargeAp !== null && chargeAp > 0 && outputAp > chargeAp * 1.01)
-    warnings.push(`Les fractions sortent ${liters(outputAp)} d'alcool pur, plus que la charge (${liters(chargeAp)}) : vérifiez volumes et TAV.`);
-  for (const s of stills) {
-    if (chargeL > s.chargeHl * 100) warnings.push(`Charge de ${fr(chargeL / 100, 2)} hl : ${s.name} est déclaré pour ${fr(s.chargeHl, 2)} hl.`);
-    if (s.firstHeatingOnly && procedure === "second_heating") warnings.push(`${s.name} ne sert qu'à la première chauffe.`);
-  }
-  return {
-    chargeL,
-    chargePureAlcoholL: charge.length ? chargeAp : null,
-    outputL,
-    outputPureAlcoholL: outputAp,
-    yield: chargeAp ? outputAp / chargeAp : null,
-    errors: [...new Set(errors)],
-    warnings,
-  };
+/**
+ * Bilan d'une chauffe pendant la saisie, avec les refus et alertes de l'API :
+ * une vue du calcul unique `heatingFlow`, que reprend le schéma de la chauffe.
+ */
+export function heatingPreview(
+  procedure: string,
+  sources: ChargeRow[],
+  fractions: FractionRow[],
+  contents: Contents,
+  stills: Still[],
+  containers?: HeatingFlowInput["containers"],
+): HeatingPreview {
+  const flow = heatingFlow({ procedure, sources, fractions, before: contents, containers, stills });
+  const { chargeL, chargePureAlcoholL, outputL, outputPureAlcoholL, yield: y } = flow.balance;
+  return { chargeL, chargePureAlcoholL, outputL, outputPureAlcoholL, yield: y, ...flowIssues(flow) };
 }
 
 export interface ReductionPreview {
@@ -141,7 +97,8 @@ export function HeatingFields({
   data,
   contents,
   stills,
-  toolsChosen,
+  others,
+  toolsLoading,
 }: {
   procedure: string;
   sources: ChargeRow[];
@@ -150,8 +107,11 @@ export function HeatingFields({
   data: Option[];
   contents: Contents;
   stills: Still[];
-  toolsChosen: boolean;
+  /** Matériels choisis qui ne sont pas des alambics : un lien vers leur onglet Chai. */
+  others: { id: string; name: string }[];
+  toolsLoading: boolean;
 }) {
+  const farm = useFarm();
   const kinds = FRACTIONS_BY_HEATING[procedure] ?? [];
   const p = heatingPreview(procedure, sources, fractions, contents, stills);
   const setSource = (k: number, patch: Partial<ChargeRow>) => onChange({ sources: sources.map((r, j) => (j === k ? { ...r, ...patch } : r)) });
@@ -161,9 +121,24 @@ export function HeatingFields({
       <Text size="sm" c="dimmed" aria-label="Alambic">
         {stills.length
           ? stills.map((s) => `${s.name} : chaudière de ${fr(s.boilerHl, 2)} hl, charge de ${fr(s.chargeHl, 2)} hl${s.firstHeatingOnly ? ", première chauffe seulement" : ""}.`).join(" ")
-          : toolsChosen
-            ? "Aucun des matériels choisis n'est déclaré comme alambic (fiche du matériel, onglet Chai)."
-            : "Choisissez l'alambic dans « Matériels » : sa capacité sert aux contrôles."}
+          : toolsLoading
+            ? null
+            : others.length
+              ? (
+                  <>
+                    Aucun des matériels choisis n'est déclaré comme alambic. Déclarez-le dans l'onglet Chai de sa fiche :{" "}
+                    {others.map((o, k) => (
+                      <span key={o.id}>
+                        {k > 0 && ", "}
+                        <Anchor href={`/f/${farm.id}/equipments/${o.id}?tab=cellar`} target="_blank" rel="noreferrer" size="sm">
+                          {o.name} (nouvel onglet)
+                        </Anchor>
+                      </span>
+                    ))}
+                    .
+                  </>
+                )
+              : "Choisissez l'alambic dans « Matériels » : sa capacité sert aux contrôles."}
       </Text>
       <Stack gap={6} aria-label="Charge">
         <Text size="sm" fw={500}>

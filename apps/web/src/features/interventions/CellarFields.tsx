@@ -14,7 +14,7 @@ import {
 } from "@fourmy/contracts";
 import { useAt } from "../../app/at";
 import { useFarm } from "../../app/farm";
-import { useContentsMany, useStills } from "../cellar/spirits";
+import { useContentsMany, useStillTools } from "../cellar/spirits";
 import { defaultFractions, filledFractions, HeatingFields, InventoryGap, ReductionFields, type FractionRow } from "./DistillationFields";
 import { parsed } from "./ReceptionFields";
 
@@ -170,6 +170,7 @@ export function CellarFields({
   onChange,
   containers,
   toolIds = [],
+  beforeAt = null,
 }: {
   procedure: string;
   value: CellarDraft;
@@ -177,6 +178,8 @@ export function CellarFields({
   containers: Snapshot["containers"];
   /** Matériels choisis : un alambic y donne sa capacité (chauffe). */
   toolIds?: string[];
+  /** Chauffe : contenus lus juste avant son début (conception du schéma, D2). */
+  beforeAt?: string | null;
 }) {
   const op = cellarOperationOf(procedure);
   const farm = useFarm();
@@ -184,7 +187,7 @@ export function CellarFields({
   // Contenus lus pour la charge, la réduction et l'inventaire : TAV connu, écart.
   const watched =
     op === "distill"
-      ? value.sources.map((s) => s.containerId)
+      ? [...value.sources.map((s) => s.containerId), ...value.fractions.map((f) => f.containerId)]
       : op === "reduce"
         ? value.containers.slice(0, 1)
         : op === "inventory"
@@ -193,9 +196,9 @@ export function CellarFields({
   const contents = useContentsMany(
     farm.id,
     watched.filter((x): x is string => !!x),
-    at,
+    op === "distill" && beforeAt ? beforeAt : at,
   );
-  const stills = useStills(farm.id, op === "distill" ? toolIds : []);
+  const tools = useStillTools(farm.id, op === "distill" ? toolIds : []);
   if (!op) return null;
   const data = containers.map((c) => ({ value: c.id, label: `${c.name} · ${liters(c.volumeL)}` }));
   const set = (patch: Partial<CellarDraft>) => onChange({ ...value, ...patch });
@@ -317,8 +320,9 @@ export function CellarFields({
           onChange={set}
           data={data}
           contents={contents}
-          stills={stills}
-          toolsChosen={toolIds.length > 0}
+          stills={tools.stills}
+          others={tools.others}
+          toolsLoading={tools.loading}
         />
       )}
       {op === "reduce" && (

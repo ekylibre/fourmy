@@ -4,7 +4,7 @@ titre: "Bâtiments et lieux de stockage"
 produit: fourmy
 mots_cles: [bâtiment, bâtiments, chai, hangar, local, lieu de stockage, créer un bâtiment, contour, BD TOPO, IGN, hauteur, déplacer une cuve, retirer un bâtiment, démolition, stock non localisé]
 statut: publie
-verifie_le: 2026-12-16
+verifie_le: 2026-12-27
 ecrans: [/f/:ferme/farm, /f/:ferme/map, /f/:ferme/cellar, /f/:ferme/stocks]
 roles: [owner, worker, reader]
 ---
@@ -17,7 +17,7 @@ Fourmy range les cuves et le stock dans des **lieux** de trois natures : **Bâti
 
 1. **Ma ferme › Bâtiments** › **Nouveau lieu**, ou **Nouveau bâtiment** sur la carte, dans le chai ou dans le choix du bâtiment d'un contenant.
 2. **Nature** : **Bâtiment**, puis le **Nom**.
-3. Cliquez sur le bâtiment dans la photo aérienne. Fourmy propose son contour et sa hauteur d'après la BD TOPO de l'IGN. Un bâtiment déjà dans Fourmy est signalé **déjà dans Fourmy**.
+3. Cliquez sur le bâtiment dans la photo aérienne. Fourmy propose son contour et sa hauteur d'après la BD TOPO de l'IGN. Un bâtiment déjà dans Fourmy est signalé **déjà dans Fourmy**. Le contour retenu est tracé en framboise ; si plusieurs bâtiments sont proposés, les autres sont en jaune pointillé : cliquez sur l'un d'eux pour le retenir. La légende sous la carte rappelle les couleurs.
 4. Bâtiment absent de l'IGN (construction récente) : **Dessiner le contour**, puis cliquez ses angles et revenez au premier point.
 5. Vérifiez la **Hauteur (m)** (6 m si elle est vide), l'**Usage** (**Habitation**, **Élevage**… : il décide de la ZNT, voir FY-56) et la **Mise en service**, puis **Créer**.
 

@@ -4,7 +4,7 @@ titre: "Vendanges et réception"
 produit: fourmy
 mots_cles: [vendange, vendanges, réception, ticket de réception, pesée, apport, registre de réception, rendement, hl/ha, cru, contrôle de maturité, maturité, TAV probable, degré]
 statut: publie
-verifie_le: 2026-12-11
+verifie_le: 2026-12-28
 ecrans: [/f/:ferme/vine/harvest, /f/:ferme/interventions/new]
 filieres: [vigne]
 ---
@@ -17,10 +17,10 @@ Une vendange se saisit comme une intervention **Vendange manuelle** ou **Vendang
 
 1. **Interventions** › **Nouvelle intervention**, **Vendange manuelle** ou **Vendange mécanique** (voir FY-20), avec les parcelles vendangées.
 2. Bloc **Réception au chai** : **N° de ticket** (automatique par défaut), **Reçu le**, **Poids (kg)** ou **Volume (hl)**.
-3. **Cuves** : choisissez chaque cuve et son volume (**Ajouter une cuve**).
+3. **Cuves** : choisissez chaque cuve et son volume en hectolitres (**Ajouter une cuve**). Si le volume dépasse ce que la cuve peut encore recevoir, un avertissement le signale sous la ligne ; l'enregistrement reste possible.
 4. **Part de chaque parcelle (%)** : vides, les parts sont proposées au prorata des surfaces.
 5. **Analyse** au besoin : **TAV probable (% vol)**, **Acidité totale (g H₂SO₄/l)**, **État sanitaire**.
-6. Enregistrez. Le vin nouveau entre en cuve (voir FY-32).
+6. Enregistrez. Le vin nouveau entre en cuve (voir FY-32). Avec le ticket de réception, la section **Récolte** disparaît : la vendange va au chai, pas en stock ; sans ticket, elle revient.
 
 ## Suivre la campagne
 

@@ -6,13 +6,13 @@ import { PRESS_KIND_LABELS, PUMP_KIND_LABELS, type EquipmentCellar, type Equipme
 import { api, farmPath } from "../../app/api";
 import { useFarm } from "../../app/farm";
 import { errorMessage } from "../../components/RouteError";
-import { useHasVine } from "../vine/queries";
 
 /**
  * Chai (lot VI8) : un matériel peut être un alambic (chaudière et charge en
  * hl), un pressoir ou une pompe (lot VI10b). Il est ensuite choisi comme
  * outil des interventions de chai ; le type du pressoir et de la pompe sert à
  * la règle CG-9. Son entretien et ses compteurs restent ceux d'un matériel.
+ * Le bloc est dans l'onglet Chai de la fiche (#232), qui décide s'il s'affiche.
  */
 type Role = "none" | "still" | "press" | "pump";
 const PRESS_KINDS = Object.entries(PRESS_KIND_LABELS).map(([value, label]) => ({ value, label }));
@@ -20,7 +20,6 @@ const PUMP_KINDS = Object.entries(PUMP_KIND_LABELS).map(([value, label]) => ({ v
 
 export function CellarPanel({ sheet: s }: { sheet: EquipmentSheet }) {
   const farm = useFarm();
-  const hasVine = useHasVine(farm.id, new Date().getFullYear());
   const owner = farm.role === "owner";
   const client = useQueryClient();
   const cellar = s.cellar ?? null;
@@ -37,8 +36,6 @@ export function CellarPanel({ sheet: s }: { sheet: EquipmentSheet }) {
       setEditing(false);
     },
   });
-  if (!cellar && !hasVine) return null;
-
   const summary = cellar?.still
     ? `Alambic : chaudière de ${cellar.still.boilerHl.toLocaleString("fr-FR")} hl, charge de ${cellar.still.chargeHl.toLocaleString("fr-FR")} hl${cellar.still.firstHeatingOnly ? ", première chauffe seulement" : ""}.`
     : cellar?.press
