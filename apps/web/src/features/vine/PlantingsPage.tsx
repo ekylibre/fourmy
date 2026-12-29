@@ -18,7 +18,11 @@ import { useAt } from "../../app/at";
 import { useFarm } from "../../app/farm";
 import { formatDate } from "../../app/labels";
 import { useParcelNames } from "../../app/queries";
+import { useColumns } from "../../app/columns";
+import { useSort } from "../../app/sort";
+import { ColumnPicker } from "../../components/ColumnPicker";
 import { ErrorAlert, Loading } from "../../components/states";
+import { PLANTING_COLUMNS } from "./plantingColumns";
 import {
   PlantingsTable,
   cadastralLabel,
@@ -42,6 +46,8 @@ export function PlantingsPage() {
   const names = useParcelNames(farm.id);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const columns = useColumns("vine-plantings", PLANTING_COLUMNS);
+  const sort = useSort();
   const campaign = vineCampaignOf(dayEnd(day));
   const all = useMemo(
     () => (plantings.data ?? []).filter((p) => p.status === "planted"),
@@ -146,22 +152,27 @@ export function PlantingsPage() {
               onChange={(e) => setSearch(e.currentTarget.value)}
               w={320}
             />
-            <SegmentedControl
-              size="xs"
-              value={filter}
-              onChange={(v) => setFilter(v as Filter)}
-              data={[
-                { value: "all", label: "Toutes" },
-                { value: "young", label: "Jeunes vignes" },
-                { value: "detached", label: "Sans parcelle" },
-              ]}
-            />
+            <Group gap="xs">
+              <SegmentedControl
+                size="xs"
+                value={filter}
+                onChange={(v) => setFilter(v as Filter)}
+                data={[
+                  { value: "all", label: "Toutes" },
+                  { value: "young", label: "Jeunes vignes" },
+                  { value: "detached", label: "Sans parcelle" },
+                ]}
+              />
+              <ColumnPicker columns={columns} />
+            </Group>
           </Group>
           <PlantingsTable
             farmId={farm.id}
             plantings={shown}
             day={day}
             editable={farm.role === "owner"}
+            columns={columns}
+            sort={sort}
             showParcel
           />
         </>

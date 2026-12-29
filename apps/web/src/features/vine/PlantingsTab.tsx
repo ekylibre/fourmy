@@ -1,5 +1,6 @@
 import {
   Alert,
+  Group,
   Paper,
   SimpleGrid,
   Stack,
@@ -9,7 +10,11 @@ import {
 } from "@mantine/core";
 import { useAt } from "../../app/at";
 import { useFarm } from "../../app/farm";
+import { useColumns } from "../../app/columns";
+import { useSort } from "../../app/sort";
+import { ColumnPicker } from "../../components/ColumnPicker";
 import { ErrorAlert, Loading } from "../../components/states";
+import { PARCEL_PLANTING_COLUMNS } from "./plantingColumns";
 import { FindingList } from "../certification/controls";
 import { PlantingsTable, ha } from "./PlantingsTable";
 import { useVineParcelSheet, useVinePlantings } from "./queries";
@@ -59,6 +64,8 @@ const gap = (a: number | null, ref: number) =>
 export function PlantingsTab({ parcelId }: { parcelId: string }) {
   const farm = useFarm();
   const { day } = useAt();
+  const columns = useColumns("parcel-plantings", PARCEL_PLANTING_COLUMNS);
+  const sort = useSort();
   const sheet = useVineParcelSheet(farm.id, parcelId, day);
   const plantings = useVinePlantings(farm.id, day, parcelId);
   if (sheet.isLoading || plantings.isLoading) return <Loading />;
@@ -174,11 +181,16 @@ export function PlantingsTab({ parcelId }: { parcelId: string }) {
           <FindingList findings={s.appellation} />
         </Paper>
       )}
+      <Group justify="flex-end">
+        <ColumnPicker columns={columns} />
+      </Group>
       <PlantingsTable
         farmId={farm.id}
         plantings={plantings.data!}
         day={day}
         editable={farm.role === "owner"}
+        columns={columns}
+        sort={sort}
       />
     </Stack>
   );

@@ -186,6 +186,54 @@ describe("vigne : plantations, réglages et carte", () => {
     expect(within(screen.getByRole("table", { name: "Plantations" })).getByText("COLOMBARD B")).toBeInTheDocument();
   });
 
+  it("Vigne → Plantations : tri par en-tête (inconnue en fin), colonne masquée gardée, séparée de la fiche parcelle", async () => {
+    const user = userEvent.setup();
+    serve();
+    const unknown = planting({ id: "00000000-0000-7000-8000-0000000000b3", versionId: "00000000-0000-7000-8000-0000000000c3", orderNo: "00003", plantedOn: null, varietyLabel: "FOLLE BLANCHE B", firstProductionCampaign: null });
+    server.use(http.get(`${base}/vine/plantings`, () => HttpResponse.json({ items: [...plantings, unknown] })));
+    const varieties = () =>
+      within(screen.getByRole("table", { name: "Plantations" }))
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => within(r).getAllByRole("cell")[2]!.textContent);
+    const { unmount } = renderApp(`/f/${FARM}/vine/plantings?at=2026-06-10`);
+    const table = await screen.findByRole("table", { name: "Plantations" }, { timeout: 10_000 });
+    const year = within(table).getByRole("columnheader", { name: "Année" });
+    expect(year).toHaveAttribute("aria-sort", "none");
+    await user.click(within(year).getByRole("button", { name: "Année" }));
+    expect(year).toHaveAttribute("aria-sort", "ascending");
+    expect(varieties()).toEqual(["UGNI BLANC B", "COLOMBARD B", "FOLLE BLANCHE B"]);
+    await user.click(within(year).getByRole("button", { name: "Année" }));
+    expect(year).toHaveAttribute("aria-sort", "descending");
+    expect(varieties()).toEqual(["COLOMBARD B", "UGNI BLANC B", "FOLLE BLANCHE B"]); // date inconnue toujours en fin
+    await user.click(within(year).getByRole("button", { name: "Année" }));
+    expect(year).toHaveAttribute("aria-sort", "none");
+    await user.click(within(table).getByRole("button", { name: "Cépage" }));
+    expect(varieties()).toEqual(["COLOMBARD B", "FOLLE BLANCHE B", "UGNI BLANC B"]);
+
+    await user.click(screen.getByRole("button", { name: "Colonnes affichées" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Porte-greffe" }));
+    expect(within(table).queryByRole("columnheader", { name: "Porte-greffe" })).toBeNull();
+    unmount();
+    renderApp(`/f/${FARM}/vine/plantings?at=2026-06-10`);
+    const again = await screen.findByRole("table", { name: "Plantations" }, { timeout: 10_000 });
+    expect(within(again).queryByRole("columnheader", { name: "Porte-greffe" })).toBeNull(); // choix gardé sur le poste
+    expect(within(again).getByRole("columnheader", { name: "Parcelle" })).toBeInTheDocument();
+  });
+
+  it("fiche parcelle : colonnes choisies à part de la page Vigne → Plantations, tri par surface", async () => {
+    const user = userEvent.setup();
+    serve();
+    window.localStorage.setItem("fourmy.columns.vine-plantings", JSON.stringify(["portegreffe"]));
+    renderApp(`/f/${FARM}/land-parcels/${PARCEL}?at=2026-06-10&tri=-surface`);
+    await user.click(await screen.findByRole("tab", { name: "Plantations (2)" }, { timeout: 10_000 }));
+    const table = await screen.findByRole("table", { name: "Plantations" });
+    expect(within(table).getByRole("columnheader", { name: "Porte-greffe" })).toBeInTheDocument();
+    expect(within(table).queryByRole("columnheader", { name: "Parcelle" })).toBeNull();
+    expect(within(table).getByRole("columnheader", { name: "Surface" })).toHaveAttribute("aria-sort", "descending");
+    expect(within(table).getAllByRole("row")[1]).toHaveTextContent("UGNI BLANC B");
+  });
+
   it("Ma ferme → Vigne : taux kg/hl et rendement maximal enregistrés", async () => {
     const user = userEvent.setup();
     const { settings } = serve();
