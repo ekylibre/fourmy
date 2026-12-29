@@ -4,7 +4,7 @@ titre: "Plantations et CVI"
 produit: fourmy
 mots_cles: [plantation, plantations, CVI, casier viticole, cépage, porte-greffe, surgreffage, arrachage, arracher, jeune vigne, première vendange, densité, écartement, surface plantée, en production]
 statut: publie
-verifie_le: 2026-12-11
+verifie_le: 2026-12-29
 ecrans: [/f/:ferme/vine/plantings, /f/:ferme/farm]
 filieres: [vigne]
 ---
@@ -22,6 +22,19 @@ Le CVI s'importe depuis **Imports** (voir FY-06). À l'import, Fourmy rapproche 
 - En haut : **Surface plantée**, **En production**, **Jeunes vignes**, **Sans parcelle**.
 - **Rechercher une plantation** par cépage, produit, cadastre ou parcelle.
 - La fiche d'une parcelle (voir FY-10) montre ses **Plantations**, le **Cépage dominant** et l'**Âge moyen**.
+
+## Trouver une plantation
+
+- **Filtres** :
+  - **Cépages** : choisissez un ou plusieurs cépages ; chacun affiche son nombre de plantations.
+  - **Année de plantation** et **Densité (pieds/ha)** : faites glisser les deux poignées, ou utilisez les flèches du clavier.
+  - Dès qu'une plage est resserrée, les plantations sans date (ou sans densité) sortent de la liste, et leur nombre s'affiche sous le curseur.
+- Les tuiles du haut suivent les filtres, avec « Filtres actifs : N plantations sur M ». **Tout afficher** remet la liste entière.
+- **Colonnes affichées** (bouton à droite) : le cadastre et le cépage restent toujours affichés. Le choix est gardé sur ce poste, à part pour la fiche d'une parcelle.
+- **Tri** :
+  - un clic sur l'en-tête d'une colonne trie dans l'ordre croissant, un deuxième dans l'ordre décroissant, un troisième revient à l'ordre d'origine ;
+  - les valeurs inconnues restent en fin de liste.
+- Les filtres et le tri sont dans l'adresse de la page : copiez-la pour partager la même vue.
 
 ## Modifier une plantation
 
