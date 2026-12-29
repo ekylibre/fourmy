@@ -193,6 +193,7 @@ fourmy.org rejoint la plateforme Eyona, dans le projet Dokploy `demo-fourmy`, à
     et Zammad en fait un ticket du groupe Contact, étiqueté `fourmy`.
   - Par défaut, `CONTACT_URL` vaut `http://api:3000/api/public/contact`, l'API Fourmy du même compose. C'est le cas
     de dev.fourmy.org et de l'auto-hébergement ; l'API envoie alors par `FOURMY_SMTP_*`.
+- **Preuve anti-robot** : à l'envoi, la page demande un défi à `/api/public/contact/defi` et joint la solution (`src/lib/preuve.ts`, ALTCHA). Le formulaire demande donc JavaScript. `site-contact` l'exige pour les sites listés dans sa variable `CONTACT_ALTCHA_SITES`.
 - **Bouton « Essayer la démo »** : il remplace « Se connecter » et mène à la page `/demo/`, qui ouvre
   `PUBLIC_DEMO_URL` (argument de construction de `docker/site.Dockerfile`, par défaut `https://demo.fourmy.org`).
   `PUBLIC_APP_URL` sert encore aux pages Installer et agrirouter.

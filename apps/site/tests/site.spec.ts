@@ -1,5 +1,18 @@
+import { pbkdf2Sync } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+
+/** Défi ALTCHA de test, peu coûteux, dont la solution est `counter`. */
+function contactChallenge(counter: number) {
+  const nonce = "00112233445566778899aabbccddeeff";
+  const salt = "ffeeddccbbaa99887766554433221100";
+  const password = Buffer.alloc(20);
+  password.write(nonce, "hex");
+  password.writeUInt32BE(counter, 16);
+  const derivedKey = pbkdf2Sync(password, Buffer.from(salt, "hex"), 10, 32, "sha256").toString("hex");
+  const parameters = { algorithm: "PBKDF2/SHA-256", nonce, salt, cost: 10, keyLength: 32, keyPrefix: derivedKey.slice(0, 32) };
+  return { challenge: { parameters, signature: "test" }, derivedKey };
+}
 
 const PAGES = ["/", "/fonctionnalites/", "/comparatif/", "/changelog/", "/installer/", "/demo/", "/contact/", "/mentions-legales/", "/donnees-personnelles/"];
 
@@ -45,6 +58,27 @@ test("formulaire de contact : champs, piège invisible, consentement", async ({ 
   await expect(page.getByRole("checkbox")).toBeVisible();
   await expect(page.locator('input[name="website"]')).not.toBeInViewport();
   expect(Number(await page.locator("#startedAt").inputValue())).toBeGreaterThan(0);
+});
+
+test("formulaire de contact : la preuve anti-robot est calculée puis envoyée ; un refus est expliqué", async ({ page }) => {
+  const { challenge, derivedKey } = contactChallenge(7);
+  let refuse = true;
+  await page.route("**/api/public/contact/defi", (route) => route.fulfill({ json: challenge }));
+  await page.route("**/api/public/contact", (route) =>
+    refuse ? route.fulfill({ status: 422, json: { ok: false, erreur: "robot" } }) : route.fulfill({ json: { ok: true } }));
+  await page.goto("/contact/");
+  await page.getByRole("textbox", { name: "Nom" }).fill("Camille Martin");
+  await page.getByRole("textbox", { name: "E-mail" }).fill("camille@example.org");
+  await page.getByRole("textbox", { name: "Message" }).fill("Bonjour, une question.");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await expect(page.getByRole("alert")).toContainText("anti-robot");
+  refuse = false;
+  const sent = page.waitForRequest((request) => request.method() === "POST");
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  const body = (await sent).postDataJSON();
+  expect(JSON.parse(atob(body.altcha))).toEqual({ challenge, solution: { counter: 7, derivedKey } });
+  await expect(page.getByRole("status")).toContainText("Merci");
 });
 
 for (const path of PAGES) {
