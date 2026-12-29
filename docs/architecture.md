@@ -224,6 +224,13 @@ erDiagram
   (un par ferme), renommable, jamais retiré.
 - **Suppression** définitive seulement si rien ne cite le lieu (contenants,
   mouvements, interventions, locaux).
+- **Identification au clic** (`GET /places/identify`) : les emprises de la BD
+  TOPO arrivent en 3D (altitude des sommets) ; l'API les ramène en 2D
+  (`ST_Force2D`) avant de les valider et de les renvoyer, sinon le contrat
+  les refuse. Sur la carte de création, le bâtiment retenu est tracé en
+  framboise cerné de blanc, les autres propositions en jaune pointillé, avec
+  une légende ; un clic sur une autre proposition la retient (recette
+  Cognac, PR #254).
 
 ## 5. Interfaces
 
