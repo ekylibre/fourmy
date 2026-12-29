@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   Alert,
   Anchor,
@@ -23,29 +23,29 @@ import { useSort } from "../../app/sort";
 import { ColumnPicker } from "../../components/ColumnPicker";
 import { ErrorAlert, Loading } from "../../components/states";
 import { PLANTING_COLUMNS } from "./plantingColumns";
+import { PlantingsFilters } from "./PlantingsFilters";
+import { PlantingsTable, ha } from "./PlantingsTable";
 import {
-  PlantingsTable,
-  cadastralLabel,
-  ha,
-  productShort,
-} from "./PlantingsTable";
+  filterPlantings,
+  filtersActive,
+  plantingBounds,
+  usePlantingFilters,
+  type PlantingView,
+} from "./plantingFilters";
 import { dayEnd, useVinePlantings } from "./queries";
-
-type Filter = "all" | "young" | "detached";
 
 /**
  * Vigne → Plantations (lot VI6) : toutes les plantations de la ferme à la
  * date de la frise, surfaces en production et de jeunes vignes, recherche
  * (cépage, produit, cadastre, parcelle) et filtres (jeunes vignes,
- * plantations sans parcelle).
+ * plantations sans parcelle). #255 : filtres cépage, année et densité, dans
+ * l'adresse ; tuiles calculées sur les plantations filtrées ; colonnes et tri.
  */
 export function PlantingsPage() {
   const farm = useFarm();
   const { day } = useAt();
   const plantings = useVinePlantings(farm.id, day);
   const names = useParcelNames(farm.id);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
   const columns = useColumns("vine-plantings", PLANTING_COLUMNS);
   const sort = useSort();
   const campaign = vineCampaignOf(dayEnd(day));
@@ -53,33 +53,33 @@ export function PlantingsPage() {
     () => (plantings.data ?? []).filter((p) => p.status === "planted"),
     [plantings.data],
   );
+  const bounds = useMemo(() => plantingBounds(all), [all]);
+  const { filters, set, clear } = usePlantingFilters(bounds);
+  const ctx = useMemo(
+    () => ({
+      campaign,
+      parcelName: (id: string) => names.data?.get(id) ?? null,
+    }),
+    [campaign, names.data],
+  );
+  const result = useMemo(
+    () => filterPlantings(all, filters, ctx),
+    [all, filters, ctx],
+  );
+  // Tuiles : les filtres sans la vue, qui désigne elle-même une tuile (F5).
+  const base = useMemo(
+    () => filterPlantings(all, filters, ctx, { ignoreView: true }).rows,
+    [all, filters, ctx],
+  );
   const young = (p: (typeof all)[number]) =>
     p.firstProductionCampaign !== null && p.firstProductionCampaign > campaign;
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return all.filter((p) => {
-      if (filter === "young" && !young(p)) return false;
-      if (filter === "detached" && p.landParcelId) return false;
-      if (!q) return true;
-      const parcel = p.landParcelId
-        ? (names.data?.get(p.landParcelId) ?? "")
-        : "";
-      return [
-        p.varietyLabel,
-        p.rootstockLabel ?? "",
-        productShort(p.productLabel),
-        cadastralLabel(p.cadastralRef),
-        parcel,
-      ].some((x) => x.toLowerCase().includes(q));
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `young` dépend de la campagne seule
-  }, [all, search, filter, names.data, campaign]);
+  const active = filtersActive(filters);
 
   if (plantings.isLoading) return <Loading />;
   if (plantings.error) return <ErrorAlert error={plantings.error} />;
-  const area = all.reduce((s, p) => s + p.areaM2, 0);
-  const youngArea = all.filter(young).reduce((s, p) => s + p.areaM2, 0);
-  const detached = all.filter((p) => !p.landParcelId);
+  const area = base.reduce((s, p) => s + p.areaM2, 0);
+  const youngArea = base.filter(young).reduce((s, p) => s + p.areaM2, 0);
+  const detached = base.filter((p) => !p.landParcelId);
   const unknownDates = all.filter(
     (p) => p.firstProductionCampaign === null,
   ).length;
@@ -103,7 +103,7 @@ export function PlantingsPage() {
               {
                 label: "Surface plantée",
                 value: ha(area),
-                hint: `${all.length} plantations`,
+                hint: `${base.length} plantations`,
               },
               {
                 label: `En production (${campaign})`,
@@ -137,6 +137,21 @@ export function PlantingsPage() {
               </Paper>
             ))}
           </SimpleGrid>
+          {(active || filters.view !== "all") && (
+            <Text size="sm" role="status">
+              {active
+                ? `Filtres actifs : ${base.length} plantation${base.length > 1 ? "s" : ""} sur ${all.length}. `
+                : ""}
+              <Anchor
+                component="button"
+                type="button"
+                size="sm"
+                onClick={clear}
+              >
+                Tout afficher
+              </Anchor>
+            </Text>
+          )}
           {unknownDates > 0 && (
             <Alert color="paille">
               {unknownDates} plantation(s) sans date de plantation au CVI :
@@ -148,15 +163,15 @@ export function PlantingsPage() {
               leftSection={<Search size={14} />}
               placeholder="Cépage, produit, cadastre, parcelle"
               aria-label="Rechercher une plantation"
-              value={search}
-              onChange={(e) => setSearch(e.currentTarget.value)}
+              value={filters.q}
+              onChange={(e) => set({ q: e.currentTarget.value })}
               w={320}
             />
             <Group gap="xs">
               <SegmentedControl
                 size="xs"
-                value={filter}
-                onChange={(v) => setFilter(v as Filter)}
+                value={filters.view}
+                onChange={(v) => set({ view: v as PlantingView })}
                 data={[
                   { value: "all", label: "Toutes" },
                   { value: "young", label: "Jeunes vignes" },
@@ -166,9 +181,16 @@ export function PlantingsPage() {
               <ColumnPicker columns={columns} />
             </Group>
           </Group>
+          <PlantingsFilters
+            bounds={bounds}
+            filters={filters}
+            set={set}
+            unknownYears={result.unknownYears}
+            unknownDensity={result.unknownDensity}
+          />
           <PlantingsTable
             farmId={farm.id}
-            plantings={shown}
+            plantings={result.rows}
             day={day}
             editable={farm.role === "owner"}
             columns={columns}
