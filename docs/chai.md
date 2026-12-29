@@ -77,7 +77,7 @@ Cognac.
 
 - **CG-9** : une pompe de type « centrifuge à palettes » utilisée à la
   vendange ou au pressurage, ou un pressoir « continu » au pressurage, est
-  signalé. Le type se règle sur la fiche du matériel (bloc « Chai »).
+  signalé. Le type se règle sur la fiche du matériel, onglet **Chai**.
 - **CG-10** : un ajout œnologique de nature « enrichissement », ou dont un
   intrant porte un nom de sucre, de saccharose ou de moût concentré, est
   signalé. Un sulfitage (nature « sulfitage », ou intrant au nom de SO₂,
@@ -91,8 +91,19 @@ bloc « Appellation (Cognac) ».
 
 Une chauffe est une intervention de la forme **Distillation** :
 **première chauffe** (vin → brouillis) ou **bonne chauffe** (brouillis →
-cœur). L'alambic est un matériel outil, avec sa fiche chai (chaudière et
-charge en hl, « première chauffe seulement »).
+cœur). L'alambic est un matériel outil, déclaré dans l'onglet **Chai** de
+sa fiche (chaudière et charge en hl, « première chauffe seulement »).
+
+- **Onglet Chai** de la fiche d'un matériel : présent pour un matériel de
+  chai ou sur une ferme viticole (sinon `?tab=cellar` ramène sur
+  « Général »). Pour un alambic, il donne aussi ses chauffes de la campagne
+  (premières, bonnes, charge, alcool pur, dernière chauffe, date limite),
+  égales à sa ligne « Par alambic » de **Vigne → Distillation**, et un lien
+  **Voir la campagne** (`/vine/distillation?campaign=AAAA`).
+- **Matériel non déclaré** : à la saisie d'une chauffe, si aucun matériel
+  choisi n'est un alambic, le message donne un lien par matériel vers son
+  onglet Chai (nouvel onglet) ; au retour sur la saisie, les fiches sont
+  relues et le message se met à jour.
 
 - **La charge** : les contenants vidés dans la chaudière, avec un volume
   (sinon tout le contenu) et le **TAV** de la charge. Le TAV est
@@ -129,13 +140,25 @@ présente :
 - les **fractions**, une ligne par nature admise pour la chauffe : volume,
   TAV et contenant (vide : fraction écartée) ;
 - le **bilan** pendant la saisie : charge, alcool pur chargé et sorti,
-  rendement.
+  rendement ;
+- à droite, le **schéma de la chauffe**, mis à jour à chaque frappe :
+  cuves de charge (volume avant → après, remplissage, TAV), alambic (charge
+  en % de la charge déclarée), fractions dans l'ordre d'écoulement (volume,
+  TAV, part du volume chargé et de l'alcool pur chargé) et leur cuve de
+  sortie (avant → après, remplissage, TAV après mélange) ou « écartée ».
+  Chaque refus ou alerte s'affiche sur la carte qu'il concerne. La fiche
+  d'une chauffe enregistrée montre le même schéma.
+
+Bilan et schéma viennent d'un seul calcul (`heatingFlow`, web). Les contenus
+sont lus **une seconde avant le début de la chauffe** : une chauffe rouverte
+en modification ne compte pas son propre soutirage.
 
 Les refus de l'enregistrement s'annoncent avant l'envoi : fraction remise
 dans un contenant de la charge, deux fractions dans un même contenant,
 fractions plus volumineuses que la charge. Une charge au-delà de celle
-déclarée pour l'alambic, ou un alambic de première chauffe à la bonne
-chauffe, sont signalés sans bloquer.
+déclarée pour l'alambic, un alambic de première chauffe à la bonne chauffe,
+ou une cuve de sortie qui dépasserait sa capacité après la chauffe, sont
+signalés sans bloquer.
 
 La **réduction** se saisit par l'eau ajoutée ou par le TAV visé ; l'aperçu
 donne l'eau nécessaire, le volume et le TAV obtenus. L'**inventaire** d'un

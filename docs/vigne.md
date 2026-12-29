@@ -91,8 +91,27 @@ Chacun lit l'**historique** des versions.
 
 Toutes les plantations de la ferme à la date de la frise, avec surfaces
 plantée, en production et de jeunes vignes, plantations sans parcelle ;
-recherche (cépage, produit, cadastre, parcelle) et filtres. Le menu
-**Vigne** n'apparaît que si la ferme a une activité viticole.
+recherche (cépage, produit, cadastre, parcelle) et vue (toutes, jeunes
+vignes, sans parcelle). Le menu **Vigne** n'apparaît que si la ferme a une
+activité viticole.
+
+- **Filtres** (#255) : cépages (choix multiple, avec leur nombre), année de
+  plantation et densité (curseurs à deux poignées, pas de 100 pieds/ha,
+  utilisables au clavier). Une plage resserrée exclut les plantations sans
+  date ou sans densité, et en donne le nombre. Les tuiles suivent les
+  filtres (la vue mise à part) ; « Filtres actifs : N plantations sur M » et
+  **Tout afficher** remettent la liste entière.
+- **Colonnes affichées** et **tri** par clic sur l'en-tête (croissant,
+  décroissant, ordre d'origine ; texte dans l'ordre français, cadastre dans
+  l'ordre naturel, inconnues en fin), ici et dans l'onglet de la fiche
+  parcelle. Le choix des colonnes est gardé sur le poste, à part pour chaque
+  écran.
+- **Adresse** : recherche, vue, filtres et tri y sont gardés (`q`, `vue`,
+  `cepage`, `annee=2000-2010`, `densite=3000-3500`, `tri=-surface`) ; un lien
+  ouvert à une autre date est ramené aux bornes du jour.
+
+Le tri (`app/sort.ts`, `components/SortableTh.tsx`) est commun et peut
+servir à d'autres listes.
 
 ### Carte
 
@@ -120,7 +139,9 @@ arrachage, irrigation et fertirrigation, vendanges manuelle et mécanique.
 - **Plantations travaillées** : sur une parcelle de vigne, on peut ne
   retenir que certaines plantations ; la surface travaillée devient la
   somme de leurs surfaces (doses, IFT, temps de travaux). Sans choix,
-  l'intervention porte sur toute la parcelle.
+  l'intervention porte sur toute la parcelle. Chaque plantation se lit
+  « cépage année · surface · référence cadastrale » (« année inconnue »
+  sans date ; un nom saisi s'ajoute), triées par cépage puis année.
 - **Traitements** : une parcelle de vigne a la culture « Vigne » ; les
   usages E-Phy, l'IFT, la ZNT et les stades BBCH de la vigne s'appliquent
   comme pour les autres cultures.
@@ -212,6 +233,7 @@ tableau compact plutôt qu'en jauges.
   matériel, le bloc « Chai » indique s'il s'agit d'un alambic (chaudière et
   charge en hl, première chauffe seulement), d'un pressoir ou d'une pompe,
   avec son type. Le type du pressoir et de la pompe sert à la règle CG-9.
+  Ce bloc vit dans l'onglet **Chai** de la fiche (voir [chai.md](chai.md)).
 
 ## Réception de vendange
 
@@ -219,6 +241,13 @@ Une vendange (manuelle ou mécanique) peut porter un **ticket de réception** :
 bloc « Réception au chai » du formulaire d'intervention, ouvert d'office depuis
 **Vigne → Vendanges** (boutons « Ticket (manuelle) » et « Ticket (machine) »).
 Le ticket s'affiche sur la fiche de l'intervention.
+
+- **Chai ou stock, pas les deux** : avec le ticket, la section « Récolte »
+  disparaît et l'intervention n'envoie aucune sortie en stock ; la vendange
+  va dans les cuves. Sans ticket, la récolte se saisit comme une sortie.
+- **Capacité** : sous chaque cuve, un avertissement si le volume saisi (toutes
+  les lignes de cette cuve, plus son contenu) dépasse sa capacité. Il
+  n'empêche pas l'enregistrement.
 
 - **Ticket** : numéro (par défaut `R2026-0001`, `R2026-0002`… dans la
   campagne), date et heure, poids et/ou volume, mode, transport, dernier
@@ -351,5 +380,8 @@ contenants désignés par leur nom. Voir [acces-externes.md](acces-externes.md).
 - **Pineau des Charentes** (mutage), vin rouge, mise en bouteille.
 - **Ancien format de CVI** d'Ekylibre : seul le CSV « fiche de compte » du
   portail des Douanes est lu.
+- **Vendange saisie par plantation** (#256) : la répartition entre les
+  plantations d'une parcelle se fait au prorata des surfaces, pas encore à
+  la saisie.
 - **Application mobile** : le serveur synchronise plantations, options,
   yeux par pied et tickets de vendange ; l'écran du mobile reste à faire.
