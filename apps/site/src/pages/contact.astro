@@ -2,8 +2,8 @@
 import Base from "../layouts/Base.astro";
 // Le formulaire est envoyé à /api/public/contact, même origine. Le nginx du site
 // le relaie vers le service de contact (site-contact sur Eyona, l'API Fourmy
-// ailleurs : docs/deploiement.md). Sans JavaScript : envoi classique et redirection. Avec : envoi
-// en arrière-plan et message affiché sur place.
+// ailleurs : docs/deploiement.md). Envoi en arrière-plan, après calcul d'une
+// preuve anti-robot (../lib/preuve.ts), et message affiché sur place. Sans JavaScript, site-contact refuse l'envoi.
 ---
 
 <Base title="Contact" description="Écrire à l'équipe Fourmy : essayer Fourmy sur sa ferme, devenir partenaire, contribuer.">
@@ -11,6 +11,9 @@ import Base from "../layouts/Base.astro";
     <h1>Contact</h1>
     <p class="lead muted">Une question, envie d'essayer Fourmy sur votre ferme, de contribuer ou de devenir partenaire ? Écrivez-nous.</p>
     <div id="erreur" class="notice notice-error" role="alert" hidden></div>
+    <noscript>
+      <p class="notice notice-error">Ce formulaire a besoin de JavaScript. Écrivez-nous directement : <a href="mailto:contact@fourmy.org">contact@fourmy.org</a></p>
+    </noscript>
     <div id="merci" class="notice notice-ok" role="status" hidden>Merci, votre message est bien parti. Nous vous répondrons rapidement.</div>
     <form class="form" id="contact" method="post" action="/api/public/contact">
       <label>Nom <input name="name" required maxlength="120" autocomplete="name" /></label>
@@ -39,6 +42,8 @@ import Base from "../layouts/Base.astro";
 </Base>
 
 <script>
+  import { contactProof } from "../lib/preuve";
+
   const form = document.getElementById("contact") as HTMLFormElement;
   const started = document.getElementById("startedAt") as HTMLInputElement;
   const errorBox = document.getElementById("erreur") as HTMLElement;
@@ -46,12 +51,13 @@ import Base from "../layouts/Base.astro";
   started.value = String(Date.now());
   const params = new URLSearchParams(location.search);
   // Codes HTTP (envoi en arrière-plan) et codes ?erreur= (envoi sans JavaScript) :
-  // ceux de l'API Fourmy (400, 429, 503) et ceux de site-contact (422, champs, trop, service).
+  // ceux de l'API Fourmy (400, 429, 503) et ceux de site-contact (422, champs, robot, trop, service).
   const fields = "Le message n'a pas pu être envoyé : vérifiez les champs.";
   const tooMany = "Trop de messages envoyés depuis votre connexion : réessayez plus tard.";
   const down = "Le formulaire est momentanément indisponible : écrivez à contact@fourmy.org.";
   const failures: Record<string, string> = {
     "400": fields, "422": fields, champs: fields,
+    robot: "La vérification anti-robot n'a pas abouti : renvoyez votre message, ou écrivez à contact@fourmy.org.",
     "429": tooMany, trop: tooMany,
     "503": down, service: down,
   };
@@ -68,10 +74,12 @@ import Base from "../layouts/Base.astro";
     const button = form.querySelector("button")!;
     button.disabled = true;
     try {
+      // L'API Fourmy, sans défi (404), accepte une preuve vide.
+      const altcha = await contactProof(`${form.action}/defi`);
       const res = await fetch(form.action, {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ ...data, consent: data.consent === "on", startedAt: Number(data.startedAt) }),
+        body: JSON.stringify({ ...data, consent: data.consent === "on", startedAt: Number(data.startedAt), ...(altcha && { altcha }) }),
       });
       if (res.ok) {
         form.hidden = true;
@@ -80,7 +88,7 @@ import Base from "../layouts/Base.astro";
         return;
       }
       const problem = await res.json().catch(() => null);
-      show(problem?.detail ?? failures[String(res.status)] ?? failures["503"]!);
+      show(problem?.detail ?? failures[problem?.erreur] ?? failures[String(res.status)] ?? failures["503"]!);
     } catch {
       show("Connexion impossible : réessayez, ou écrivez à contact@fourmy.org.");
     } finally {
