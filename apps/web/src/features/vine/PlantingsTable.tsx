@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActionIcon,
   Alert,
@@ -23,7 +23,11 @@ import { vineCampaignOf } from "@fourmy/domain";
 import { api, ApiError, farmPath } from "../../app/api";
 import { formatDate } from "../../app/labels";
 import { useParcelNames } from "../../app/queries";
+import type { Columns } from "../../app/columns";
+import { sortRows, type Sort } from "../../app/sort";
+import { SortableTh } from "../../components/SortableTh";
 import { RenamePlantingDialog } from "../parcels/RenameDialogs";
+import { PLANTING_COLUMNS, plantingSortDefs } from "./plantingColumns";
 import { dayEnd, dayStart, invalidateVine } from "./queries";
 
 const fmt = (n: number, digits = 0) =>
@@ -101,51 +105,72 @@ export function PlantingsTable({
   plantings,
   day,
   editable,
+  columns,
+  sort,
   showParcel = false,
 }: {
   farmId: string;
   plantings: VinePlanting[];
   day: string;
   editable: boolean;
+  /** Colonnes affichées (#255), choisies par l'appelant. */
+  columns: Columns;
+  /** Tri par colonne (#255), gardé dans l'adresse. */
+  sort: Sort;
   showParcel?: boolean;
 }) {
   const names = useParcelNames(farmId);
   const [dialog, setDialog] = useState<Dialog>(null);
   const campaign = vineCampaignOf(dayEnd(day));
   const close = () => setDialog(null);
+  const show = (key: string) =>
+    (key !== "parcelle" || showParcel) && columns.visible(key);
+  const rows = useMemo(
+    () =>
+      sortRows(
+        plantings,
+        plantingSortDefs({
+          campaign,
+          parcelName: (id) => names.data?.get(id) ?? null,
+        }),
+        sort.state,
+      ),
+    [plantings, campaign, names.data, sort.state],
+  );
   return (
     <>
       <Table.ScrollContainer minWidth={900}>
         <Table fz="sm" highlightOnHover aria-label="Plantations">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Cadastre</Table.Th>
-              {showParcel && <Table.Th>Parcelle</Table.Th>}
-              <Table.Th>Cépage</Table.Th>
-              <Table.Th>Porte-greffe</Table.Th>
-              <Table.Th ta="right">Année</Table.Th>
-              <Table.Th ta="right">Âge</Table.Th>
-              <Table.Th ta="right">Écartements</Table.Th>
-              <Table.Th ta="right">Densité</Table.Th>
-              <Table.Th ta="right">Surface</Table.Th>
-              <Table.Th>Produit</Table.Th>
-              <Table.Th>Production</Table.Th>
-              <Table.Th />
+              {PLANTING_COLUMNS.filter((h) => show(h.key)).map((h) => (
+                <SortableTh
+                  key={h.key}
+                  sortKey={h.key}
+                  sort={sort}
+                  ta={RIGHT.has(h.key) ? "right" : undefined}
+                >
+                  {h.label}
+                </SortableTh>
+              ))}
+              <Table.Th aria-label="Actions" />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {plantings.map((p) => {
+            {rows.map((p) => {
               const year = p.plantedOn ? Number(p.plantedOn.slice(0, 4)) : null;
               return (
                 <Table.Tr key={p.id}>
-                  <Table.Td>
-                    {cadastralLabel(p.cadastralRef)}
-                    <Text span size="xs" c="dimmed">
-                      {" "}
-                      n° {Number(p.orderNo)}
-                    </Text>
-                  </Table.Td>
-                  {showParcel && (
+                  {show("cadastre") && (
+                    <Table.Td>
+                      {cadastralLabel(p.cadastralRef)}
+                      <Text span size="xs" c="dimmed">
+                        {" "}
+                        n° {Number(p.orderNo)}
+                      </Text>
+                    </Table.Td>
+                  )}
+                  {show("parcelle") && (
                     <Table.Td>
                       {p.landParcelId ? (
                         (names.data?.get(p.landParcelId) ?? "…")
@@ -156,44 +181,62 @@ export function PlantingsTable({
                       )}
                     </Table.Td>
                   )}
-                  <Table.Td>
-                    {p.varietyLabel}
-                    {p.name && (
-                      <Text size="xs" c="dimmed">
-                        {p.name}
+                  {show("cepage") && (
+                    <Table.Td>
+                      {p.varietyLabel}
+                      {p.name && (
+                        <Text size="xs" c="dimmed">
+                          {p.name}
+                        </Text>
+                      )}
+                    </Table.Td>
+                  )}
+                  {show("portegreffe") && (
+                    <Table.Td>{p.rootstockLabel ?? "—"}</Table.Td>
+                  )}
+                  {show("annee") && (
+                    <Table.Td ta="right" className="lv-num">
+                      {year ?? "?"}
+                    </Table.Td>
+                  )}
+                  {show("age") && (
+                    <Table.Td ta="right" className="lv-num">
+                      {year !== null ? `${campaign - year} ans` : "—"}
+                    </Table.Td>
+                  )}
+                  {show("ecartements") && (
+                    <Table.Td ta="right" className="lv-num">
+                      {p.rowSpacingCm && p.plantSpacingCm
+                        ? `${p.rowSpacingCm} × ${p.plantSpacingCm} cm`
+                        : "—"}
+                    </Table.Td>
+                  )}
+                  {show("densite") && (
+                    <Table.Td ta="right" className="lv-num">
+                      {p.densityPerHa ? `${fmt(p.densityPerHa)} p/ha` : "—"}
+                    </Table.Td>
+                  )}
+                  {show("surface") && (
+                    <Table.Td ta="right" className="lv-num">
+                      {ha(p.areaM2)}
+                    </Table.Td>
+                  )}
+                  {show("produit") && (
+                    <Table.Td maw={220}>
+                      <Text
+                        size="sm"
+                        lineClamp={1}
+                        title={p.productLabel ?? undefined}
+                      >
+                        {productShort(p.productLabel)}
                       </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td>{p.rootstockLabel ?? "—"}</Table.Td>
-                  <Table.Td ta="right" className="lv-num">
-                    {year ?? "?"}
-                  </Table.Td>
-                  <Table.Td ta="right" className="lv-num">
-                    {year !== null ? `${campaign - year} ans` : "—"}
-                  </Table.Td>
-                  <Table.Td ta="right" className="lv-num">
-                    {p.rowSpacingCm && p.plantSpacingCm
-                      ? `${p.rowSpacingCm} × ${p.plantSpacingCm} cm`
-                      : "—"}
-                  </Table.Td>
-                  <Table.Td ta="right" className="lv-num">
-                    {p.densityPerHa ? `${fmt(p.densityPerHa)} p/ha` : "—"}
-                  </Table.Td>
-                  <Table.Td ta="right" className="lv-num">
-                    {ha(p.areaM2)}
-                  </Table.Td>
-                  <Table.Td maw={220}>
-                    <Text
-                      size="sm"
-                      lineClamp={1}
-                      title={p.productLabel ?? undefined}
-                    >
-                      {productShort(p.productLabel)}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <ProductionBadge p={p} campaign={campaign} />
-                  </Table.Td>
+                    </Table.Td>
+                  )}
+                  {show("production") && (
+                    <Table.Td>
+                      <ProductionBadge p={p} campaign={campaign} />
+                    </Table.Td>
+                  )}
                   <Table.Td>
                     <Menu position="bottom-end" withinPortal>
                       <Menu.Target>
@@ -230,7 +273,11 @@ export function PlantingsTable({
                               Changer de parcelle
                             </Menu.Item>
                             {p.name && (
-                              <Menu.Item onClick={() => setDialog({ kind: "rename", planting: p })}>
+                              <Menu.Item
+                                onClick={() =>
+                                  setDialog({ kind: "rename", planting: p })
+                                }
+                              >
                                 Renommer
                               </Menu.Item>
                             )}
@@ -263,7 +310,13 @@ export function PlantingsTable({
         />
       )}
       {dialog?.kind === "rename" && (
-        <RenamePlantingDialog plantingId={dialog.planting.id} name={dialog.planting.name ?? ""} mode={dialog.planting.nameMode} opened onClose={close} />
+        <RenamePlantingDialog
+          plantingId={dialog.planting.id}
+          name={dialog.planting.name ?? ""}
+          mode={dialog.planting.nameMode}
+          opened
+          onClose={close}
+        />
       )}
       {dialog?.kind === "edit" && (
         <EditModal farmId={farmId} planting={dialog.planting} onClose={close} />
@@ -282,6 +335,9 @@ export function PlantingsTable({
     </>
   );
 }
+
+/** Colonnes alignées à droite (nombres). */
+const RIGHT = new Set(["annee", "age", "ecartements", "densite", "surface"]);
 
 const title = (p: VinePlanting) =>
   `${cadastralLabel(p.cadastralRef)} n° ${Number(p.orderNo)} · ${p.varietyLabel}`;
