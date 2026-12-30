@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert, Avatar, Button, Group, Menu, Modal, PasswordInput, Stack, Text, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, Building, KeyRound, LogOut } from "lucide-react";
+import { ArrowLeftRight, Building, Code, KeyRound, LogOut } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { MEMBER_ROLE_LABELS, type PersonSheet } from "@fourmy/contracts";
 import { api, farmPath } from "../app/api";
@@ -33,6 +33,13 @@ export function UserMenu() {
   const user = session.data;
   const name = user?.name ?? user?.email ?? "";
   const sheet = me.data?.sheet;
+  // Code source de la version qui tourne (AGPL-3.0, article 13), servi par l'API.
+  const source = useQuery({
+    queryKey: ["source"],
+    queryFn: () => api.get<{ license: string; url: string }>("/source"),
+    retry: false,
+    staleTime: 60 * 60_000,
+  });
   const logout = async () => {
     await signOut();
     navigate("/login");
@@ -88,6 +95,11 @@ export function UserMenu() {
             Changer de mot de passe
           </Menu.Item>
           <Menu.Divider />
+          {source.data && (
+            <Menu.Item component="a" href={source.data.url} target="_blank" rel="noopener" leftSection={<Code size={16} />}>
+              Code source ({source.data.license})
+            </Menu.Item>
+          )}
           <Menu.Item leftSection={<LogOut size={16} />} onClick={logout}>
             Se déconnecter
           </Menu.Item>

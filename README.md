@@ -12,7 +12,9 @@ ferme à n'importe quelle date, en 2D comme en 3D.
   logiciels tiers passent par l'API ouverte (clés d'API ou OAuth).
 - Des **plugins** tiers, open source ou privés, étendent Fourmy.
 
-Licence : AGPL-3.0. Site du projet : fourmy.org. Présentation : ekylibre.com.
+Licence : AGPL-3.0-only ; une version modifiée proposée en ligne doit offrir son code source à ses utilisateurs (lien « Code source », adresse réglée par `FOURMY_SOURCE_URL`). Site du projet : fourmy.org. Présentation : ekylibre.com.
+
+Contribuer : chaque contributeur extérieur accepte une fois l'[accord de contribution](CLA.md) d'Ekylibre SAS, demandé par un robot sur sa première pull request. Il permet à Ekylibre SAS de défendre la licence pour tout le code de Fourmy.
 
 ## Aperçu
 

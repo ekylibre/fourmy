@@ -1,0 +1,25 @@
+# Licence et titulaire du code d'Fourmy, au format REUSE (https://reuse.software).
+# Seul le code écrit pour Fourmy est annoté ici ; les fichiers venus de tiers (données publiques,
+# icônes, polices) gardent leur propre licence, indiquée dans leur dossier ou leur en-tête.
+version = 1
+
+[[annotations]]
+path = [
+  "apps/*/src/**/*.ts",
+  "apps/*/src/**/*.tsx",
+  "apps/*/src/**/*.astro",
+  "apps/*/src/**/*.css",
+  "apps/*/test/**/*.ts",
+  "apps/web/e2e/**/*.ts",
+  "apps/web/sw/**/*.ts",
+  "packages/*/src/**/*.ts",
+  "packages/*/src/**/*.tsx",
+  "packages/*/test/**/*.ts",
+  "services/agro/app/**/*.py",
+  "services/agro/tests/**/*.py",
+  "scripts/**/*.ts",
+  "scripts/**/*.mjs",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Ekylibre SAS"
+SPDX-License-Identifier = "AGPL-3.0-only"
